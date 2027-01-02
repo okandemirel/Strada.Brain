@@ -27,8 +27,9 @@ The campaign manager: its missing cases and its two differences.
 - A hand-damaged milestone row whose value has another type is read as absent, where the original
   goes on with the value: counters (`"2" + 1` is `"21"`; absent, `NaN`), `taskIds` as text (walked by
   character), times, verdicts and proof lists as text, a flag as text, a prompt that is no text (the original
-  submits nothing). Notes and verdicts that are numbers are left out of the history payload, and a
-  title that is a number or absent goes there as text (`"5"`, `"undefined"`).
+  submits nothing). Notes and verdicts that are numbers are left out of the history payload. A title
+  that is a number goes to the delivery package and the coverage audit as text (`"5"`); an absent one
+  goes to the audit as `"undefined"`.
 - The Discord library's attachment name is a `String`: a name with a lone surrogate is rejected
   there, before it reaches the campaign.
 - `timeBoxSplitFrom` is not stored on a split sprint ([W6-22], decided before this unit; nothing
@@ -45,18 +46,14 @@ The campaign manager: its missing cases and its two differences.
 
 ## Checker
 
-Compared with the original: the unit's own damaged, name and twin recordings made again (the same
-bytes), 168 campaigns damaged while a sprint ran (85 differed, 62 after the repairs, all of the kinds
-listed above or of a row the damage itself made), 48 channel cases of attachment names and file
-paths, and the assertions of ten scope-settle cases against the original's. Repaired:
-
-- After the ladder moved on, a message named the other sprint of the same id; the coverage closure
-  took two repairs of one id for one; an assignment left a stored value of another type in place; a
-  title that is a number or absent was told as an empty one.
-  `w12_damaged_manager::a_damaged_ladder_is_acted_on_as_the_original_acts_on_it`
-  (`W12-CAMP1/damaged-manager.json`, 81 cases) fails with any one of them put back.
-- A hub's fallback line and Telegram's photo, video and audio names lost half a surrogate pair, and
-  a file path that is no text was downloaded. `replays_the_recorded_channels`
-  (`W3-CH1/names.json`, 48 cases).
-- `codec_w6.rs` expects the printed title of a row without one; a comment in `scope_settle.rs` names
-  the right test.
+The unit's damaged, name and twin recordings were made again (the same bytes), and ten scope-settle
+cases read against the original's assertions (none missing). 168 campaigns damaged while a sprint ran
+were compared: 85 differed, 62 after the first repairs, all of the kinds listed above or of a row only
+the damage made. Repaired: sprints of one id confused after the ladder moved on and in the coverage
+closure; assignments that left a stored value of another type; a missing or numeric title told as an
+empty one. Each fails `a_damaged_ladder_is_acted_on_as_the_original_acts_on_it` when put back
+(`W12-CAMP1/damaged-manager.json`, 88 cases). Also repaired, with 48 recorded cases
+(`W3-CH1/names.json`, `replays_the_recorded_channels`): the hub's fallback line and Telegram's photo,
+video and audio names lost half a surrogate pair, and a Telegram file path that is no text was
+downloaded. `codec_w6.rs` now expects the printed title of a row without one. Names in the web
+channel, Slack, speech and the agent's notes were compared by reading only.
