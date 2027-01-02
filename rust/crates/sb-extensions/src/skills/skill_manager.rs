@@ -11,7 +11,7 @@ use sb_contracts::skills::types::{SkillConfig, SkillEntry, SkillManifest, SkillS
 use sb_js::json::{Object, Value};
 use sb_js::{DepthGuard, JsString, path, template_string};
 use sb_log::{Meta, get_logger_safe};
-use sb_rt::{Task, start};
+use sb_rt::{Task, set_immediate, start};
 
 use super::frontmatter_parser::parse_frontmatter;
 use super::manager::admission::{disabled_by_user, env_overrides};
@@ -539,7 +539,10 @@ impl SkillManager {
         let logger = get_logger_safe();
         let inner = self.0.clone();
         let skill_md_path = path::join(&[&skill_path, "SKILL.md"]);
-        let Ok(raw) = std::future::ready(read_text(&skill_md_path)).await else {
+        let read = read_text(&skill_md_path);
+        // `await readFile` is answered in a later turn of the loop: what else waits goes on first.
+        set_immediate().await;
+        let Ok(raw) = read else {
             let _ = logger.warn(
                 format!("loadSingle: no SKILL.md at {skill_path}").as_str(),
                 None,
