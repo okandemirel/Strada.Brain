@@ -106,7 +106,7 @@ nodes:
   devtools:
     purpose: "Release tooling: release acceptance, the smokes and the environment audit (not shipped)."
     entrypoints: ["rust/crates/sb-devtools/src/lib.rs", "rust/crates/sb-devtools/src/main.rs"]
-    depends_on: ["contracts", "js", "log", "net", "proc", "providers", "replay", "retrieval", "rt", "sqlite", "unity"]
+    depends_on: ["app", "config", "contracts", "js", "log", "net", "proc", "providers", "replay", "retrieval", "rt", "sqlite", "unity"]
     contracts: ["file-size"]
     read_when:
       - "a release smoke, the release acceptance or the environment audit"
