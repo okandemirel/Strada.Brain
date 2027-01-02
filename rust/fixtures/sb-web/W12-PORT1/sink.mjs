@@ -6,7 +6,8 @@ import { createServer } from "node:http";
 export async function startSink() {
   const requests = [];
   const held = [];
-  let released = 0;
+  // After a release every later call passes, until the script arms the marker again.
+  let passing = false;
 
   const textOf = (content) =>
     typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => part.text ?? "").join("") : "";
@@ -35,7 +36,7 @@ export async function startSink() {
         return;
       }
       const { last, marker, text } = answerFor(body);
-      requests.push({ method: "POST", url: req.url, stream: body.stream === true, last, marker, tools: (body.tools ?? []).length, body });
+      requests.push({ method: "POST", url: req.url, stream: body.stream === true, last, marker });
       const usage = { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 };
       if (body.stream !== true) {
         res.writeHead(200, { "content-type": "application/json" });
@@ -55,7 +56,7 @@ export async function startSink() {
       };
       send({ role: "assistant", content: "" });
       for (const piece of pieces.slice(0, half)) send({ content: piece });
-      if (marker === "hold" && released === 0) {
+      if (marker === "hold" && !passing) {
         const entry = { resume: () => finish(half), closed: false };
         res.on("close", () => (entry.closed = true));
         held.push(entry);
@@ -69,7 +70,11 @@ export async function startSink() {
     url: `http://127.0.0.1:${server.address().port}/v1`,
     requests,
     held,
+    arm() {
+      passing = false;
+    },
     release() {
+      passing = true;
       for (const entry of held.splice(0)) if (!entry.closed) entry.resume();
     },
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),

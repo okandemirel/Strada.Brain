@@ -1,8 +1,8 @@
 // Starts one daemon, the original or the port, in a throwaway install and home: the sources and
 // the built portal, fake programs that sign in or publish first on PATH, and a local model
 // endpoint.
-import { spawn } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -34,7 +34,15 @@ export async function prepare({ configured, sinkUrl, webPort, dashboardPort, ext
   }
   for (const part of ["src", "scripts", "bin", "strada.js", "package.json"]) cpSync(join(repository, part), join(install, part), { recursive: true });
   cpSync(join(repository, "web-portal", "dist"), join(install, "web-portal", "dist"), { recursive: true });
-  symlinkSync(join(repository, "node_modules"), join(install, "node_modules"), windows ? "junction" : "dir");
+  // `node_modules` is a folder of its own with a link for every package, so that the port's
+  // program can be put where the installer puts it without writing into the checkout.
+  mkdirSync(join(install, "node_modules"));
+  for (const name of readdirSync(join(repository, "node_modules"))) {
+    if (name === ".strada-native") continue;
+    const from = join(repository, "node_modules", name);
+    if (statSync(from).isDirectory()) symlinkSync(from, join(install, "node_modules", name), windows ? "junction" : "dir");
+    else cpSync(from, join(install, "node_modules", name));
+  }
   writeFileSync(join(project, "Packages", "manifest.json"), '{"dependencies":{}}\n');
   writeFileSync(join(project, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.0.0f1\n");
   // `npm` answers the launcher's `--version` and does nothing else; what it was asked is kept.
@@ -44,9 +52,18 @@ export async function prepare({ configured, sinkUrl, webPort, dashboardPort, ext
     chmodSync(join(bin, program), 0o755);
     if (windows) writeFileSync(join(bin, `${program}.cmd`), program === "npm" ? "@if \"%1\"==\"--version\" echo 11.0.0\r\n@exit /b 0\r\n" : "@exit /b 1\r\n");
   }
+  // No recording and no run reaches a repository elsewhere: the daemon syncs the framework's
+  // sources with `git clone` and `git fetch`, which fail here; other git commands are real.
+  const git = windows ? undefined : execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  if (git) {
+    writeFileSync(join(bin, "git"), `#!/bin/sh\nfor a in "$@"; do case "$a" in clone|fetch|pull|push|ls-remote) echo "fatal: no network here" >&2; exit 128;; esac; done\nexec "${git}" "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+  }
   const shared = [
     `WEB_CHANNEL_PORT=${webPort}`,
     `DASHBOARD_PORT=${dashboardPort}`,
+    "DASHBOARD_ENABLED=true",
+    `MEMORY_DB_PATH=${join(home, "memory")}`,
     "AUTO_UPDATE_ENABLED=false",
     "MODEL_INTELLIGENCE_ENABLED=false",
     `LOG_FILE=${join(home, "strada.log")}`,
@@ -87,7 +104,13 @@ export function startDaemon(world, engine) {
   // hands to with `STRADA_ENGINE=rust` (`scripts/native-binary.mjs`, `handOff`).
   let args = [join(world.install, "strada.js"), "start", "--channel", "web"];
   if (engine === "port") {
-    program = process.env.SB_PORT_BINARY ?? join(repository, "rust", "target", "debug", "strada");
+    // In the install's store, where `scripts/native-binary.mjs` puts it: only a program there
+    // takes the install root it is handed.
+    const version = JSON.parse(readFileSync(join(world.install, "package.json"), "utf8")).version;
+    program = join(world.install, "node_modules", ".strada-native", version, "strada");
+    mkdirSync(dirname(program), { recursive: true });
+    cpSync(process.env.SB_PORT_BINARY ?? join(repository, "rust", "target", "debug", "strada"), program);
+    chmodSync(program, 0o755);
     args = ["start", "--channel", "web"];
     Object.assign(env, { STRADA_ENGINE: "rust", STRADA_NATIVE_ROOT: world.install, STRADA_NODE_PATH: node });
   }
