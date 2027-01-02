@@ -191,7 +191,7 @@ pub(super) fn run_case<F: std::future::Future<Output = ()> + 'static>(
 impl Harness {
     fn new() -> Rc<Self> {
         let dir = TempDir::new().unwrap();
-        let project_root = format!("{}/project", dir.path());
+        let project_root = sb_js::path::join(&[&dir.path().to_string(), "project"]);
         write(
             format!("{project_root}/docs/Game_GDD.md"),
             "# Test GDD\n\nUnlock table: ...",

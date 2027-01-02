@@ -730,7 +730,7 @@ struct Run {
 
 impl Run {
     fn project(&self) -> String {
-        format!("{}/project", self.root.path())
+        sb_js::path::join(&[&self.root.path().to_string(), "project"])
     }
 
     fn manager(&self) -> Rc<CampaignManager> {

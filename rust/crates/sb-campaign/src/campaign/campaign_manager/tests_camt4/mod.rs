@@ -88,7 +88,7 @@ impl Rig {
         let project = if sub.is_empty() {
             dir.path().to_string()
         } else {
-            format!("{}/{sub}", dir.path())
+            sb_js::path::join(&[&dir.path().to_string(), sub])
         };
         std::fs::create_dir_all(&project).unwrap();
         let db = Db::spawn().unwrap();

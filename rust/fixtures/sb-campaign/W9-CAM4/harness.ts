@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { inJson } from "../../sb-app/W10-SET1/windows.js";
 
 // Every string fed to a hash is kept: the fingerprint's lines are what is compared, its stamps
 // being the machine's.
@@ -119,7 +120,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
   const argv = (op: string): unknown[] => {
     const file = join(fake, "argv");
     if (!existsSync(file)) return [];
-    const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => l.replaceAll(project, "<project>").replace(/\b[0-9a-f]{40}\b/g, "<sha>"));
+    const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => l.replaceAll(inJson(project), "<project>").replaceAll(project, "<project>").replace(/\b[0-9a-f]{40}\b/g, "<sha>"));
     rmSync(file);
     // The probes run side by side; a commit's commands run one after another.
     if (op === "probes") lines.sort();
@@ -255,7 +256,7 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
       if (decision) onDecision?.(decision.receipt === undefined ? { admitted: false, ...decision } : { admitted: true, record: JSON.parse(decision.receipt) });
     }
   };
-  const own = JSON.parse(JSON.stringify(setup.milestone ?? {}).replaceAll("<project>", project));
+  const own = JSON.parse(JSON.stringify(setup.milestone ?? {}).replaceAll("<project>", inJson(project)));
   const milestone = { id: "m1", title: "Sprint 1 — loop", prompt: "Build the loop.", status: "running", attempts: 1, ...own };
   const campaign: any = {
     id: "c1", chatId: "chat", channelType: "cli", userId: "u", projectRoot: project, draftAttempts: 0, state: "executing", currentMilestone: 0,
@@ -281,7 +282,9 @@ async function world(setup: Setup, body: (w: any) => Promise<unknown>): Promise<
     return { ...stored, milestones_json: JSON.stringify(ladder) };
   };
   const stored = row();
-  const mask = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null).replaceAll(project, "<project>"));
+  // A JSON text held in a string has its folder escaped twice.
+  const mask = (value: unknown): unknown =>
+    JSON.parse(JSON.stringify(value ?? null).replaceAll(inJson(inJson(project)), "<project>").replaceAll(inJson(project), "<project>"));
   const held = storage.get("c1")!;
   const w: any = {
     side,

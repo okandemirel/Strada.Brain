@@ -187,7 +187,10 @@ impl World {
             }
         }
         let text = sb_js::json::stringify(&Value::Array(out)).unwrap();
-        text.replace(&self.rig.project, "<project>")
+        // On Windows the folder's separators are doubled in the JSON text.
+        let escaped = self.rig.project.replace('\\', r"\\");
+        text.replace(&escaped, "<project>")
+            .replace(&self.rig.project, "<project>")
     }
 
     /// Nothing was written since [`World::fill`]: not a row, not a time.

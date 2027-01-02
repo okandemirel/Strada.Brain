@@ -163,6 +163,7 @@ const onDisk = (call: (root: string, fill: (s: string) => string) => unknown) =>
   const root = mkdtempSync(join(tmpdir(), "cam2-disk-"));
   const fill = (s: string) => s.split("<root>").join(root);
   const home = process.env.HOME;
+  const profile = process.env.USERPROFILE;
   try {
     for (const [kind, at, what] of DISK) {
       const path = join(root, at);
@@ -172,9 +173,12 @@ const onDisk = (call: (root: string, fill: (s: string) => string) => unknown) =>
       if (kind === "link") symlinkSync(fill(what!), path);
     }
     process.env.HOME = join(root, "home");
+    // `os.homedir()` reads this one on Windows.
+    if (process.platform === "win32") process.env.USERPROFILE = join(root, "home");
     return JSON.parse(JSON.stringify(call(root, fill)).split(root).join("<root>"));
   } finally {
     process.env.HOME = home;
+    if (process.platform === "win32") process.env.USERPROFILE = profile;
     // Windows removes no folder a store still holds open; the recorder's own folder goes with it.
   try { rmSync(root, { recursive: true, force: true }); } catch { /* left behind */ }
   }
