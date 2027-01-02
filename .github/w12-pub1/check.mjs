@@ -118,7 +118,8 @@ function filesNamed(dir, name, found = {}) {
   }
   return found;
 }
-const envFiles = (w) => filesNamed(w.dir, ".env");
+// The config root is the home or the installed package, which the search of the world does not enter.
+const envFiles = (w) => ({ ...filesNamed(w.dir, ".env"), ...filesNamed(w.root, ".env") });
 
 /** The same command on both engines; with `prove`, the native one cannot fall back to Node. */
 async function compare(w, args, prove = true) {
