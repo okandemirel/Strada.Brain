@@ -1,3 +1,43 @@
 # W12-REAL1: real neighbours
 
-- Start: Sat Jan  2 11:49:32 UTC 2027
+
+
+The .NET SDK and the three public checkouts, on Linux (SDK 8.0.134, Node 26.15.0) and on a GitHub
+macOS runner. Checkouts, read only, at: Strada.Core 0e19ebf, Strada.Modules 9033fc7, Strada.MCP
+e68e89d. No product code of the port changed: no porting error was found.
+
+## Items
+
+| id | ended | proof |
+|---|---|---|
+| W10-ITG2.1 | already closes when run | `LOCAL_DOTNET_TESTS=1 cargo test -p sb-app --test w10_itg2_flows file_build_flow`: 11 passed, the four real `dotnet_build` cases among them; the original's file: 11 passed |
+| W6-TOOL2.8 | test added | `tests/w12_real1_dotnet.rs`: original and port on one xunit project (pass, fail, skip; filter; no match; broken build; `no_build` after it; Release), same text, error flags and counts. Recorded: `fixtures/sb-app/W12-REAL1/dotnet.json` |
+| F63.3 | test added | `tests/w12_real1_neighbours.rs`: `strada sync` (json, text, strict, and two other packages in Core's place), same status, stdout and stderr. No user project was at hand: an invented one with the real packages in it |
+| W3-CI2.6 | test added | the same test: two daemon starts (the second after an edit of Core), stored tables and framework log lines equal but for the order named below; the port's prompt section over the original's database is byte-equal. Recorded: `neighbours.json` |
+| F82.3 | already closed by running | the original's `strada-core-api-fidelity.test.ts` against the checkout: 17 passed; `cargo test -p sb-unity --test strada_core_api_fidelity` with `STRADA_CORE_PATH`: 3 passed |
+| F122.2 | already closed by running | the same two runs; the two texts are byte-equal (sb-prompt W6-PRM case "static") |
+| M6.2 | test added; part not possible here | `the_port_serves_the_real_strada_mcp_as_the_original_does`: 113 tools registered, 22 shadowed, the same tools offered, and the same results of `batch_execute` and single calls that need no editor. Recorded: `mcp.json`. Left: see below |
+
+## Differences that stay
+
+- **Order of a snapshot's lists.** The original's `await glob(...)` answers in another order on every
+  call (40 orders in 40 calls on Strada.Core); the port's order is fixed. There is no order of the
+  original's to port. What a user sees: on a restart with nothing changed, the original stores Core
+  and Strada.MCP again ("stored", "Framework Knowledge Layer synced" naming them, one more history
+  row, and the uncut and cut length of the prompt section move); the port logs "skipped" and names
+  nothing. The contents, as sets, are the same.
+- **Where the startup notices stand in the log** against the framework sync's lines is a race in the
+  original between reading files and the provider's health check (with a provider answering after
+  1.5 s the original logs them in the port's order). No change.
+
+## Not possible here
+
+M6.2 with a Unity editor: on a machine with Unity 6000.x and the `com.strada.mcp` package in an
+open project, `STRADA_ENGINE=rust strada start --channel cli` with `STRADA_MCP_PATH` set, then a
+`batch_execute` of `unity_*` tools that need the bridge, and the same under Node.
+
+## How to run again
+
+Put the three checkouts side by side in a folder `<n>` (`npm ci` in `<n>/Strada.MCP`), then from
+`rust/`: `STRADA_NEIGHBOURS=<n> cargo test -p sb-app --test w12_real1_neighbours -- --ignored`.
+For `w12_real1_dotnet` see its head. Both are `ignored` by default, so no run skips them quietly.
