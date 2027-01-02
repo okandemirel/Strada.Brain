@@ -137,3 +137,5 @@ cleanly, not tested here).
 
 - macOS: nothing was run there.
 - No run against a real provider.
+
+- End: Sat Jan  2 12:34:50 UTC 2027
