@@ -892,10 +892,11 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
                 .map_err(failed),
             "sink" => {
                 let sink = executor.sinks.borrow().get(&t()).cloned();
-                if let Some(sink) = sink {
-                    sink(progress_update(op.get("message").unwrap()));
-                }
-                Ok(None)
+                sink.map_or(Ok(()), |sink| {
+                    sink(progress_update(op.get("message").unwrap()))
+                })
+                .map(|()| None)
+                .map_err(|error| error.message)
             }
             "touch" => m.touch(&t()).map(|()| None).map_err(failed),
             "attachGoalRoot" => m

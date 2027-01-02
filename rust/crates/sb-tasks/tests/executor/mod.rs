@@ -824,6 +824,7 @@ pub async fn play(scenario: Value, log: String, trace: Trace) -> Value {
                     let on_progress: ProgressSink = Rc::new(move |update| {
                         let said = update_value(&update);
                         push(&told, vec!["envelopeProgress".into(), said]);
+                        Ok(())
                     });
                     let signal = controller.signal().clone();
                     let params = envelope(&op, signal, on_progress, lease, &dir);

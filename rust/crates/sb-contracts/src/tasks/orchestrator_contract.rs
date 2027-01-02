@@ -73,7 +73,8 @@ pub trait ITaskManager {
     ) -> Result<bool, AppError>;
 }
 
-pub type ProgressSink = Rc<dyn Fn(TaskProgressUpdate)>;
+/// `onProgress`: what recording the update throws is the caller's.
+pub type ProgressSink = Rc<dyn Fn(TaskProgressUpdate) -> Result<(), AppError>>;
 
 /// What the task manager needs from the background executor.
 pub trait IBackgroundExecutor {

@@ -228,7 +228,10 @@ fn the_executor_registers_a_heartbeat_that_re_arms_the_window_without_reaching_t
             .execute_task_for_tests(
                 task,
                 AbortController::new().signal().clone(),
-                Rc::new(move |u| heard.borrow_mut().push(u)),
+                Rc::new(move |u| {
+                    heard.borrow_mut().push(u);
+                    Ok(())
+                }),
             )
             .await
             .unwrap();

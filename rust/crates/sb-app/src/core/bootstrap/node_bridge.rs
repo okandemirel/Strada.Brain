@@ -404,11 +404,11 @@ async fn attempt(
                 None,
             );
             let now = sb_rt::date_now();
-            let Some(bus) = &bus else { return };
+            let Some(bus) = &bus else { return Ok(()) };
             if text.is_empty()
                 || (text == *narrative.last.borrow() && now - narrative.at.get() < 1500.0)
             {
-                return;
+                return Ok(());
             }
             narrative.last.replace(text.clone());
             narrative.at.set(now);
@@ -420,6 +420,7 @@ async fn attempt(
                 narrative: text,
                 milestone: None,
             }));
+            Ok(())
         })
     };
 

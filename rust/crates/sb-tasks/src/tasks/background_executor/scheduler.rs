@@ -547,9 +547,9 @@ impl BackgroundExecutor {
                 // Heartbeats only restart the window; they never reach the user.
                 if matches!(&update, TaskProgressUpdate::Signal(s) if s.kind == TaskProgressKind::Heartbeat)
                 {
-                    return;
+                    return Ok(());
                 }
-                on_progress(update);
+                on_progress(update)
             })
         };
         let settling = inactivity.clone();

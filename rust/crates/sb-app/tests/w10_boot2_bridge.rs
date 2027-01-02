@@ -576,7 +576,8 @@ fn every_worker_event_re_arms_the_parent_tasks_liveness() {
     run(async {
         let b = bridge(Rc::new(|params: &WorkerRunParams| {
             for _ in 0..3 {
-                (params.on_progress)(TaskProgressUpdate::Text("unity_generate_sprite".into()));
+                (params.on_progress)(TaskProgressUpdate::Text("unity_generate_sprite".into()))
+                    .unwrap();
             }
             Ok(WorkerRunOutput::default())
         }));

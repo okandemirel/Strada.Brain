@@ -1,0 +1,5 @@
+{"unit":"sb-goals W12-DATA1 progress","cases":[
+{"name":"sink with no progress table","op":"sink","in":{},"ok":{"thrown":"no such table: task_progress","heard":[]}},
+{"name":"a refused first signal","op":"kickoff","in":{"refusal":"disk is full"},"ok":{"calls":[["updateStatus","executing"],["fail","disk is full"]]}},
+{"name":"a refused first signal with a token in it","op":"kickoff","in":{"refusal":"no room for token=abcdefghij1234567890"},"ok":{"calls":[["updateStatus","executing"],["fail","no room for [REDACTED_SECRET]"]]}}
+]}

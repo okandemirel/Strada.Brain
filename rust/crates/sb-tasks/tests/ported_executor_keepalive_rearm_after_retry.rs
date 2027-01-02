@@ -160,7 +160,7 @@ fn does_not_re_arm_a_task_this_process_blocked_once_its_keep_alive_retry_has_com
             .enqueue(
                 original,
                 AbortController::new().signal().clone(),
-                Rc::new(|_| {}),
+                Rc::new(|_| Ok(())),
             )
             .unwrap();
         advance(1_000.0).await;

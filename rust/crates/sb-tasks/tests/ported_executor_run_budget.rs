@@ -168,7 +168,7 @@ impl AgentRunner for Runner {
                     executor.enqueue(
                         task("task_handed_off", "chat2"),
                         AbortController::new().signal().clone(),
-                        Rc::new(|_| {}),
+                        Rc::new(|_| Ok(())),
                     )
                 })?;
             }
@@ -231,7 +231,7 @@ fn a_call_the_handed_off_task_records_before_its_own_run_opens_is_not_debited_fr
             .enqueue(
                 task("task_submitter", "chat1"),
                 AbortController::new().signal().clone(),
-                Rc::new(|_| {}),
+                Rc::new(|_| Ok(())),
             )
             .unwrap();
         for _ in 0..50 {

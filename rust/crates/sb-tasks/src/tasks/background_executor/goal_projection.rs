@@ -1,7 +1,6 @@
 //! What a run tells the monitor, the canvas, the daemon bus and goal storage about its goal.
 
 use std::cmp::Ordering;
-use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_contracts::daemon::daemon_events::{
@@ -12,6 +11,7 @@ use sb_contracts::dashboard::workspace_events::{
     ProgressNarrative, ShapePosition, WorkspaceEvent, goal_tree_to_dag_payload,
 };
 use sb_contracts::goals::types::{GoalNode, GoalStatus, GoalTree, ReviewStatus};
+use sb_contracts::tasks::orchestrator_contract::ProgressSink;
 use sb_contracts::tasks::types::{Task, TaskProgressKind, TaskProgressSignal, TaskProgressUpdate};
 use sb_goals::goals::goal_feedback::{FeedbackLanguage, build_goal_narrative_feedback};
 use sb_goals::tasks::progress_signals::has_turkish_hint;
@@ -324,13 +324,13 @@ impl BackgroundExecutor {
         &self,
         task: &Task,
         tree: &GoalTree,
-        on_progress: &Rc<dyn Fn(TaskProgressUpdate)>,
+        on_progress: &ProgressSink,
     ) -> Result<(), AppError> {
         sb_log::get_logger().map_err(|e| AppError::new(e.to_string()))?;
         if let Some(manager) = self.manager() {
             manager.attach_goal_root(&task.id, &tree.root_id.to_string())?;
         }
-        on_progress(goal_progress_signal(task, tree)?);
+        on_progress(goal_progress_signal(task, tree)?)?;
         self.emit_narrative(task, tree, None)?;
         self.emit_canvas_snapshot(task, tree)?;
 

@@ -74,7 +74,7 @@ fn c_a_tasks_own_estimate_wins_over_the_configured_default_and_an_agent_task_res
             .enqueue(
                 row,
                 AbortController::new().signal().clone(),
-                Rc::new(|_| {}),
+                Rc::new(|_| Ok(())),
             )
             .unwrap();
         advance(100.0).await;

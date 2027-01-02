@@ -9,7 +9,6 @@ use sb_agent::agents::liveness_hub::subscribe_task_liveness;
 use sb_agent::agents::orchestrator::{
     SupervisorAdmissionDecision, SupervisorAdmissionReason, SupervisorAdmissionRequest,
 };
-use sb_contracts::AppError;
 use sb_contracts::agent_core::control::budget::ChildBudget;
 use sb_contracts::agent_core::events::agent_event::{ProgressInput, agent_event_to_task_progress};
 use sb_contracts::agents::agent_state::AgentState;
@@ -30,6 +29,7 @@ use sb_contracts::tasks::types::{
     GoalContext, SupervisorMode, Task, TaskProgressKind, TaskProgressSignal, TaskProgressUpdate,
     TaskStatus, TaskUsageEvent, TaskWorkspacePolicy,
 };
+use sb_contracts::{AppError, LocalFuture};
 use sb_engine::agent_core::runner::agent_runner::{
     AgentRunRequest, IOStrategy, RunnerMode, to_worker_run_result,
 };
@@ -211,8 +211,8 @@ impl IOStrategy for NoopIo {
         self.mode
     }
     fn on_event(&self, event: ProgressInput) -> Result<(), Thrown> {
-        (self.on_progress)(agent_event_to_task_progress(event));
-        Ok(())
+        (self.on_progress)(agent_event_to_task_progress(event))
+            .map_err(|error| Thrown(error.message))
     }
     // Background and worker runs never deliver to a channel: the result carries the text.
     fn deliver_final(&self, _text: &JsString, _state: &AgentState) -> Result<(), Thrown> {
@@ -345,19 +345,19 @@ impl BackgroundExecutor {
         };
 
         let last_summary = Rc::new(RefCell::new(JsString::new()));
-        let emit: Rc<dyn Fn(JsString)> = {
+        let emit: Rc<dyn Fn(JsString) -> Result<(), AppError>> = {
             let on_progress = on_progress.clone();
             Rc::new(move |summary: JsString| {
                 let normalized = JsString::from_units(sb_js::trim_units(summary.units()).to_vec());
                 if normalized.is_empty() || normalized == *last_summary.borrow() {
-                    return;
+                    return Ok(());
                 }
                 *last_summary.borrow_mut() = normalized.clone();
                 on_progress(TaskProgressUpdate::Signal(signal(
                     TaskProgressKind::Goal,
                     "Supervisor update".into(),
                     normalized,
-                )));
+                )))
             })
         };
         let goal: Rc<RefCell<Option<(GoalTree, f64)>>> = Rc::default();
@@ -392,18 +392,23 @@ impl BackgroundExecutor {
             on_goal_decomposed: Some(on_goal_decomposed),
             on_liveness: Some({
                 let on_progress = on_progress.clone();
-                Rc::new(move || on_progress(heartbeat()))
+                // A heartbeat stops at the watchdog's sink, which cannot fail.
+                Rc::new(move || {
+                    let _ = on_progress(heartbeat());
+                })
             }),
             on_activated: Some({
                 let emit = emit.clone();
                 Rc::new(move |activation| {
-                    emit(normalize_supervisor_progress_markdown(&activation.markdown));
-                    Box::pin(std::future::ready(Ok(())))
+                    let told = emit(normalize_supervisor_progress_markdown(&activation.markdown));
+                    Box::pin(std::future::ready(told))
                 })
             }),
             report_update: Some(Rc::new(move |markdown: JsString| {
-                emit(normalize_supervisor_progress_markdown(&markdown));
-                None
+                let told = emit(normalize_supervisor_progress_markdown(&markdown));
+                told.err().map(|error| -> LocalFuture<'static, _> {
+                    Box::pin(std::future::ready(Err(error)))
+                })
             })),
         };
         let decision = start(admitter.evaluate_supervisor_admission(request)).await?;
@@ -709,7 +714,9 @@ impl BackgroundExecutor {
         // Every tool execution re-arms the inactivity window.
         orchestrator.set_liveness_callback({
             let on_progress = on_progress.clone();
-            Rc::new(move || on_progress(heartbeat()))
+            Rc::new(move || {
+                let _ = on_progress(heartbeat());
+            })
         });
         let Some(manager) = self.manager() else {
             log::strict(
@@ -737,7 +744,7 @@ impl BackgroundExecutor {
         });
 
         manager.update_status(&task.id, TaskStatus::Executing)?;
-        on_progress(kickoff_progress_signal(&task));
+        on_progress(kickoff_progress_signal(&task))?;
 
         let scope = conversation_scope(&task);
         // A sub-goal of a parent goal joins the parent's monitor episode. Monitor only.

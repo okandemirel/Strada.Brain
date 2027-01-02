@@ -515,7 +515,10 @@ pub fn enqueue(executor: &BackgroundExecutor, task: Task) -> Submitted {
     let progress = Rc::new(RefCell::new(Vec::new()));
     let sink: ProgressSink = {
         let progress = progress.clone();
-        Rc::new(move |update| progress.borrow_mut().push(update))
+        Rc::new(move |update| {
+            progress.borrow_mut().push(update);
+            Ok(())
+        })
     };
     executor
         .enqueue(task, controller.signal().clone(), sink)

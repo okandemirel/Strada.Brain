@@ -664,7 +664,7 @@ fn defers_runnable_daemon_queue_entries_while_foreground_work_is_active() {
         let mocks = bg::Mocks::new();
         let executor = BackgroundExecutor::new(options(&mocks, &events()));
         executor.set_task_manager(Rc::new(Foreground));
-        let sink: ProgressSink = Rc::new(|_| {});
+        let sink: ProgressSink = Rc::new(|_| Ok(()));
         let daemon = bg::task_with(|t| {
             t.id = "task_daemon".into();
             t.origin = Some(TaskOrigin::Daemon);
@@ -912,7 +912,10 @@ fn does_not_overwrite_cancelled_tasks_back_to_executing_when_already_aborted() {
         let progressed = Rc::new(Cell::new(0));
         let sink: ProgressSink = {
             let progressed = progressed.clone();
-            Rc::new(move |_| progressed.set(progressed.get() + 1))
+            Rc::new(move |_| {
+                progressed.set(progressed.get() + 1);
+                Ok(())
+            })
         };
         executor
             .enqueue(bg::test_task(), controller.signal().clone(), sink)
@@ -1035,7 +1038,7 @@ fn delegated(prompt: &str, task_run_id: &str) -> WorkerRunParams {
         mode: WorkerRunMode::Delegated,
         prompt: bg::js(prompt),
         signal: AbortController::new().signal().clone(),
-        on_progress: Rc::new(|_| {}),
+        on_progress: Rc::new(|_| Ok(())),
         chat_id: "chat1".into(),
         task_run_id: task_run_id.to_owned(),
         channel_type: "web".into(),

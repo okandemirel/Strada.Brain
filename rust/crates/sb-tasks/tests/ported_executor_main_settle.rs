@@ -44,7 +44,7 @@ fn params(prompt: &str, chat: &str, run_id: &str, signal: AbortSignal) -> Worker
         mode: WorkerRunMode::Delegated,
         prompt: js(prompt),
         signal,
-        on_progress: Rc::new(|_| {}) as ProgressSink,
+        on_progress: Rc::new(|_| Ok(())) as ProgressSink,
         chat_id: chat.into(),
         task_run_id: run_id.into(),
         channel_type: "cli".into(),

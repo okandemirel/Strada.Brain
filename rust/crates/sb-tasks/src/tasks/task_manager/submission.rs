@@ -120,11 +120,11 @@ impl TaskManager {
         // of the manager still records its progress.
         let manager = self.this.upgrade();
         let task_id = task.id.clone();
-        let on_progress: ProgressSink = Rc::new(move |message| {
-            if let Some(manager) = &manager {
-                // The sink of the contract returns nothing, so a throw ends here.
-                let _ = manager.add_progress(&task_id, &message);
-            }
+        let on_progress: ProgressSink = Rc::new(move |message| match &manager {
+            Some(manager) => manager
+                .add_progress(&task_id, &message)
+                .map_err(Error::into_app),
+            None => Ok(()),
         });
         if let Err(error) =
             self.executor

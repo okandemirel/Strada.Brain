@@ -100,7 +100,7 @@ fn envelope_params(prompt: &str, task_run_id: &str, root: &str) -> WorkerRunPara
         mode: WorkerRunMode::Delegated,
         prompt: js(prompt),
         signal: AbortController::new().signal().clone(),
-        on_progress: Rc::new(|_| {}),
+        on_progress: Rc::new(|_| Ok(())),
         chat_id: "chat1".into(),
         task_run_id: task_run_id.into(),
         channel_type: "web".into(),
@@ -556,7 +556,11 @@ fn a_cancel_that_lands_while_the_workspace_publishes_is_still_a_cancel_codex_202
         let manager = bg::manager();
         let (_mocks, executor) = publishing(&lease, &manager);
         executor
-            .enqueue(shared_planning(), cancel.signal().clone(), Rc::new(|_| {}))
+            .enqueue(
+                shared_planning(),
+                cancel.signal().clone(),
+                Rc::new(|_| Ok(())),
+            )
             .unwrap();
 
         // The lease published and was released, and nothing was written over the cancel.
