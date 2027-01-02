@@ -161,24 +161,24 @@ a stream that opens and then only pings is still aborted	w3_prv2_claude_stream_t
 a tool call whose arguments take longer than the budget is not aborted	w3_prv2_claude_stream_test::completions_slow_tool_arguments_are_not_aborted
 an opening chunk with an empty tool-call list is not proof of life	w3_prv2_claude_stream_test::completions_empty_tool_call_list_is_not_life
 # src/agents/providers/claude-seat-review.test.ts
-PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a reviewer on another seat is kept as the strategy chose it	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a healthy openai reviews on its own and its approval stands	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a benched openai is not picked: a bare reviewer has no chain to step past the bench	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-an openai that cannot be built gives no reviewer, not a chain of the seats that remain	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a seat that cannot be built does not end the search while another seat can review	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-%s: its own failure benches it, so the next critical steps do not call it again	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-its outage is reported as no review, not as a second model's objection	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a reviewer that answers is healthy again: an old blip does not count toward a bench	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-%s is no review, and repeated ones bench the seat as a chain would	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-is not benched for it: the caller's deadline is not the seat's failure	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a seat that refuses inside the budget is still recorded (guard)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
-a chain's servedBy stamp still names the member that answered (guard)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
+PROVIDER_CHAIN=anthropic strict: no other seat exists, so no cross-provider reviewer is claimed	ported_consensus_seats::provider_chain_anthropic_strict_no_other_seat_exists_so_no_cross_provider_reviewer_is_claimed
+PROVIDER_CHAIN=anthropic,openai (strict=%s): the alternate reviewer is openai	ported_consensus_seats::provider_chain_anthropic_openai_the_alternate_reviewer_is_openai
+a reviewer on another seat is kept as the strategy chose it	ported_consensus_seats::a_reviewer_on_another_seat_is_kept_as_the_strategy_chose_it
+the alternate reviewer: openai fails at call time, and the review fails closed instead of falling over	ported_consensus_seats::the_alternate_reviewer_openai_fails_at_call_time_and_the_review_fails_closed
+the strategy's reviewer on another seat: the chain resolveSupervisorAssignment built is not what reviews	ported_consensus_seats::the_strategys_reviewer_on_another_seat_the_chain_built_for_it_is_not_what_reviews
+a healthy openai reviews on its own and its approval stands	ported_consensus_seats::a_healthy_openai_reviews_on_its_own_and_its_approval_stands
+a benched openai is not picked: a bare reviewer has no chain to step past the bench	ported_consensus_seats::a_benched_openai_is_not_picked_a_bare_reviewer_has_no_chain_to_step_past_the_bench
+an openai that cannot be built gives no reviewer, not a chain of the seats that remain	ported_consensus_seats::a_seat_that_cannot_be_built_gives_no_reviewer_not_a_chain_of_the_seats_that_remain	the unbuildable seat is Claude keyed only as anthropic (the Rust and TS managers cannot list an openai they cannot build)
+a seat that cannot be built does not end the search while another seat can review	ported_consensus_seats::a_seat_that_cannot_be_built_does_not_end_the_search_while_another_seat_can_review	unbuildable seat as above
+%s: its own failure benches it, so the next critical steps do not call it again	ported_consensus_seats::its_own_failure_benches_it_so_the_next_critical_steps_do_not_call_it_again
+its outage is reported as no review, not as a second model's objection	ported_consensus_seats::its_outage_is_reported_as_no_review_not_as_a_second_models_objection
+a reviewer that answers is healthy again: an old blip does not count toward a bench	ported_consensus_seats::a_reviewer_that_answers_is_healthy_again_an_old_blip_does_not_count_toward_a_bench
+%s: benched as long as the executor's chain benches its member, since consensus only runs beside another seat	ported_consensus_seats::a_bare_reviewer_is_benched_as_long_as_the_executors_chain_benches_its_member
+%s is no review, and repeated ones bench the seat as a chain would	ported_consensus_seats::an_empty_answer_is_no_review_and_repeated_ones_bench_the_seat_as_a_chain_would
+is not benched for it: the caller's deadline is not the seat's failure	ported_consensus_seats::a_slow_reviewer_is_not_benched_the_callers_deadline_is_not_the_seats_failure
+a seat that refuses inside the budget is still recorded (guard)	ported_consensus_seats::a_seat_that_refuses_inside_the_budget_is_still_recorded
+a bare reviewer named by its display label is booked under its canonical seat, which the cost table knows	ported_consensus_seats::a_bare_reviewer_named_by_its_display_label_is_booked_under_its_canonical_seat
+a chain's servedBy stamp still names the member that answered (guard)	ported_consensus_seats::a_chains_served_by_stamp_still_names_the_member_that_answered
 PROVIDER_CHAIN=anthropic strict: a %s node is reviewed by its own seat and says so	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
 PROVIDER_CHAIN=anthropic,openai: a %s node is verified by openai (strict=%s)	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
 an openai that cannot be built bare is not the verifier: the chain of the seats that remain answered under its name	left: drives ProviderManager through the consensus review (the engine, sb-turn) or the supervisor node verifier (not ported yet)
