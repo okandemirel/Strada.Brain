@@ -31,14 +31,43 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+      # Temporary: says at which line each drawn id of `rows` was first met.
+      - if: matrix.target == 'w10_back1'
+        shell: python3 {0}
+        run: |
+          def sub(path, old, new):
+              text = open(path).read()
+              assert text.count(old) == 1, (path, old)
+              open(path, "w").write(text.replace(old, new))
+          tests = "rust/crates/sb-app/tests/"
+          sub(tests + "w10_cmp1/normal.rs", "seen.entry(key.clone()).or_insert(next);",
+              'if !seen.contains_key(&key) && std::env::var_os("SB_IDS").is_some() { eprintln!("ID {next} {} :: {}", key.0, text.chars().take(120).collect::<String>()); } seen.entry(key.clone()).or_insert(next);')
+          sub(tests + "w10_back1/rows.rs", "        let stores: Vec<_> = steps\n",
+              '        eprintln!("RUN {author:?}");\n        let stores: Vec<_> = steps\n')
       - name: ${{ matrix.target }}
         working-directory: rust
         shell: bash
         run: |
           rustup show active-toolchain || rustup toolchain install
-          mkdir -p "$RUNNER_TEMP/reports"
-          export SB_CMP1_REPORT="$RUNNER_TEMP/reports/cmp1" SB_CMP3_REPORT="$RUNNER_TEMP/reports/cmp3"
-          cargo test -p sb-app --test ${{ matrix.target }} 2>&1 | tee "$RUNNER_TEMP/reports/run.log" | cut -c1-600
+          r="$RUNNER_TEMP/reports"; mkdir -p "$r"
+          export SB_CMP1_REPORT="$r/cmp1" SB_CMP3_REPORT="$r/cmp3"
+          failed=0
+          run() { cargo test -p sb-app --test ${{ matrix.target }} -- "$@" > "$r/run.log" 2>&1 || failed=1; grep -av "^ID " "$r/run.log" | grep -a -A40 "panicked\|differences\|test result" | cut -c1-500 | head -60; }
+          if [ ${{ matrix.target }} = w10_cmp3_shadow ]; then
+            for name in campaign goal heartbeat small-project telegram discord slack inflight; do
+              echo "=== $name"; run "$name"
+            done
+            for side in original port; do
+              echo "=== small-project $side"
+              grep -a -n "section trimmed\|\[vault\]\|Framework\|POST " "$r/cmp3.small-project.$side" | cut -c1-220 | head -80
+            done
+          elif [ ${{ matrix.target }} = w10_back1 ]; then
+            export SB_IDS=1; run
+            grep -a "^RUN \|differences of\|^ID [0-9]* campaign-id\|^ID .*re-embed\|^ID .*Campaign" "$r/run.log" | cut -c1-200 | head -300
+          else
+            run
+          fi
+          exit $failed
       - if: always()
         uses: actions/upload-artifact@v4
         with:
