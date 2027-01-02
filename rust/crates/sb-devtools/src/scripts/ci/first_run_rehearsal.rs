@@ -4,6 +4,8 @@
 
 use std::fs;
 use std::future::Future;
+use std::io::Write as _;
+use std::path::Path;
 use std::pin::Pin;
 use std::rc::Rc;
 
@@ -18,7 +20,7 @@ use sb_proc::host::{
 use sb_rt::Task;
 
 use crate::scripts::support::{
-    date_now, exists, fs_error, make_dirs, make_temp, remove_all, uncaught,
+    date_now, exists, fs_error, make_dirs, make_temp, read_text, remove, uncaught,
 };
 
 const DOCTOR_MAX_BUFFER: usize = 20 * 1024 * 1024;
@@ -339,7 +341,7 @@ async fn rehearse(
     let written = write_config(tools, &env_path, project).await;
     write.ms = date_now() - started;
     let on_disk = if exists(&env_path) {
-        crate::scripts::support::read_text(&env_path)?
+        read_text(&env_path)?
     } else {
         String::new()
     };
@@ -435,6 +437,15 @@ fn report_json(verdict: &str, exit_code: u8, steps: &[Step]) -> Value {
     Value::Object(report)
 }
 
+/// `writeFileSync` of a path as it is given: from the working directory, its last `/` kept.
+fn write_file(cwd: &str, file: &str, text: &str) -> Result<(), String> {
+    let mut opened =
+        fs::File::create(Path::new(cwd).join(file)).map_err(|e| fs_error(&e, "open", file))?;
+    opened
+        .write_all(text.as_bytes())
+        .map_err(|e| format!("{}, write", sb_log::node_fs::reason(&e)))
+}
+
 /// What the run printed and how it ends.
 #[derive(Clone)]
 struct Outcome {
@@ -464,8 +475,8 @@ async fn rehearsal(tools: &Tools, args: &Args) -> Result<Outcome, String> {
 
     let rehearsed = rehearse(tools, &home, &project, &mut steps).await;
     if !args.keep {
-        remove_all(&home);
-        remove_all(&project);
+        remove(&home)?;
+        remove(&project)?;
     }
     rehearsed?;
 
@@ -520,9 +531,8 @@ async fn rehearsal(tools: &Tools, args: &Args) -> Result<Outcome, String> {
         let mut text = stringify_pretty(&report_json(verdict, exit_code, &steps), "  ")
             .map_err(|e| e.message)?;
         text.push('\n');
-        let at = path::resolve(&[&tools.cwd, file], || tools.cwd.clone());
-        if let Err(e) = fs::write(at, text) {
-            end = Err(fs_error(&e, "open", file));
+        if let Err(message) = write_file(&tools.cwd, file, &text) {
+            end = Err(message);
         }
     }
     Ok(Outcome { report, end })

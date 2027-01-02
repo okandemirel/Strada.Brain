@@ -3,7 +3,7 @@
 //     rust/fixtures/sb-devtools/W11-COMPACT1/cases.json
 // Needs `npm ci` and `npm run build` (the smoke loads `dist/`). Each run is a copy of the script
 // in an invented world: `npx` and `git` are fakes, and a provider is a local sink.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -34,6 +34,8 @@ interface Case {
   git?: string | null;
   /** no npx on PATH */
   nonpx?: boolean;
+  /** run without the right to pass over a file's mode, which root has. */
+  plain?: boolean;
   /** paths of the world whose text is part of the result. */
   look?: string[];
 }
@@ -98,9 +100,11 @@ const startSink = (root: string, replies: Reply[]) =>
     child.once("error", reject);
   });
 
-function run(root: string, script: string, argv: string[], env: Record<string, string>): Promise<{ code: number | null; out: string; err: string }> {
+function run(root: string, script: string, argv: string[], env: Record<string, string>, plain: boolean): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve) => {
-    const child = spawn(nodeBin, [path.join(root, "scripts", script), ...argv], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+    const capless = plain && process.getuid?.() === 0 ? ["setpriv", "--bounding-set", "-dac_override,-dac_read_search"] : [];
+    const [program, ...rest] = [...capless, nodeBin, path.join(root, "scripts", script), ...argv];
+    const child = spawn(program!, rest, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (c) => { stdout += c; });
@@ -122,11 +126,20 @@ function mask(text: string, root: string, port: string): string {
 /** What a script that did not catch an error prints of it, without the stack. */
 const errorLine = (stderr: string) => stderr.split("\n").find((l) => /^\w*(Error\b.*)?: /.test(l) && /Error/.test(l));
 
+const LEFT = /(^|\/)strada-first-run-[a-z]+-[A-Za-z0-9]{6}\//;
+
 function tree(dir: string, prefix = ""): string[] {
   return readdirSync(dir).sort().flatMap((name) => {
     const full = path.join(dir, name);
     return statSync(full).isDirectory() ? [`${prefix}${name}/`, ...tree(full, `${prefix}${name}/`)] : [`${prefix}${name}`];
   });
+}
+
+/** What is in the folders a run left, `.git` apart, with each file's mode. */
+function kept(root: string): Record<string, string> {
+  const tmp = path.join(root, "tmp");
+  const files = tree(tmp).filter((p) => LEFT.test(p) && !p.endsWith("/"));
+  return Object.fromEntries(files.map((p) => [p, `${(statSync(path.join(tmp, p)).mode & 0o777).toString(8)} ${readFileSync(path.join(tmp, p), "utf8")}`]));
 }
 
 async function record(script: string, recipe: Case) {
@@ -149,7 +162,7 @@ async function record(script: string, recipe: Case) {
     for (const [k, v] of Object.entries(recipe.env ?? {}))
       if (v === null) delete env[k];
       else env[k] = v.replaceAll("<ROOT>", root).replaceAll("<SINK>", port);
-    const ran = await run(root, script, (recipe.argv ?? []).map((a) => a.replaceAll("<ROOT>", root)), env);
+    const ran = await run(root, script, (recipe.argv ?? []).map((a) => a.replaceAll("<ROOT>", root)), env, recipe.plain === true);
     const m = (text: string) => mask(text, root, port);
     const read = (rel: string) => (existsSync(path.join(root, rel)) ? readFileSync(path.join(root, rel), "utf8") : null);
     const uncaught = errorLine(ran.err);
@@ -165,12 +178,14 @@ async function record(script: string, recipe: Case) {
         : {
             calls: m(read("calls") ?? ""),
             lines: m(read("lines") ?? ""),
-            left: m(tree(path.join(root, "tmp")).filter((p) => /^strada-first-run-[a-z]+-[A-Za-z0-9]{6}\//.test(p)).join("\n")),
+            left: m(tree(path.join(root, "tmp")).filter((p) => LEFT.test(p)).join("\n")),
+            kept: recipe.plain ? {} : JSON.parse(m(JSON.stringify(kept(root)))),
           }),
       after,
     };
   } finally {
     sink?.stop();
+    if (recipe.plain) execFileSync("chmod", ["-R", "u+rwx", root]);
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -239,6 +254,13 @@ const rehearsals: Case[] = [
   rehearsal("persist-fails-long", { argv: JSONOUT, look: ["report.json"], persist: canned("", `${"e".repeat(299)}\u{1F600}${"f".repeat(40)}`, 1) }),
   rehearsal("persist-fails-silently", { persist: canned("", "", 7) }),
   rehearsal("persist-command-not-found", { argv: JSONOUT, look: ["report.json"], persist: canned("", "sh: tsx: command not found", 127) }),
+  rehearsal("persist-writes-a-folder", { persist: canned('{"diskMatchesCommit":true}', "", 0, 'mkdir "$REHEARSAL_ENV_PATH"; ') }),
+  rehearsal("json-past-a-missing-folder", { argv: ["--json", "none/../x.json"], look: ["x.json"] }),
+  rehearsal("json-full-disk", { argv: ["--json", "/dev/full"] }),
+  rehearsal("tmp-missing", { env: { TMPDIR: "<ROOT>/gone" } }),
+  rehearsal("tmp-odd-name", { argv: ["--keep"], env: { TMPDIR: `<ROOT>/tmp/sp ace #q"u'$HOME` }, files: { [`tmp/sp ace #q"u'$HOME/x`]: "" } }),
+  rehearsal("home-not-removed", { plain: true, argv: JSONOUT, look: ["report.json"], doctor: [UNSET, `chmod 500 "$HOME"; ${SET}`] }),
+  rehearsal("project-not-removed", { plain: true, doctor: [UNSET, `: > "$UNITY_PROJECT_PATH/Assets/a"; chmod 500 "$UNITY_PROJECT_PATH/Assets"; rm -r "$UNITY_PROJECT_PATH/Packages" "$UNITY_PROJECT_PATH/ProjectSettings"; ${SET}`] }),
 ];
 
 /* --- the smoke ------------------------------------------------------------------- */
@@ -253,6 +275,15 @@ const err = (status: number, message: string): Reply => ({ status, body: JSON.st
 const OLLAMA = { PROVIDER_CHAIN: "ollama", OLLAMA_BASE_URL: "http://127.0.0.1:<SINK>" };
 const smoke = (name: string, env: Record<string, string | null> = {}, extra: Partial<Case> = {}): Case => ({ name, env, ...extra });
 const K = { KIMI_API_KEY: "kimi-test-key", OPENAI_API_KEY: "openai-test-key" };
+
+const LOG = ["home/strada-brain.log"];
+const SUBSCRIBED = { OPENAI_AUTH_MODE: "chatgpt-subscription", OPENAI_CHATGPT_AUTH_FILE: "<ROOT>/auth.json", PROVIDER_CHAIN: "openai" };
+const AUTH = { "auth.json": JSON.stringify({ tokens: { access_token: "token-test", account_id: "account-test", refresh_token: "refresh-test" } }) };
+const PONG = { id: "r", status: "completed", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "pong" }] }], usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } };
+const PONGED: Reply = {
+  headers: { "content-type": "text/event-stream" },
+  body: [{ type: "response.output_text.delta", delta: "pong" }, { type: "response.completed", response: PONG }].map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""),
+};
 
 const smokes: Case[] = [
   smoke("no-dist", {}, { nodist: ["config/config.js", "core/provider-config.js", "agents/providers/provider-registry.js"] }),
@@ -331,6 +362,19 @@ const smokes: Case[] = [
   smoke("openai-null-content", { ...K }, { argv: ["--provider", "openai"], replies: [{ body: JSON.stringify({ choices: [{ message: { role: "assistant", content: null }, finish_reason: "stop" }] }) }] }),
   smoke("openai-no-choices", { ...K }, { argv: ["--provider", "openai"], replies: [{ body: "{}" }] }),
   smoke("log-file-is-folder", { ...OLLAMA, LOG_FILE: "<ROOT>/home" }, { replies: [{ body: ollama("pong") }] }),
+  smoke("list-opens-no-log", { ...K }, { argv: ["--list"], look: LOG }),
+  smoke("skipped-opens-no-log", { KIMI_API_KEY: "kimi-test-key", PROVIDER_CHAIN: "deepseek,nothing" }, { look: LOG }),
+  smoke("call-opens-log", { ...K, PROVIDER_CHAIN: "kimi" }, { look: LOG, replies: [{ body: openai("pong") }] }),
+  smoke("log-folder-made", { ...K, LOG_FILE: "logs/in/x.log" }, { argv: ["--list"], look: ["home/logs/in/x.log"] }),
+  smoke("log-under-file", { ...OLLAMA, LOG_FILE: "<ROOT>/package.json/x.log" }, { replies: [{ body: ollama("pong") }] }),
+  smoke("log-under-file-list", { ...OLLAMA, LOG_FILE: "<ROOT>/package.json/x.log" }, { argv: ["--list"] }),
+  smoke("log-far-under-file-list", { ...OLLAMA, LOG_FILE: "<ROOT>/package.json/in/x.log" }, { argv: ["--list"] }),
+  smoke("openai-subscription", SUBSCRIBED, { files: AUTH, replies: [PONGED] }),
+  smoke("log-level-empty-subscription", { ...SUBSCRIBED, SMOKE_LOG_LEVEL: "" }, { files: AUTH, replies: [PONGED] }),
+  smoke("log-level-empty-subscription-refused", { ...SUBSCRIBED, SMOKE_LOG_LEVEL: "" }, { files: AUTH, replies: [err(401, "expired")] }),
+  smoke("log-level-empty-subscription-bad", { ...SUBSCRIBED, SMOKE_LOG_LEVEL: "" }, { files: AUTH, replies: [err(400, "bad request here")] }),
+  smoke("log-level-empty-subscription-busy", { ...SUBSCRIBED, SMOKE_LOG_LEVEL: "" }, { files: AUTH, replies: [err(500, "oops")] }),
+  smoke("log-level-empty-subscription-token", { OPENAI_AUTH_MODE: "chatgpt-subscription", OPENAI_SUBSCRIPTION_ACCESS_TOKEN: "token-test", OPENAI_SUBSCRIPTION_ACCOUNT_ID: "account-test", SMOKE_LOG_LEVEL: "" }, { argv: ["--provider", "openai"], replies: [err(401, "expired")] }),
   smoke("timeout", OLLAMA, { replies: [{ hang: true }] }),
 ];
 

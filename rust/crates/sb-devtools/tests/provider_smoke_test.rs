@@ -155,6 +155,14 @@ fn world(case: &Value) -> String {
             &content.unwrap().replace("<ROOT>", &root),
         );
     }
+    // The fakes of the recording: the version a subscription names is found beside `codex`.
+    #[cfg(unix)]
+    for tool in ["claude", "codex", "security"] {
+        use std::os::unix::fs::PermissionsExt;
+        let file = format!("{root}/bin/{tool}");
+        put(&file, "#!/bin/sh\nexit 1\n");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     root
 }
 
@@ -309,7 +317,10 @@ fn run(case: &Value) -> Vec<String> {
     check(
         "stderr",
         mask(&output.stderr, &root, &port),
-        text(case, "stderr").unwrap_or_default(),
+        text(case, "error")
+            .map(|e| format!("{e}\n"))
+            .or_else(|| text(case, "stderr"))
+            .unwrap_or_default(),
     );
     let got: Vec<_> = sink
         .take()
@@ -322,6 +333,11 @@ fn run(case: &Value) -> Vec<String> {
         .collect();
     let want: Vec<_> = list(case, "requests").iter().map(recorded_sent).collect();
     check("requests", format!("{got:#?}"), format!("{want:#?}"));
+    for (rel, want) in pairs(case, "after") {
+        let found = fs::read(format!("{root}/{rel}")).ok();
+        let found = found.map(|bytes| mask(&bytes, &root, &port));
+        check(&rel, format!("{found:?}"), format!("{want:?}"));
+    }
     fs::remove_dir_all(&root).unwrap();
     differences
 }

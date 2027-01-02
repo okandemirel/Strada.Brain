@@ -1,6 +1,7 @@
 //! `scripts/provider-smoke.mjs`: one minimal completion through the configured provider order,
 //! stopping at the first provider that answers.
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -13,19 +14,20 @@ use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenA
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, ProviderResponse, UserContent, UserMessage,
 };
-use sb_contracts::agents::providers::provider_interface::ProviderCallOptions;
+use sb_contracts::agents::providers::provider_interface::{ProviderCallHooks, ProviderCallOptions};
+use sb_contracts::common::fetch_with_retry::BackoffInfo;
 use sb_js::number::number_to_string;
 use sb_js::{JsString, Regex, path};
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions};
 use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_providers::agents::providers::http::Http;
-use sb_providers::agents::providers::openai::ProviderDeps;
+use sb_providers::agents::providers::openai::{OPENAI_CHATGPT_RESPONSES_BASE_URL, ProviderDeps};
 use sb_providers::agents::providers::provider_registry::{
     ProviderConfig, ProviderCredential, create_provider,
 };
 use sb_rt::{AbortController, AbortReason, Task};
 
-use crate::scripts::support::{exists, uncaught};
+use crate::scripts::support::{exists, make_dirs, uncaught};
 
 const REQUIRED_COMPILED: [&str; 3] = [
     "config/config.js",
@@ -47,13 +49,48 @@ pub trait Console {
     fn write(&self, text: &str);
 }
 
-/// The `fetch` of a call whose logger throws: nothing leaves, and `sent` says it got there.
-struct NeverSends(Task<Option<Result<ProviderResponse, String>>>);
+/// What a call came to, or `None`: its logger threw.
+type Answer = Option<Result<ProviderResponse, String>>;
 
-impl Fetch for NeverSends {
-    fn fetch(&self, _: &str, _: RequestInit) -> Task<Result<Response, Thrown>> {
-        self.0.settle(None);
-        Task::pending()
+/// The `fetch` of a call whose logger throws. Every call logs before it sends, and nothing
+/// leaves, but the ChatGPT subscription's: that one sends, and logs what came of it.
+#[derive(Clone)]
+struct Unlogged {
+    http: Http,
+    threw: Task<Answer>,
+    /// The subscription's token is refreshed when it is refused, and that is logged.
+    refreshes: bool,
+    refused: Rc<Cell<bool>>,
+}
+
+impl Fetch for Unlogged {
+    fn fetch(&self, url: &str, init: RequestInit) -> Task<Result<Response, Thrown>> {
+        let asks = url.starts_with(OPENAI_CHATGPT_RESPONSES_BASE_URL);
+        if !asks && !url.starts_with("https://auth.openai.com/") || self.refused.get() && asks {
+            self.threw.settle(None);
+            return Task::pending();
+        }
+        let signal = init.signal.clone();
+        let sent = self.http.fetch(url, init);
+        if !asks {
+            return sent;
+        }
+        let call = self.clone();
+        sb_rt::start(async move {
+            let answer = sent.await;
+            let logs = match &answer {
+                Ok(response) => response.ok(),
+                // A call that was aborted ends at once; any other is logged and tried again.
+                Err(_) => !signal.is_some_and(|s| s.aborted()),
+            };
+            if logs {
+                call.threw.settle(None);
+                return Task::pending().await;
+            }
+            let refused = matches!(&answer, Ok(r) if r.status == 401.0 || r.status == 403.0);
+            call.refused.set(call.refreshes && refused);
+            answer
+        })
     }
 }
 
@@ -131,16 +168,23 @@ async fn probe(
     credential: Option<&ProviderCredential>,
     deps: &ProviderDeps,
     console: &dyn Console,
-    logger_throws: bool,
-) -> Result<ProviderResponse, String> {
-    // Without a level the logger throws at every line, and a call logs before it sends: a call
-    // that gets as far as `fetch` is one that threw there.
-    let sent: Task<Option<Result<ProviderResponse, String>>> = Task::pending();
-    let unsent = logger_throws.then(|| ProviderDeps {
-        http: Rc::new(NeverSends(sent.clone())),
+    logger: &Logger,
+) -> Result<(), Failed> {
+    // Without a level the logger throws at every line.
+    let threw: Task<Answer> = Task::pending();
+    let unlogged = (*logger == Logger::Throws).then(|| Unlogged {
+        http: Rc::clone(&deps.http),
+        threw: threw.clone(),
+        refreshes: !credential
+            .and_then(|c| c.openai_subscription_access_token.as_deref())
+            .is_some_and(|token| !token.is_empty()),
+        refused: Rc::default(),
+    });
+    let wrapped = unlogged.clone().map(|http| ProviderDeps {
+        http: Rc::new(http),
         ..deps.clone()
     });
-    let deps = unsent.as_ref().unwrap_or(deps);
+    let deps = wrapped.as_ref().unwrap_or(deps);
     let model = config
         .provider_models
         .iter()
@@ -166,7 +210,7 @@ async fn probe(
         Ok(provider) => provider,
         Err(e) => {
             console.log(&format!("[smoke] {name}: could not build provider — {e}"));
-            return Err(e.to_string());
+            return Err(Failed::Call(e.to_string()));
         }
     };
 
@@ -177,11 +221,20 @@ async fn probe(
         abort.abort(AbortReason::Aborted);
     });
     console.write(&format!("[smoke] {name} ({}): calling… ", provider.name()));
+    if let Logger::Failed(message) = logger {
+        // The file's error comes once the script first waits.
+        return Err(Failed::Uncaught(message.clone()));
+    }
     let messages = vec![ConversationMessage::User(UserMessage {
         content: UserContent::Text(JsString::from(PROMPT)),
     })];
+    let waits = unlogged.clone();
     let options = ProviderCallOptions {
         signal: Some(aborter),
+        hooks: ProviderCallHooks {
+            on_backoff: waits
+                .map(|u| Rc::new(move |_| u.threw.settle(None)) as Rc<dyn Fn(BackoffInfo)>),
+        },
         ..ProviderCallOptions::default()
     };
     let chatting = Rc::clone(&provider);
@@ -196,10 +249,12 @@ async fn probe(
             .await;
         Some(answer.map_err(|e| e.to_string()))
     });
-    let first = if logger_throws {
-        sb_rt::race(vec![call, sent]).await.value
-    } else {
-        call.await
+    let first = match &unlogged {
+        Some(unlogged) => {
+            let first = sb_rt::race(vec![call, threw]).await.value;
+            first.filter(|_| !unlogged.refused.get())
+        }
+        None => call.await,
     };
     let answered = first
         .unwrap_or_else(|| Err("colors[Colorizer.allColors[lookup]] is not a function".to_owned()));
@@ -219,36 +274,63 @@ async fn probe(
                     number_to_string(usage.output_tokens)
                 ));
             }
-            Ok(response)
+            Ok(())
         }
         Err(message) => {
             console.log("FAIL");
             console.log(&format!("[smoke]    {name} failed: {message}"));
-            Err(message)
+            Err(Failed::Call(message))
         }
     }
 }
 
-/// Walks the order; true when a provider answered, else the last error.
+/// What the logger does in a call.
+#[derive(PartialEq)]
+enum Logger {
+    Logs,
+    /// At every line: it has no level.
+    Throws,
+    /// Its file could not be opened.
+    Failed(String),
+}
+
+#[derive(Clone)]
+enum Failed {
+    /// The provider did not answer; the next one is tried.
+    Call(String),
+    /// What ends the script.
+    Uncaught(String),
+}
+
+/// Walks the order: an error when no provider answered, with the last one's.
 async fn walk(
     order: Vec<String>,
     config: Rc<Config>,
     deps: ProviderDeps,
     console: Rc<dyn Console>,
-    logger_throws: bool,
-) -> Result<(), Option<String>> {
+    level: String,
+    log_file: String,
+) -> Result<(), Option<Failed>> {
     let credentials = collect_provider_credentials(&config);
     let mut last_error = None;
+    let mut logger = None;
     for name in &order {
         let credential = credentials.get(name);
         if !usable(name, credential) {
             console.log(&format!("[smoke] {name}: no usable credential — skipping."));
             continue;
         }
-        let console = console.as_ref();
-        match probe(name, &config, credential, &deps, console, logger_throws).await {
-            Ok(_) => return Ok(()),
-            Err(error) => last_error = Some(error),
+        // The logger's file opens once the script first waits, which is in a call.
+        let logger =
+            logger.get_or_insert_with(|| match sb_log::logger::create_logger(&level, &log_file) {
+                Err(e) => Logger::Failed(e.to_string()),
+                Ok(_) if level.is_empty() => Logger::Throws,
+                Ok(_) => Logger::Logs,
+            });
+        match probe(name, &config, credential, &deps, console.as_ref(), logger).await {
+            Ok(()) => return Ok(()),
+            Err(Failed::Call(error)) => last_error = Some(Failed::Call(error)),
+            Err(ends) => return Err(Some(ends)),
         }
     }
     Err(last_error)
@@ -304,7 +386,8 @@ fn run(
         }
     };
 
-    // The app's logger, quiet by default. Its file is under the configuration root.
+    // The app's logger, quiet by default. Its file is under the configuration root, and its
+    // folder is made at once.
     let config_root = runtime_paths::resolve_runtime_paths(&RuntimePathOptions {
         env: Some(env.clone()),
         module_dir: Some(path::join(&[root, "dist", "common"])),
@@ -318,7 +401,10 @@ fn run(
         .get("SMOKE_LOG_LEVEL")
         .map_or("error", String::as_str)
         .to_owned();
-    sb_log::logger::create_logger(&level, &log_file).map_err(|e| e.to_string())?;
+    let log_dir = path::dirname(&log_file);
+    if !exists(&log_dir) {
+        make_dirs(&log_dir)?;
+    }
 
     let order = resolve_order(forced, &config);
     if order.is_empty() {
@@ -345,10 +431,13 @@ fn run(
         ..ProviderDeps::default()
     };
     let console_kept = Rc::clone(console);
-    let walked = sb_rt::run(walk(order, config, deps, console_kept, level.is_empty()))
+    let walked = sb_rt::run(walk(order, config, deps, console_kept, level, log_file))
         .map_err(|e| e.to_string())?;
-    let Err(last_error) = walked else {
-        return Ok(0);
+    let last_error = match walked {
+        Ok(()) => return Ok(0),
+        Err(Some(Failed::Uncaught(message))) => return Err(message),
+        Err(Some(Failed::Call(error))) => Some(error),
+        Err(None) => None,
     };
     console.error("[smoke] ❌ No configured provider answered.");
     if let Some(error) = last_error {

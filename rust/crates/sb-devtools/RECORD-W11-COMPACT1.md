@@ -61,7 +61,11 @@ The compaction replay and the bench gate were dropped by the owner and are not p
 - An uncaught error prints its one line, without Node's stack.
 - With `SMOKE_LOG_LEVEL` empty the original's logger throws at its first line. The port's logger
   does not: a call that gets as far as `fetch` sends nothing and fails with the logger's message, and
-  a call that fails before that keeps its own error.
+  a call that fails before that keeps its own error. The ChatGPT subscription's call sends first and
+  logs what came of it: it fails with the logger's message after an answer, before a second try and
+  after a token refresh, and keeps its own error otherwise.
+- The smoke opens the log file with the first call. The original's opens when the script first waits,
+  so `--list` and a run with nothing to call make its folder and no file.
 
 ## Differences that remain, in lower crates
 
@@ -69,11 +73,20 @@ The compaction replay and the bench gate were dropped by the owner and are not p
   text, the original prints `?` or the text, the port `NaN`
   (`provider_smoke_test.rs`, `COUNTS_THE_PROVIDERS_LOSE`).
 
+- `sb-log` opens its file at once. A call that fails before it waits for anything leaves an empty log
+  file, where the original ends before its file is opened.
+- `sb-providers` holds a reply's text as a text. For a `content` that is an array the original prints
+  `OK` and the provider's name and then fails on `.trim`; the port prints `[object Object]`.
+
 ## Platforms
 
 - Nothing recorded depends on the system's words but the errors of the two `--json` writes, which are
   Node's. The rehearsal test is `cfg(unix)` (its fakes are shell); the smoke test does nothing on
   Windows.
+
+- The cases marked `plain` need a user whom a file's mode refuses; as root the test names them and
+  goes on (`setpriv --bounding-set -dac_override,-dac_read_search <test program>` runs them).
+- `json-full-disk` runs where there is a `/dev/full`.
 
 ## Proof
 

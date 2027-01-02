@@ -54,8 +54,26 @@ fn world(case: &Value) -> String {
         .unwrap()
         .to_string_lossy()
         .into_owned();
+    put(&format!("{root}/package.json"), "{}\n", 0o644);
     for dir in ["tmp", "home", "project", "bin"] {
         fs::create_dir_all(format!("{root}/{dir}")).unwrap();
+    }
+    for (rel, content) in case
+        .get("files")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|o| o.iter())
+    {
+        let content = content
+            .as_str()
+            .unwrap()
+            .to_string_lossy()
+            .replace("<ROOT>", &root);
+        put(
+            &format!("{root}/{}", rel.to_string_lossy()),
+            &content,
+            0o644,
+        );
     }
     let runs = list(case, "doctor");
     let run = |at: usize| {
@@ -179,6 +197,7 @@ struct Ran {
     persisted: String,
     lines: String,
     left: String,
+    kept: Vec<(String, String)>,
     after: Vec<(String, Option<String>)>,
 }
 
@@ -189,13 +208,25 @@ fn run(case: &Value) -> Ran {
         .iter()
         .map(|a| resolved(&a.as_str().unwrap().to_string_lossy()))
         .collect();
-    let env = Env::from([
+    let mut env = Env::from([
         ("PATH".to_owned(), format!("{root}/bin:/usr/bin:/bin")),
         ("HOME".to_owned(), format!("{root}/home")),
         ("STRADA_HOME".to_owned(), format!("{root}/home")),
         ("TMPDIR".to_owned(), format!("{root}/tmp")),
         ("TZ".to_owned(), "UTC".to_owned()),
     ]);
+    for (key, value) in case
+        .get("env")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|o| o.iter())
+    {
+        let key = key.to_string_lossy();
+        match value.as_str() {
+            Some(value) => env.insert(key, resolved(&value.to_string_lossy())),
+            None => env.remove(&key),
+        };
+    }
     let doctor = if case.get("nonpx").is_some() {
         format!("{root}/bin/absent")
     } else {
@@ -239,7 +270,20 @@ fn run(case: &Value) -> Ran {
         .unwrap_or_default();
     let mut left = Vec::new();
     tree(Path::new(&format!("{root}/tmp")), "", &mut left);
-    left.retain(|p| p.starts_with("strada-first-run-") && p.contains('/'));
+    let mut of_run =
+        sb_js::Regex::new(r"(^|\/)strada-first-run-[a-z]+-[A-Za-z0-9]{6}\/", "").unwrap();
+    left.retain(|p| of_run.test(p).unwrap());
+    // Each file's mode and text, as the recording names them.
+    let kept = left
+        .iter()
+        .filter(|p| !p.ends_with('/') && case.get("plain").is_none())
+        .map(|p| {
+            let file = format!("{root}/tmp/{p}");
+            let mode = fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+            let content = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
+            (mask(p, &root), mask(&format!("{mode:o} {content}"), &root))
+        })
+        .collect();
     let ran = Ran {
         code: i32::from(code),
         stdout: mask(&stdout, &root),
@@ -248,8 +292,13 @@ fn run(case: &Value) -> Ran {
         persisted: mask(&read("persisted"), &root),
         lines: mask(&read("lines"), &root),
         left: mask(&left.join("\n"), &root),
+        kept,
         after,
     };
+    if case.get("plain").is_some() {
+        let mode = ["-R", "u+rwx", root.as_str()];
+        Command::new("chmod").args(mode).status().unwrap();
+    }
     fs::remove_dir_all(&root).unwrap();
     ran
 }
@@ -273,6 +322,16 @@ fn split_calls(calls: &str) -> (String, String) {
     (others, persisted)
 }
 
+/// Whether this process reads what its mode gives to nobody, as root does.
+fn passes_over_modes() -> bool {
+    let file = std::env::temp_dir().join(format!("compact1-mode-{}", std::process::id()));
+    fs::write(&file, "x").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    let reads = fs::read(&file).is_ok();
+    fs::remove_file(&file).unwrap();
+    reads
+}
+
 #[test]
 fn the_rehearsal_does_what_the_original_recorded() {
     let recorded = recorded();
@@ -283,6 +342,14 @@ fn the_rehearsal_does_what_the_original_recorded() {
         let name = text(case, "name").unwrap();
         // With no `npx` the original's persistence could not run either; linked in, it does.
         if name == "npx-absent" {
+            continue;
+        }
+        // Root passes over a file's mode, and then nothing refuses.
+        if case.get("plain").is_some() && passes_over_modes() {
+            println!("{name}: not run by a user no file refuses");
+            continue;
+        }
+        if name == "json-full-disk" && !Path::new("/dev/full").exists() {
             continue;
         }
         let ran = run(case);
@@ -310,6 +377,14 @@ fn the_rehearsal_does_what_the_original_recorded() {
             &text(case, "lines").unwrap_or_default(),
         );
         check("left", &ran.left, &text(case, "left").unwrap_or_default());
+        let kept: Vec<(String, String)> = case
+            .get("kept")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|o| o.iter())
+            .map(|(k, v)| (k.to_string_lossy(), v.as_str().unwrap().to_string_lossy()))
+            .collect();
+        check("kept", &format!("{:?}", ran.kept), &format!("{kept:?}"));
         for (rel, found) in &ran.after {
             let want = case.get("after").and_then(|a| text(a, rel));
             check(rel, &format!("{found:?}"), &format!("{want:?}"));
