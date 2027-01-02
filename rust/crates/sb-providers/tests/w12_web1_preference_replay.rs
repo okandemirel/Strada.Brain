@@ -4,7 +4,6 @@
 
 mod common;
 #[path = "common/w3_prv4_manager.rs"]
-#[allow(dead_code)]
 mod manager;
 
 use std::rc::Rc;
