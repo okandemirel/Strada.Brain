@@ -1,0 +1,110 @@
+[
+ {
+  "name": "a passing and a failing test",
+  "tool": "dotnet_test",
+  "input": {},
+  "content": "dotnet test (Debug)\n\nResult: FAILED\nTotal: 3 | Passed: 1 | Failed: 1 | Skipped: 1\n\n### Failed Tests (1)\n  ✗ Invented.Sample.BellTests.Fails\n    Assert.Equal() Failure\n               ↓ (pos 1)\n    Expected: ring\n    Actual:   rang\n               ↑ (pos 1)",
+  "isError": true,
+  "metadata": {
+   "exitCode": 1,
+   "verdict": "FAILED",
+   "total": 3,
+   "passed": 1,
+   "failed": 1,
+   "skipped": 1,
+   "timedOut": false
+  }
+ },
+ {
+  "name": "the passing one alone",
+  "tool": "dotnet_test",
+  "input": {
+   "filter": "FullyQualifiedName~Passes"
+  },
+  "content": "dotnet test (Debug)\n\nResult: PASSED\nTotal: 1 | Passed: 1 | Failed: 0 | Skipped: 0",
+  "isError": false,
+  "metadata": {
+   "exitCode": 0,
+   "verdict": "PASSED",
+   "total": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "timedOut": false
+  }
+ },
+ {
+  "name": "a filter that matches nothing",
+  "tool": "dotnet_test",
+  "input": {
+   "filter": "FullyQualifiedName~Nothing"
+  },
+  "content": "dotnet test (Debug)\n\nResult: NOT MEASURED\nTotal: 0 | Passed: 0 | Failed: 0 | Skipped: 0\nNo test ran: 0 tests were executed (a filter that matched nothing, or no test was discovered).\n\n--- Raw Output ---\n<the SDK log>",
+  "isError": false,
+  "metadata": {
+   "exitCode": 0,
+   "verdict": "NOT MEASURED",
+   "total": 0,
+   "passed": 0,
+   "failed": 0,
+   "skipped": 0,
+   "timedOut": false
+  }
+ },
+ {
+  "name": "break",
+  "tool": "dotnet_build",
+  "input": {},
+  "content": "dotnet build (Debug)\nExit code: 1\n\n### Errors (2)\n  <project>/Broken.cs(1,39): CS0029 — Cannot implicitly convert type 'string' to 'int' [<project>/Sample.csproj]\n  <project>/Broken.cs(1,39): CS0029 — Cannot implicitly convert type 'string' to 'int' [<project>/Sample.csproj]",
+  "isError": true,
+  "metadata": {
+   "exitCode": 1,
+   "errorCount": 2,
+   "warningCount": 0,
+   "timedOut": false
+  }
+ },
+ {
+  "name": "no_build after a failed build",
+  "tool": "dotnet_test",
+  "input": {
+   "no_build": true
+  },
+  "content": "dotnet test (Debug)\n\nResult: NOT MEASURED\nNot run: with no_build, dotnet test runs the DLLs the last successful build left in bin/, and a build that failed after it means they are not the code on disk:\n  dotnet_build of the project root (Debug): exit code 1 — <project>/Broken.cs(1,39): error CS0029: Cannot implicitly convert type 'string' to 'int' [<project>/Sample.csproj]\nFix the build and run dotnet_build again, or run dotnet_test without no_build so it compiles what it tests.",
+  "isError": false,
+  "metadata": {
+   "verdict": "NOT MEASURED"
+  }
+ },
+ {
+  "name": "a test run of a broken project",
+  "tool": "dotnet_test",
+  "input": {},
+  "content": "dotnet test (Debug)\n\nResult: FAILED\ndotnet test exited with code 1 and recorded no failed test — see the output below.\n\n--- Raw Output ---\n<the SDK log>",
+  "isError": true,
+  "metadata": {
+   "exitCode": 1,
+   "verdict": "FAILED",
+   "timedOut": false
+  }
+ },
+ {
+  "name": "mended, named project, Release",
+  "tool": "dotnet_test",
+  "input": {
+   "project": "Sample.csproj",
+   "configuration": "Release"
+  },
+  "content": "dotnet test (Release)\n\nResult: FAILED\nTotal: 3 | Passed: 1 | Failed: 1 | Skipped: 1\n\n### Failed Tests (1)\n  ✗ Invented.Sample.BellTests.Fails\n    Assert.Equal() Failure\n               ↓ (pos 1)\n    Expected: ring\n    Actual:   rang\n               ↑ (pos 1)",
+  "isError": true,
+  "metadata": {
+   "exitCode": 1,
+   "verdict": "FAILED",
+   "total": 3,
+   "passed": 1,
+   "failed": 1,
+   "skipped": 1,
+   "timedOut": false
+  }
+ }
+]
