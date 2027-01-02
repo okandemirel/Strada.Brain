@@ -294,7 +294,6 @@ pub struct Declared {
 pub struct System {
     pub name: String,
     pub file: String,
-    pub has_on_update: bool,
     pub empty_on_update: bool,
 }
 
@@ -486,7 +485,6 @@ pub fn scan_game_code(assets: &str) -> Result<Code, ScoreError> {
             code.systems.push(System {
                 name: captured(&m, src, 1),
                 file: rel.clone(),
-                has_on_update: found.is_some(),
                 empty_on_update: update_body.is_some_and(|b| sb_js::trim_units(b).is_empty()),
             });
         }

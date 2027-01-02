@@ -145,7 +145,7 @@ impl SpecPlatform {
 pub fn read_spec_platform(src: &JsString) -> Result<SpecPlatform, ScoreError> {
     let src = src.units();
     let mut out = SpecPlatform::default();
-    let mut both = regex(ORIENTATION_BOTH_RE, "gi")?;
+    let both = regex(ORIENTATION_BOTH_RE, "gi")?;
     let mut rest = src.to_vec();
     for m in match_all(&both, src)? {
         out.orientation.push(Mention {
@@ -156,7 +156,6 @@ pub fn read_spec_platform(src: &JsString) -> Result<SpecPlatform, ScoreError> {
             blank.fill(u16::from(b' '));
         }
     }
-    both.last_index = 0;
     for source in ORIENTATION_ONE_RES {
         let re = regex(source, "gi")?;
         for m in match_all(&re, &rest)? {

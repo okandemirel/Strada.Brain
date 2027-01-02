@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use sb_js::JsString;
 use sb_js::json::{Object, Value};
 
 use super::csharp_census::{
@@ -77,10 +76,7 @@ fn build_scenes(project: &str) -> Result<Option<Vec<Scene>>, ScoreError> {
 /// Which `ModuleConfig` subclasses an enabled build scene's bootstrapper lists.
 pub enum Registration {
     Cause(&'static str),
-    Listed {
-        listed: Vec<JsString>,
-        not_listed: Vec<String>,
-    },
+    Listed { not_listed: Vec<String> },
 }
 
 /// `text.split(/(?=_config:)/).slice(1)`.
@@ -191,10 +187,7 @@ fn module_registration(
     not_listed.sort_by(|a, b| sb_js::cmp16(a, b));
     let mut listed: Vec<String> = listed.into_iter().collect();
     listed.sort_by(|a, b| sb_js::cmp16(a, b));
-    Ok(Registration::Listed {
-        listed: listed.iter().map(|s| JsString::from(s.as_str())).collect(),
-        not_listed,
-    })
+    Ok(Registration::Listed { not_listed })
 }
 
 /// The four auto-rotation allowances, `None` where the file holds none.

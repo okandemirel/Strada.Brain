@@ -12,11 +12,9 @@ use super::js::{
     ScoreError, column_number, column_template, exec, group, js, lossy, nullish, number, regex,
     template, units,
 };
-use super::platform::{Target, comparator_of, orientation_label, pipeline_label};
+use super::platform::{Target, comparator_of};
 use super::rungs::RUNGS;
-use super::sqlite_ro::{
-    Source, count_of, cwd, exists, has_table, open_read_only, resolve, unreadable,
-};
+use super::sqlite_ro::{Source, cwd, exists, has_table, open_read_only, resolve, unreadable};
 use super::unity_readers::{FrameworkDirs, Project, scan_project};
 use super::vault_classifier::{Vault, discover_vaults, read_vault};
 use super::verdict::{Item, Verdict};
@@ -104,15 +102,11 @@ pub fn parse_expectations(
             "any" => Some("any"),
             _ => None,
         };
-        out.orientation = Some(
-            known
-                .filter(|v| orientation_label(v).is_some())
-                .ok_or_else(|| {
-                    ScoreError::Usage(format!(
-                        "--expect-orientation must be portrait, landscape or any, not \"{given}\""
-                    ))
-                })?,
-        );
+        out.orientation = Some(known.ok_or_else(|| {
+            ScoreError::Usage(format!(
+                "--expect-orientation must be portrait, landscape or any, not \"{given}\""
+            ))
+        })?);
     }
     if let Some(given) = fps {
         let text = units(given);
@@ -140,15 +134,11 @@ pub fn parse_expectations(
             "hdrp" => Some("hdrp"),
             _ => None,
         };
-        out.pipeline = Some(
-            known
-                .filter(|v| pipeline_label(v).is_some())
-                .ok_or_else(|| {
-                    ScoreError::Usage(format!(
-                        "--expect-pipeline must be urp, hdrp or built-in, not \"{given}\""
-                    ))
-                })?,
-        );
+        out.pipeline = Some(known.ok_or_else(|| {
+            ScoreError::Usage(format!(
+                "--expect-pipeline must be urp, hdrp or built-in, not \"{given}\""
+            ))
+        })?);
     }
     Ok(out)
 }
@@ -342,7 +332,7 @@ fn task_facts(tasks: &Source) -> Result<Value, ScoreError> {
         let user = by_status
             .iter()
             .fold(0.0, |a, (_, n)| a + n.as_number().unwrap_or(0.0));
-        let total = count_of(db, "SELECT count(*) FROM tasks", &[])?;
+        let total = column_number(&column(&span, "n"))?;
         Ok(object(vec![
             ("tasks", Value::Number(total)),
             ("userTasks", Value::Number(user)),
