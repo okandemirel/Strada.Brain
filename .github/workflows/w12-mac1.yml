@@ -1,0 +1,135 @@
+# Temporary: the macOS runs of W12-MAC1. Removed before the branch is merged.
+name: W12-MAC1 macOS
+
+on:
+  push:
+    branches:
+      - claude/w12-mac1-macos-tests-5fdq7g
+    paths:
+      - .github/workflows/w12-mac1.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w12-mac1
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  mac:
+    name: ${{ matrix.task }}
+    runs-on: macos-26
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { task: browser-package, minutes: 90 }
+          - { task: kill-sample, minutes: 120 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: w12-${{ matrix.task }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            w12-${{ matrix.task }}-${{ hashFiles('rust/Cargo.lock') }}-
+            w12-
+      - name: System
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          { sw_vers; uname -m; node -v; git --version; sysctl -n hw.ncpu hw.memsize; } | tee "$RUNNER_TEMP/out/system.txt"
+          cd rust && (rustup show active-toolchain || rustup toolchain install)
+
+      - name: xtask checks
+        if: matrix.task == 'browser-package'
+        working-directory: rust
+        run: cargo xtask checks 2>&1 | tee "$RUNNER_TEMP/out/xtask-checks.log" | tail -30; exit ${PIPESTATUS[0]}
+
+      - name: Live browser comparison
+        if: matrix.task == 'browser-package' && !cancelled()
+        run: |
+          set -o pipefail
+          driver="$RUNNER_TEMP/driver"
+          mkdir -p "$driver"
+          (cd "$driver" && npm pack playwright-core@1.65.2 --silent >/dev/null && tar -xzf playwright-core-1.65.2.tgz)
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/browsers" node "$driver/package/cli.js" install chromium-headless-shell
+          shell="$(find "$RUNNER_TEMP/browsers" -type f -name chrome-headless-shell | head -1)"
+          "$shell" --version | tee "$RUNNER_TEMP/out/browser.txt"
+          export PLAYWRIGHT_DRIVER_PATH="$driver/package" SB_BROWSER_EXECUTABLE="$shell"
+          live() { (cd rust && cargo test -p sb-browser --features test-hooks --test live -- --ignored --nocapture 2>&1 | grep -v "Browser automation error" | tee "$RUNNER_TEMP/out/$1" | tail -60); }
+          first=0; live live-against-linux-recording.log || first=$?
+          # The original, on this system, beside the port.
+          node --import tsx rust/fixtures/sb-browser/W6-BRW/live.ts "$RUNNER_TEMP/out/live-macos.json"
+          cmp "$RUNNER_TEMP/out/live-macos.json" rust/fixtures/sb-browser/W6-BRW/live.json && echo "the recordings are the same" || echo "the recordings differ"
+          cp "$RUNNER_TEMP/out/live-macos.json" rust/fixtures/sb-browser/W6-BRW/live.json
+          live live-against-macos-recording.log
+          git checkout rust/fixtures/sb-browser/W6-BRW/live.json
+          echo "first run ended with $first"
+          exit $first
+
+      - name: Packed release installed with npm
+        if: matrix.task == 'browser-package' && !cancelled()
+        run: |
+          set -o pipefail
+          version=$(node -p "require('./package.json').version")
+          (cd rust && STRADA_BUILD_VERSION=$version cargo build --release -p sb-app --bin strada 2>&1 | tail -3)
+          served="$RUNNER_TEMP/release"
+          node rust/ci/package-native.mjs archive rust/target/release/strada darwin-arm64 "$served"
+          node rust/ci/package-native.mjs sums "$served"
+          npm pack --pack-destination "$RUNNER_TEMP" 2>&1 | tail -5
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$served" >"$RUNNER_TEMP/out/server.log" 2>&1 &
+          server=$!
+          export npm_config_prefix="$RUNNER_TEMP/global"
+          npm install -g "$RUNNER_TEMP/strada-brain-$version.tgz" 2>&1 | tail -5 || npm install -g "$RUNNER_TEMP"/*.tgz
+          package="$(dirname "$(find "$RUNNER_TEMP/global/lib/node_modules" -maxdepth 3 -name native-binary.mjs | head -1)")/.."
+          node "$package/scripts/native-binary.mjs" install --base-url http://127.0.0.1:8765
+          kill $server
+          program=$(find "$package/node_modules/.strada-native" -name strada -type f)
+          export PATH="$RUNNER_TEMP/global/bin:$PATH"
+          {
+            echo "program: $program"
+            echo "xattr:"; xattr -l "$program"; echo "(end of xattr)"
+            codesign -dv "$program" 2>&1
+            echo "rust: $(STRADA_ENGINE=rust strada --version 2>&1)"
+            echo "node: $(strada --version 2>&1)"
+          } | tee "$RUNNER_TEMP/out/package.txt"
+          STRADA_ENGINE=rust strada --version > rust.version
+          strada --version > node.version
+          diff node.version rust.version
+          grep -q GET "$RUNNER_TEMP/out/server.log"
+          # The native program answered, not a hand-back to Node.
+          mv "$package/dist/index.js" "$package/dist/index.js.away"
+          STRADA_ENGINE=rust strada --version
+
+      - name: Kill sample
+        if: matrix.task == 'kill-sample'
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo test -p sb-app --features test-hooks --test w10_back1 --no-run 2>&1 | tail -3
+          date
+          SB_BACK1=kill-sample SB_BACK1_JOBS=3 SB_BACK1_EACH=1 cargo test -p sb-app --features test-hooks --test w10_back1 2>&1 | tee "$RUNNER_TEMP/out/kill-sample.log" | tail -80
+          date
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.task }}
+          path: ${{ runner.temp }}/out/
