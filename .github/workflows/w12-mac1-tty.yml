@@ -68,11 +68,20 @@ jobs:
           node rust/crates/sb-replay/node/record.mjs $script "$RUNNER_TEMP/cases-author.json" 2>&1 | tail -3
           SB_SEED=58213 node rust/crates/sb-replay/node/record.mjs $script "$RUNNER_TEMP/heldout-author.json" 2>&1 | tail -3
           cat > "$RUNNER_TEMP/own.py" <<'PY'
-          import base64, json, subprocess, sys, zlib
+          import base64, json, os, subprocess, sys, zlib
+          def text(path):
+              if not path.endswith(".zst"):
+                  return open(path, "rb").read()
+              unpack = "process.stdout.write(require('zlib').zstdDecompressSync(require('fs').readFileSync(process.argv[1])))"
+              return subprocess.run(["node", "-e", unpack, path], capture_output=True, check=True).stdout
           for name in ("cases-author", "heldout-author"):
-              here = json.load(open("%s/%s.json" % (sys.argv[1], name)))["cases"]
+              path = "%s/%s.json" % (sys.argv[1], name)
+              # A large recording is written packed.
+              if not os.path.exists(path):
+                  path += ".zst"
+              here = json.loads(text(path))["cases"]
               packed = "rust/fixtures/sb-acceptance/W6-ACC3/%s.json.zst" % name
-              linux = json.loads(subprocess.run(["node", "-e", "process.stdout.write(require('zlib').zstdDecompressSync(require('fs').readFileSync(process.argv[1])))", packed], capture_output=True, check=True).stdout)["cases"]
+              linux = json.loads(text(packed))["cases"]
               named = {c["name"]: c for c in linux}
               different = [c for c in here if named.get(c["name"]) != c]
               print(name, len(here), "cases,", len(different), "differ from Linux:", sorted({str(c["op"]) for c in different}))
