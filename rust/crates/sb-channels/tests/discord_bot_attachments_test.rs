@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use common::*;
 use discord_common::*;
+use sb_campaign::campaign::campaign_intake::{CampaignIntent, detect_campaign_intent};
 use sb_channels::channels::discord::bot::DiscordChannel;
 use sb_channels::channels::discord::bot::client::MessageAttachment;
 use sb_contracts::channels::channel_messages_interface::{AttachmentType, IncomingMessage};
@@ -77,6 +78,16 @@ fn a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_do
         assert_eq!(attachment.r#type, AttachmentType::Document);
         assert_eq!(attachment.name, "PacMan_GDD.pdf");
         assert_eq!(attachment.data.as_ref(), Some(&pdf));
+        // Without the bytes this was `gdd-from-docs`: a different game.
+        let intent = detect_campaign_intent(&got[0]).unwrap();
+        assert!(
+            matches!(
+                &intent,
+                Some(CampaignIntent::GddAttachment { source_name, .. })
+                    if source_name == "PacMan_GDD.pdf"
+            ),
+            "{intent:?}"
+        );
     });
 }
 

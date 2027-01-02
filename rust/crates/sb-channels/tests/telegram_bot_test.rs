@@ -20,6 +20,8 @@ use sb_contracts::channels::channel_interface::IChannelAdapter;
 use sb_contracts::channels::channel_messages_interface::{
     AttachmentType, ChannelType, IncomingMessage,
 };
+use sb_contracts::tasks::types::ClassificationResult;
+use sb_goals::tasks::command_detector::{Detection, detect_command};
 use sb_js::{JsString, len16};
 use sb_rt::{Task, start};
 
@@ -731,65 +733,19 @@ fn says_there_is_nothing_to_judge_when_the_reaction_reached_no_recorded_response
     });
 }
 
-/// Stand-in for `detectCommand` of `src/tasks/command-detector.ts`, a later wave's: the slash
-/// commands of its `PREFIX_COMMANDS`.
-fn detect_command(line: &str) -> bool {
-    const PREFIX: [&str; 46] = [
-        "status",
-        "cancel",
-        "tasks",
-        "detail",
-        "help",
-        "pause",
-        "resume",
-        "model",
-        "iptal",
-        "durum",
-        "gorevler",
-        "detay",
-        "yardim",
-        "duraklat",
-        "devam",
-        "goal",
-        "hedef",
-        "autonomous",
-        "autonomy",
-        "otonom",
-        "otonomi",
-        "persona",
-        "kisilik",
-        "daemon",
-        "agent",
-        "ajan",
-        "routing",
-        "yonlendirme",
-        "token",
-        "budget",
-        "butce",
-        "retry",
-        "dene",
-        "continue",
-        "surdur",
-        "vault",
-        "campaign",
-        "kampanya",
-        "build",
-        "insa",
-        "measure",
-        "olc",
-        "guardian",
-        "bekci",
-        "run",
-        "calistir",
-    ];
-    line.strip_prefix('/').is_some_and(|c| PREFIX.contains(&c))
+/// Whether `detectCommand` reads the line as a command.
+fn is_command(line: &str) -> bool {
+    matches!(
+        detect_command(&JsString::from(line)),
+        Detection::Classified(ClassificationResult::Command(_))
+    )
 }
 
 #[test]
 fn advertises_only_commands_the_daemon_handles() {
     let bot_native = ["start", "help", "feedback"];
     for (command, description) in TELEGRAM_MENU_COMMANDS {
-        let handled = bot_native.contains(&command) || detect_command(&format!("/{command}"));
+        let handled = bot_native.contains(&command) || is_command(&format!("/{command}"));
         assert!(
             handled,
             "/{command} is in the Telegram menu but nothing handles it"

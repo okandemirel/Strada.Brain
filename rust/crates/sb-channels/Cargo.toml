@@ -42,6 +42,8 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 rcgen = "0.14"
 base64 = "0.22"
 sb-channels = { path = ".", features = ["test-hooks"] }
+sb-campaign = { path = "../sb-campaign" }
+sb-goals = { path = "../sb-goals" }
 sb-replay.workspace = true
 serde_json.workspace = true
 bytes = "1"
