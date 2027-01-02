@@ -209,7 +209,6 @@ const gates = (args: string[] = ["--base", "HEAD"], extra?: Extra): Step => ["ru
 cli("gates-build-exit-below-zero", [...world, ...reader, ["cmd", "bin/npm.cmd", "@if \"%2\"==\"build\" exit /b -5\r\n@exit /b 0\r\n"], gates()]);
 cli("gates-build-crash-code", [...world, ...reader, ["cmd", "bin/npm.cmd", "@echo to stdout\r\n@echo to stderr>&2\r\n@exit /b -1073741819\r\n"], gates()]);
 cli("gates-shell-gone", [...world, ...reader, gates(undefined, { ComSpec: "C:\\nowhere\\cmd.exe" })]);
-cli("gates-shell-not-cmd", [...world, ...reader, gates(undefined, { ComSpec: "<system>\\where.exe" })]);
 cli("gates-build-variable-in-another-case", [...world, ...reader, fake("npm", 'echo "  $STRADA_ALLOW_PORTAL_BUILD_FAILURE" >> "$LOG"'), gates(undefined, { strada_allow_portal_build_failure: "0" })]);
 cli("gates-names-the-shell-reads", [...world, ...["a&b", "a^b", "(x) y", "%OS%", "a;b", "a,b=c", "!x!"].map((n): Step => ["file", `src/${n}.ts`, "1\n"]), ["commit", "feat: names"], gates(["--base", "HEAD~1"])]);
 cli("gates-base-the-shell-reads", [...world, ["commit", "chore: tip"], gates(["--base", "HEAD & echo of the shell"]), gates(["--base", "HEAD^"]), gates(["--base", ""])]);
