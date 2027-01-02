@@ -52,18 +52,18 @@ jobs:
           r="$RUNNER_TEMP/reports"; mkdir -p "$r"
           export SB_CMP1_REPORT="$r/cmp1" SB_CMP3_REPORT="$r/cmp3"
           failed=0
-          run() { cargo test -p sb-app --test ${{ matrix.target }} -- "$@" > "$r/run.log" 2>&1 || failed=1; grep -av "^ID " "$r/run.log" | grep -a -A40 "panicked\|differences\|test result" | cut -c1-500 | head -60; }
+          run() { cargo test -p sb-app --test ${{ matrix.target }} -- "$@" > "$r/run.log" 2>&1 || failed=1; grep -av "^ID " "$r/run.log" | grep -a -A40 "panicked\|differences\|test result" | cut -c1-500 | head -60 || true; }
           if [ ${{ matrix.target }} = w10_cmp3_shadow ]; then
             for name in campaign goal heartbeat small-project telegram discord slack inflight; do
               echo "=== $name"; run "$name"
             done
             for side in original port; do
               echo "=== small-project $side"
-              grep -a -n "section trimmed\|\[vault\]\|Framework\|POST " "$r/cmp3.small-project.$side" | cut -c1-220 | head -80
+              grep -a -n "section trimmed\|\[vault\]\|Framework\|POST " "$r/cmp3.small-project.$side" | cut -c1-220 | head -80 || true
             done
           elif [ ${{ matrix.target }} = w10_back1 ]; then
             export SB_IDS=1; run
-            grep -a "^RUN \|differences of\|^ID [0-9]* campaign-id\|^ID .*re-embed\|^ID .*Campaign" "$r/run.log" | cut -c1-200 | head -300
+            grep -a "^RUN \|differences of\|^ID [0-9]* campaign-id\|^ID .*re-embed\|^ID .*Campaign" "$r/run.log" | cut -c1-200 | head -300 || true
           else
             run
           fi
