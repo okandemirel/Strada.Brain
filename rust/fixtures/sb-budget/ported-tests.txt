@@ -185,7 +185,7 @@ refuses admission with a storage that cannot persist reservations (guard)	unifie
 #7 a successor incarnation on the same live PID proves the previous one exited	unified_budget_manager_adversarial_test::n7_a_successor_incarnation_on_the_same_live_pid_proves_the_previous_one_exited
 #7 an unregistered owner on a running PID is unknown, not dead	unified_budget_manager_adversarial_test::n7_an_unregistered_owner_on_a_running_pid_is_unknown_not_dead
 #7 this process registers itself on every path that commits liability	unified_budget_manager_adversarial_test::n7_this_process_registers_itself_on_every_path_that_commits_liability
-#7 a legacy row with no owner generation is still reclaimable	unified_budget_manager_adversarial_test::n7_a_legacy_row_with_no_owner_generation_is_still_reclaimable
+#7 a legacy row with no owner generation is still reclaimable	unified_budget_manager_adversarial_test::n7_a_legacy_row_with_no_owner_generation_is_still_reclaimable	also over the real DaemonStorage: sb-app w12_app2_adapters::a_reservation_without_an_owner_generation_is_freed_after_an_upgrade
 #7 owner registrations nobody refreshed for a month are pruned	unified_budget_manager_adversarial_test::n7_owner_registrations_nobody_refreshed_for_a_month_are_pruned
 plan 6.1 a recorded cost carries the task and campaign that spent it	unified_budget_manager_adversarial_test::plan_6_1_a_recorded_cost_carries_the_task_and_campaign_that_spent_it
 an idle replacement still proves the previous incarnation exited, a month later	unified_budget_manager_adversarial_test::an_idle_replacement_still_proves_the_previous_incarnation_exited_a_month_later

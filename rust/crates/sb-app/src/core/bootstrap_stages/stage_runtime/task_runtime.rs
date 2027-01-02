@@ -295,6 +295,12 @@ impl WriterProviderSource for Writers {
     }
 }
 
+/// The acceptance writer's source over `manager`, as the stage makes it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn writer_source(manager: Rc<ProviderManager>) -> Rc<dyn WriterProviderSource> {
+    Rc::new(Writers(manager))
+}
+
 struct CampaignSource(Rc<CampaignManager>);
 
 impl CampaignStatusSource for CampaignSource {
