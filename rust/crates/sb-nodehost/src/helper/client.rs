@@ -21,7 +21,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use sb_js::JsString;
-use sb_js::json::{Object, Value};
+use sb_js::json::{Object, Value, stringify};
 use sb_log::patient::Patient;
 use sb_rt::{Task, Thrown, TimerHandle, date_now, detach, set_timeout, start};
 #[cfg(unix)]
@@ -156,6 +156,16 @@ fn lost() -> McpThrown {
 fn command(spec: &HelperSpec) -> Command {
     let mut command = Command::new(&spec.node);
     sb_log::runtime_paths::apply_env(&mut command);
+    sb_log::runtime_paths::apply_startup_node_env(&mut command);
+    // What the modules read in `process.env` stays the `.env`'s: the host puts it back.
+    let mut read = Object::new();
+    for name in ["NODE_OPTIONS", "NODE_EXTRA_CA_CERTS"] {
+        let value = sb_log::runtime_paths::env_var(name);
+        read.insert(name, value.map_or(Value::Null, |v| v.as_str().into()));
+    }
+    if let Ok(read) = stringify(&Value::Object(read)) {
+        command.env("SB_NODEHOST_NODE_ENV", read);
+    }
     command
         .arg(&spec.script)
         .stdin(Stdio::null())

@@ -122,6 +122,7 @@ async fn spawn_driver() -> Result<Child, String> {
     let (node, cli) = get_driver_executable().map_err(|e| e.to_string())?;
     let mut command = std::process::Command::new(node);
     sb_log::runtime_paths::apply_env(&mut command);
+    sb_log::runtime_paths::apply_startup_node_env(&mut command);
     command
         .arg(cli)
         .arg("run-driver")

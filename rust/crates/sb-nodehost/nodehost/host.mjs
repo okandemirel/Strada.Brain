@@ -11,6 +11,13 @@ import { pathToFileURL } from "node:url";
 // Windows has no descriptor 3 to inherit: the Rust side names two pipes, one each way.
 const at = process.env.SB_NODEHOST_PIPE;
 delete process.env.SB_NODEHOST_PIPE;
+// Node has started: now the two variables it reads at its start are what the Rust side's
+// `process.env` holds.
+for (const [name, value] of Object.entries(JSON.parse(process.env.SB_NODEHOST_NODE_ENV ?? "{}"))) {
+  if (value === null) delete process.env[name];
+  else process.env[name] = value;
+}
+delete process.env.SB_NODEHOST_NODE_ENV;
 const pipe = at ? connect(`${at}-in`) : new Socket({ fd: 3, readable: true, writable: true });
 // The outbound pipe is write-only, so Node sees its readable side end at once; without
 // `allowHalfOpen` it would then refuse every write.

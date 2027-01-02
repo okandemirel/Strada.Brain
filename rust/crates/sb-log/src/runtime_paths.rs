@@ -165,6 +165,17 @@ pub fn apply_env(command: &mut Command) {
     }
 }
 
+/// What Node reads of the environment as it starts. The original is one Node that loaded its
+/// `.env` after that, so a Node child of the port gets these as the program was started with.
+pub fn apply_startup_node_env(command: &mut Command) {
+    for name in ["NODE_OPTIONS", "NODE_EXTRA_CA_CERTS"] {
+        match startup_env_var_os(name) {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+}
+
 /// `process.env[name]`.
 pub fn env_var_os(name: &str) -> Option<OsString> {
     let laid = laid();
