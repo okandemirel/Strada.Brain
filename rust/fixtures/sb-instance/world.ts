@@ -3,7 +3,7 @@
 // `$LIVE` and `$DEAD` stand for what differs from machine to machine.
 import { spawnSync, spawn, type ChildProcess } from "node:child_process";
 import {
-  lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
+  lstatSync, statSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -31,15 +31,15 @@ const logger = {
 if (process.platform === "win32") process.env.PATH += `;${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
 
 if (process.platform === "win32") {
+  const dir = mkdtempSync(join(tmpdir(), "probe-"));
+  symlinkSync("loop", join(dir, "loop"), "file");
+  const said = (call: () => unknown) => { try { call(); return "ok"; } catch (e) { return (e as { code?: string }).code; } };
+  for (const below of ["loop", "loop\\c", "loop\\c\\d"]) {
+    const at = join(dir, below);
+    console.error("PROBE", below, "mkdir", said(() => mkdirSync(at)), "stat", said(() => statSync(at)), "sync", said(() => mkdirSync(at, { recursive: true })));
+  }
   const user = `C:\\Users\\${process.env.USERNAME}`;
-  const variants: [string, Record<string, string | undefined>][] = [
-    ["asis", {}],
-    ["profile", { USERPROFILE: user, HOME: user }],
-    ["nomodulepath", { PSModulePath: undefined }],
-    ["temp", { TEMP: `${user}\\AppData\\Local\\Temp`, TMP: `${user}\\AppData\\Local\\Temp` }],
-    ["nodes", { STRADA_HOME: undefined, LANG: undefined, TZ: undefined }],
-  ];
-  for (const [name, over] of variants) {
+  for (const [name, over] of [["asis", {}], ["profile", { USERPROFILE: user }], ["modules", { PSModulePath: undefined }], ["local", { LOCALAPPDATA: `${user}\\AppData\\Local`, APPDATA: `${user}\\AppData\\Roaming`, USERPROFILE: user }], ["path", { PATH: `${process.env.PATH};C:\\Windows\\System32\\Wbem` }]] as [string, Record<string, string | undefined>][]) {
     const env = { ...process.env, ...over };
     for (const [k, v] of Object.entries(over)) if (v === undefined) delete env[k];
     const began = Date.now();
