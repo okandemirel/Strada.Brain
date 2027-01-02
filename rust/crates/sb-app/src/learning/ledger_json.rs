@@ -7,7 +7,7 @@ use sb_learning::learning::ledger::{
     ExposureCoverage, GuidanceMatch, InstinctLedgerEntry, LiveArtifact, RetireGuidanceResult,
     SuspectGuidance,
 };
-use sb_learning::learning::storage::learning_storage::{InstinctCreditRecord, InstinctScope};
+use sb_learning::learning::storage::learning_storage::{StoredCredit, StoredScope};
 
 fn object<const N: usize>(members: [(&str, Value); N]) -> Value {
     Value::Object(
@@ -46,7 +46,7 @@ pub fn suspects(rows: &[SuspectGuidance]) -> Value {
             ("totalRuns", r.total_runs.into()),
             ("shownNotApplied", r.shown_not_applied.into()),
             ("negativeFeedback", r.negative_feedback.into()),
-            ("lastFailureAt", optional(r.last_failure_at, Value::from)),
+            ("lastFailureAt", optional(r.last_failure_at.clone(), |v| v)),
             (
                 "msWrongAndStillInEffect",
                 optional(r.ms_wrong_and_still_in_effect, Value::from),
@@ -96,7 +96,7 @@ pub fn coverage(c: &ExposureCoverage) -> Value {
     ])
 }
 
-fn credit(r: &InstinctCreditRecord) -> Value {
+fn credit(r: &StoredCredit) -> Value {
     object([
         ("instinctId", r.instinct_id.as_str().into()),
         ("sessionId", r.session_id.as_str().into()),
@@ -107,19 +107,19 @@ fn credit(r: &InstinctCreditRecord) -> Value {
         ("confidenceBefore", r.confidence_before.into()),
         ("confidenceAfter", r.confidence_after.into()),
         ("statusAt", r.status_at.as_str().into()),
-        ("timestamp", r.timestamp.into()),
-        ("exposedAt", optional(r.exposed_at, Value::from)),
+        ("timestamp", r.timestamp.clone()),
+        ("exposedAt", optional(r.exposed_at.clone(), |v| v)),
         ("applied", r.applied.into()),
     ])
 }
 
-fn scope(s: &InstinctScope) -> Value {
+fn scope(s: &StoredScope) -> Value {
     object([
         ("instinctId", s.instinct_id.as_str().into()),
         ("projectPath", s.project_path.as_str().into()),
         ("scopeType", nullable(s.scope_type.as_ref())),
         ("userId", nullable(s.user_id.as_ref())),
-        ("createdAt", s.created_at.into()),
+        ("createdAt", s.created_at.clone()),
     ])
 }
 
@@ -179,11 +179,11 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
                 ),
                 (
                     "firstNegativeAt",
-                    optional(evidence.first_negative_at, Value::from),
+                    optional(evidence.first_negative_at.clone(), |v| v),
                 ),
                 (
                     "lastNegativeAt",
-                    optional(evidence.last_negative_at, Value::from),
+                    optional(evidence.last_negative_at.clone(), |v| v),
                 ),
                 (
                     "negativeEvidenceUndated",
@@ -202,7 +202,7 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
                     ("toStatus", t.to_status.as_str().into()),
                     ("reason", text(&t.reason)),
                     ("confidenceAtTransition", t.confidence_at_transition.into()),
-                    ("at", t.at.into()),
+                    ("at", t.at.clone()),
                 ])
             }),
         ),
@@ -211,7 +211,7 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
             object([
                 ("inEffect", effect.in_effect.into()),
                 ("why", text(&effect.why)),
-                ("retiredAt", optional(effect.retired_at, Value::from)),
+                ("retiredAt", optional(effect.retired_at.clone(), |v| v)),
                 (
                     "retiredReason",
                     optional(effect.retired_reason.as_ref(), text),
@@ -221,7 +221,7 @@ pub fn entry(e: &InstinctLedgerEntry) -> Value {
                     "msFromFirstNegativeToRetirement",
                     optional(effect.ms_from_first_negative_to_retirement, Value::from),
                 ),
-                ("noEffectAt", optional(effect.no_effect_at, Value::from)),
+                ("noEffectAt", optional(effect.no_effect_at.clone(), |v| v)),
                 (
                     "noEffectPendingReason",
                     optional(effect.no_effect_pending_reason.as_ref(), text),

@@ -35,9 +35,10 @@ pub use repo::instinct::{InstinctFilter, RetireOptions, Retirement, ScopeQuery, 
 pub use repo::ledger::{
     CreditFilter, CreditSource, CreditSplit, ExposureCoverage, ExposureEntry, ExposureFilter,
     ExposureJudgement, InstinctCreditRecord, JudgedAs, LifecycleEntry, LifecycleFilter,
-    ResponseAttributionRow, TrustSignal, TrustSignalEntry, WarnedRule, WeeklyCounter, WeeklyEvent,
+    ResponseAttributionRow, StoredCredit, TrustSignal, TrustSignalEntry, WarnedRule, WeeklyCounter,
+    WeeklyEvent,
 };
-pub use repo::scope::InstinctScope;
+pub use repo::scope::{InstinctScope, StoredScope};
 
 /// What the storage throws.
 #[derive(Debug, thiserror::Error)]

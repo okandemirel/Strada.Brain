@@ -89,6 +89,15 @@ impl LearningStorage {
 
     /// The newest 100 feedback records that name an instinct.
     pub fn get_feedback_by_instinct(&self, instinct_id: &str) -> Result<Vec<FeedbackByInstinct>> {
+        let stored = self.get_stored_feedback_by_instinct(instinct_id)?;
+        Ok(stored.into_iter().map(|(record, _)| record).collect())
+    }
+
+    /// [`LearningStorage::get_feedback_by_instinct`] with each row's time as the row holds it.
+    pub fn get_stored_feedback_by_instinct(
+        &self,
+        instinct_id: &str,
+    ) -> Result<Vec<(FeedbackByInstinct, Value)>> {
         self.ensure_connection()?;
         let escaped = escape_wildcards(instinct_id);
         Ok(self
@@ -97,7 +106,7 @@ impl LearningStorage {
                 vec![format!("%{escaped}%").into()],
             )?
             .iter()
-            .map(|row| FeedbackRecord {
+            .map(|row| (FeedbackRecord {
                 id: rows::text(row, "id"),
                 r#type: rows::text(row, "type"),
                 user_id: rows::optional_text(row, "user_id"),
@@ -106,7 +115,7 @@ impl LearningStorage {
                 scope_type: rows::optional_text(row, "scope_type"),
                 source: rows::optional_text(row, "source"),
                 created_at: rows::number(row, "created_at"),
-            })
+            }, row.get("created_at").cloned().unwrap_or_default()))
             .collect())
     }
 

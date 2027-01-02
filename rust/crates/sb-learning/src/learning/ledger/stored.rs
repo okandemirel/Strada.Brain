@@ -87,3 +87,27 @@ pub(super) fn joined(value: &Value, name: &str, none: &str) -> Result<String, Js
     }
     Ok(none.to_owned())
 }
+
+/// `left - right`.
+pub(super) fn minus(left: &Value, right: &Value) -> Result<f64, JsError> {
+    Ok(number_of(left)? - number_of(right)?)
+}
+
+/// `left >= right`: two texts by their UTF-16 units, anything else as numbers.
+pub(super) fn at_least(left: &Value, right: &Value) -> Result<bool, JsError> {
+    Ok(match (left, right) {
+        (Value::String(l), Value::String(r)) => l.units() >= r.units(),
+        _ => number_of(left)? >= number_of(right)?,
+    })
+}
+
+/// Whether `value ? .. : ..` takes the first branch.
+pub(super) fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Undefined | Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => *n != 0.0 && !n.is_nan(),
+        Value::String(text) => !text.is_empty(),
+        _ => true,
+    }
+}

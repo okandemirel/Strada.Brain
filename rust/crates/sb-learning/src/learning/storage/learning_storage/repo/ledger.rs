@@ -259,6 +259,23 @@ fn week_start(now: f64) -> f64 {
     (day - since_monday) * DAY_MS
 }
 
+/// A credit row with its times as the row holds them, as the ledger prints and compares them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredCredit {
+    pub record: InstinctCreditRecord,
+    pub timestamp: Value,
+    /// `None` for SQL NULL.
+    pub exposed_at: Option<Value>,
+}
+
+impl std::ops::Deref for StoredCredit {
+    type Target = InstinctCreditRecord;
+
+    fn deref(&self) -> &InstinctCreditRecord {
+        &self.record
+    }
+}
+
 impl LearningStorage {
     /// Records a verdict.
     pub fn record_verdict(&self, verdict: &Verdict) -> Result<()> {
@@ -311,6 +328,15 @@ impl LearningStorage {
 
     /// The lifecycle log, newest first.
     pub fn get_lifecycle_logs(&self, options: &LifecycleFilter) -> Result<Vec<LifecycleEntry>> {
+        let stored = self.get_stored_lifecycle_logs(options)?;
+        Ok(stored.into_iter().map(|(entry, _)| entry).collect())
+    }
+
+    /// [`LearningStorage::get_lifecycle_logs`] with each row's time as the row holds it.
+    pub fn get_stored_lifecycle_logs(
+        &self,
+        options: &LifecycleFilter,
+    ) -> Result<Vec<(LifecycleEntry, Value)>> {
         self.ensure_connection()?;
         let mut sql = "SELECT * FROM instinct_lifecycle_log WHERE 1=1".to_owned();
         let mut params: Vec<Value> = Vec::new();
@@ -330,16 +356,21 @@ impl LearningStorage {
         Ok(self
             .all(sql, params)?
             .iter()
-            .map(|row| LifecycleEntry {
-                instinct_id: rows::text(row, "instinct_id"),
-                from_status: rows::text(row, "from_status").as_str().into(),
-                to_status: rows::text(row, "to_status").as_str().into(),
-                reason: rows::jstext(row, "reason"),
-                confidence_at_transition: rows::number(row, "confidence_at_transition"),
-                bayesian_alpha: rows::number(row, "bayesian_alpha"),
-                bayesian_beta: rows::number(row, "bayesian_beta"),
-                observation_count: rows::number(row, "observation_count"),
-                timestamp: rows::number(row, "timestamp"),
+            .map(|row| {
+                (
+                    LifecycleEntry {
+                        instinct_id: rows::text(row, "instinct_id"),
+                        from_status: rows::text(row, "from_status").as_str().into(),
+                        to_status: rows::text(row, "to_status").as_str().into(),
+                        reason: rows::jstext(row, "reason"),
+                        confidence_at_transition: rows::number(row, "confidence_at_transition"),
+                        bayesian_alpha: rows::number(row, "bayesian_alpha"),
+                        bayesian_beta: rows::number(row, "bayesian_beta"),
+                        observation_count: rows::number(row, "observation_count"),
+                        timestamp: rows::number(row, "timestamp"),
+                    },
+                    row.get("timestamp").cloned().unwrap_or_default(),
+                )
             })
             .collect())
     }
@@ -495,6 +526,12 @@ impl LearningStorage {
         &self,
         options: &CreditFilter,
     ) -> Result<Vec<InstinctCreditRecord>> {
+        let stored = self.get_stored_credits(options)?;
+        Ok(stored.into_iter().map(|c| c.record).collect())
+    }
+
+    /// [`LearningStorage::get_instinct_credits`] with each row's times as the row holds them.
+    pub fn get_stored_credits(&self, options: &CreditFilter) -> Result<Vec<StoredCredit>> {
         self.ensure_connection()?;
         let mut sql = "SELECT * FROM instinct_credit_log WHERE 1=1".to_owned();
         let mut params: Vec<Value> = Vec::new();
@@ -518,30 +555,45 @@ impl LearningStorage {
         Ok(self
             .all(sql, params)?
             .iter()
-            .map(|row| InstinctCreditRecord {
-                instinct_id: rows::text(row, "instinct_id"),
-                session_id: rows::text(row, "session_id"),
-                task_run_id: rows::optional_text(row, "task_run_id"),
-                success: rows::number(row, "success") == 1.0,
-                verdict_score: rows::number(row, "verdict_score"),
-                source: if rows::text(row, "source") == "terminal" {
-                    CreditSource::Terminal
-                } else {
-                    CreditSource::Observed
+            .map(|row| StoredCredit {
+                timestamp: row.get("timestamp").cloned().unwrap_or_default(),
+                exposed_at: row
+                    .get("exposed_at")
+                    .filter(|v| !matches!(v, Value::Null))
+                    .cloned(),
+                record: InstinctCreditRecord {
+                    instinct_id: rows::text(row, "instinct_id"),
+                    session_id: rows::text(row, "session_id"),
+                    task_run_id: rows::optional_text(row, "task_run_id"),
+                    success: rows::number(row, "success") == 1.0,
+                    verdict_score: rows::number(row, "verdict_score"),
+                    source: if rows::text(row, "source") == "terminal" {
+                        CreditSource::Terminal
+                    } else {
+                        CreditSource::Observed
+                    },
+                    confidence_before: rows::number(row, "confidence_before"),
+                    confidence_after: rows::number(row, "confidence_after"),
+                    status_at: rows::text(row, "status_at"),
+                    timestamp: rows::number(row, "timestamp"),
+                    exposed_at: rows::optional_number(row, "exposed_at"),
+                    applied: rows::optional_number(row, "applied").is_none_or(|n| n == 1.0),
                 },
-                confidence_before: rows::number(row, "confidence_before"),
-                confidence_after: rows::number(row, "confidence_after"),
-                status_at: rows::text(row, "status_at"),
-                timestamp: rows::number(row, "timestamp"),
-                exposed_at: rows::optional_number(row, "exposed_at"),
-                applied: rows::optional_number(row, "applied").is_none_or(|n| n == 1.0),
             })
             .collect())
     }
 
     pub fn count_instinct_credits_across(&self, instinct_id: &str, at: f64) -> Result<CreditSplit> {
+        self.count_instinct_credits_across_stored(instinct_id, Value::Number(at))
+    }
+
+    /// The same, of a time as a row holds it: a text is bound as the text it is.
+    pub fn count_instinct_credits_across_stored(
+        &self,
+        instinct_id: &str,
+        at: Value,
+    ) -> Result<CreditSplit> {
         self.ensure_connection()?;
-        let at = Value::Number(at);
         let row = self.get(
             "
       SELECT

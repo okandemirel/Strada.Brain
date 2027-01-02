@@ -111,7 +111,7 @@ mod exposure_time_and_settlement_time_are_different_facts {
 
             let entry = ledger(&storage, &i.id, Some(T0 + 9.0 * HOUR));
             assert!(entry.effect.live_artifacts.is_empty());
-            assert_eq!(entry.effect.no_effect_at, Some(T0 + 4.0 * HOUR));
+            assert_eq!(entry.effect.no_effect_at, Some((T0 + 4.0 * HOUR).into()));
             assert_eq!(
                 entry.effect.ms_from_first_negative_to_no_effect,
                 Some(3.0 * HOUR)
@@ -136,7 +136,7 @@ mod exposure_time_and_settlement_time_are_different_facts {
                 .unwrap();
 
             let entry = ledger(&storage, &i.id, Some(T0 + 9.0 * HOUR));
-            assert_eq!(entry.effect.no_effect_at, Some(T0 + 6.0 * HOUR));
+            assert_eq!(entry.effect.no_effect_at, Some((T0 + 6.0 * HOUR).into()));
             assert_eq!(
                 entry.effect.ms_from_first_negative_to_no_effect,
                 Some(5.0 * HOUR)

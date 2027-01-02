@@ -165,6 +165,7 @@ pub struct InstinctFilter {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StoredOrigin {
     pub created_at: Value,
+    pub updated_at: Value,
     pub source_trajectory_ids: Value,
 }
 
@@ -272,7 +273,7 @@ impl LearningStorage {
             .transpose()
     }
 
-    /// What the typed instinct cannot hold where a row holds something else: its time as it is,
+    /// What the typed instinct cannot hold where a row holds something else: its times as they are,
     /// and `row.source_trajectory_ids ? JSON.parse(..) : undefined`, `[]` for none.
     pub fn get_stored_origin(&self, id: &str) -> Result<Option<StoredOrigin>> {
         let Some(row) = self.get(get_instinct_sql(), vec![id.into()])? else {
@@ -281,6 +282,7 @@ impl LearningStorage {
         let listed = rows::parse_filled(&row, "source_trajectory_ids")?;
         Ok(Some(StoredOrigin {
             created_at: row.get("created_at").cloned().unwrap_or_default(),
+            updated_at: row.get("updated_at").cloned().unwrap_or_default(),
             source_trajectory_ids: listed
                 .filter(|v| !matches!(v, Value::Null))
                 .unwrap_or_else(|| Value::Array(Vec::new())),

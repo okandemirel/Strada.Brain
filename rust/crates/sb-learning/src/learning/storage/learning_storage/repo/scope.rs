@@ -15,6 +15,21 @@ pub struct InstinctScope {
     pub created_at: f64,
 }
 
+/// A scope row with its time as the row holds it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredScope {
+    pub record: InstinctScope,
+    pub created_at: Value,
+}
+
+impl std::ops::Deref for StoredScope {
+    type Target = InstinctScope;
+
+    fn deref(&self) -> &InstinctScope {
+        &self.record
+    }
+}
+
 impl LearningStorage {
     pub fn add_instinct_scope(&self, instinct_id: &str, project_path: &str) -> Result<()> {
         self.ensure_connection()?;
@@ -100,6 +115,12 @@ impl LearningStorage {
     }
 
     pub fn get_instinct_scopes(&self, instinct_id: &str) -> Result<Vec<InstinctScope>> {
+        let stored = self.get_stored_instinct_scopes(instinct_id)?;
+        Ok(stored.into_iter().map(|s| s.record).collect())
+    }
+
+    /// [`LearningStorage::get_instinct_scopes`] with each row's time as the row holds it.
+    pub fn get_stored_instinct_scopes(&self, instinct_id: &str) -> Result<Vec<StoredScope>> {
         self.ensure_connection()?;
         Ok(self
             .all(
@@ -107,12 +128,15 @@ impl LearningStorage {
                 vec![instinct_id.into()],
             )?
             .iter()
-            .map(|row| InstinctScope {
-                instinct_id: rows::text(row, "instinct_id"),
-                project_path: rows::text(row, "project_path"),
-                scope_type: rows::optional_text(row, "scope_type"),
-                user_id: rows::optional_text(row, "user_id"),
-                created_at: rows::number(row, "created_at"),
+            .map(|row| StoredScope {
+                created_at: row.get("created_at").cloned().unwrap_or_default(),
+                record: InstinctScope {
+                    instinct_id: rows::text(row, "instinct_id"),
+                    project_path: rows::text(row, "project_path"),
+                    scope_type: rows::optional_text(row, "scope_type"),
+                    user_id: rows::optional_text(row, "user_id"),
+                    created_at: rows::number(row, "created_at"),
+                },
             })
             .collect())
     }

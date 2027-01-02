@@ -6,11 +6,11 @@ use sb_contracts::learning::types::{
 use sb_js::json::Value;
 use sb_js::{ErrorKind, JsError, JsString, sort_by};
 
-use super::stored::{counter, greater, number_of, plus, string_of};
+use super::stored::{at_least, counter, greater, minus, number_of, plus, string_of, truthy};
 use crate::host::date_now;
 use crate::learning::storage::learning_storage::{
-    CreditFilter, CreditSplit, ExposureFilter, InstinctCreditRecord, InstinctFilter, InstinctScope,
-    LearningStorage, LearningStorageError, LifecycleFilter,
+    CreditFilter, CreditSplit, ExposureFilter, InstinctFilter, LearningStorage,
+    LearningStorageError, LifecycleFilter, StoredCredit, StoredScope,
 };
 use crate::text::{includes, lower, slice_end, trimmed};
 
@@ -58,7 +58,7 @@ pub struct LedgerOrigin {
     pub scope_type: Option<ScopeType>,
     /// True when it was seeded at startup rather than learned.
     pub seeded: bool,
-    pub scopes: Vec<InstinctScope>,
+    pub scopes: Vec<StoredScope>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -81,9 +81,9 @@ pub struct LedgerEvidence {
     pub bayesian_alpha: f64,
     pub bayesian_beta: f64,
     pub feedback: LedgerFeedback,
-    /// Earliest dated evidence against it.
-    pub first_negative_at: Option<f64>,
-    pub last_negative_at: Option<f64>,
+    /// Earliest dated evidence against it, as its row holds it.
+    pub first_negative_at: Option<Value>,
+    pub last_negative_at: Option<Value>,
     /// Negative evidence is counted but nothing is dated.
     pub negative_evidence_undated: bool,
     /// Nothing has been measured either way.
@@ -96,7 +96,7 @@ pub struct LedgerTransition {
     pub to_status: InstinctStatus,
     pub reason: JsString,
     pub confidence_at_transition: f64,
-    pub at: f64,
+    pub at: Value,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -112,7 +112,7 @@ pub struct LedgerEffect {
     pub in_effect: bool,
     /// Why it is (or is no longer) in effect.
     pub why: JsString,
-    pub retired_at: Option<f64>,
+    pub retired_at: Option<Value>,
     pub retired_reason: Option<JsString>,
     /// Generated artifacts still carrying the guidance.
     pub live_artifacts: Vec<LiveArtifact>,
@@ -121,7 +121,7 @@ pub struct LedgerEffect {
     /// First dated evidence against it to the moment every carrier stopped.
     pub ms_from_first_negative_to_no_effect: Option<f64>,
     /// When the last carrier stopped.
-    pub no_effect_at: Option<f64>,
+    pub no_effect_at: Option<Value>,
     /// Why the time-to-no-effect measure could not be completed.
     pub no_effect_pending_reason: Option<JsString>,
     /// Still in effect with evidence against it: for how long.
@@ -145,9 +145,9 @@ pub struct InstinctLedgerEntry {
     pub origin: LedgerOrigin,
     pub evidence: LedgerEvidence,
     /// The runs that applied it, newest first (bounded).
-    pub runs: Vec<InstinctCreditRecord>,
+    pub runs: Vec<StoredCredit>,
     /// The runs shown it that did not use it.
-    pub shown_not_applied: Vec<InstinctCreditRecord>,
+    pub shown_not_applied: Vec<StoredCredit>,
     /// Every status change, oldest first.
     pub timeline: Vec<LedgerTransition>,
     pub effect: LedgerEffect,
@@ -168,8 +168,14 @@ fn non_empty(text: &Option<String>) -> Option<String> {
     text.clone().filter(|t| !t.is_empty())
 }
 
-fn ascending(a: &f64, b: &f64) -> f64 {
-    a - b
+/// `.sort((a, b) => a - b)`.
+fn ascending(a: &Value, b: &Value) -> f64 {
+    minus(a, b).unwrap_or(f64::NAN)
+}
+
+/// `Math.max(0, now - first)`.
+fn since(now: f64, first: &Value) -> Result<f64, JsError> {
+    Ok(greater(0.0, now - number_of(first)?))
 }
 
 /// `a.map((x) => `${x.name} (${x.state})`).join(", ")`.
@@ -219,23 +225,23 @@ pub fn build_instinct_ledger(
         ..CreditFilter::default()
     };
 
-    let credits = storage.get_instinct_credits(&of_instinct(Some(run_limit)))?;
+    let credits = storage.get_stored_credits(&of_instinct(Some(run_limit)))?;
     // A failed application and a misfire are different facts.
-    let all_credits = storage.get_instinct_credits(&of_instinct(None))?;
+    let all_credits = storage.get_stored_credits(&of_instinct(None))?;
     let all_failures: Vec<_> = all_credits
         .iter()
         .filter(|c| !c.success && c.applied)
         .collect();
     let all_misfires: Vec<_> = all_credits.iter().filter(|c| !c.applied).collect();
-    let feedback = storage.get_feedback_by_instinct(instinct_id)?;
-    let mut logs = storage.get_lifecycle_logs(&LifecycleFilter {
+    let feedback = storage.get_stored_feedback_by_instinct(instinct_id)?;
+    let mut logs = storage.get_stored_lifecycle_logs(&LifecycleFilter {
         instinct_id: Some(instinct_id.to_owned()),
         ..LifecycleFilter::default()
     })?;
-    sort_by(&mut logs, |a, b| a.timestamp - b.timestamp);
+    sort_by(&mut logs, |(_, a), (_, b)| ascending(a, b));
 
     let mut counts = LedgerFeedback::default();
-    for row in &feedback {
+    for (row, _) in &feedback {
         match row.r#type.as_str() {
             "thumbs_up" => counts.thumbs_up += 1.0,
             "thumbs_down" => counts.thumbs_down += 1.0,
@@ -245,15 +251,15 @@ pub fn build_instinct_ledger(
         }
     }
 
-    let mut negative_dates: Vec<f64> = all_failures
+    let mut negative_dates: Vec<Value> = all_failures
         .iter()
         .chain(&all_misfires)
-        .map(|c| c.timestamp)
+        .map(|c| c.timestamp.clone())
         .chain(
             feedback
                 .iter()
-                .filter(|f| negative_feedback(&f.r#type))
-                .map(|f| f.created_at),
+                .filter(|(f, _)| negative_feedback(&f.r#type))
+                .map(|(_, created_at)| created_at.clone()),
         )
         .collect();
     sort_by(&mut negative_dates, ascending);
@@ -274,8 +280,8 @@ pub fn build_instinct_ledger(
         bayesian_alpha: instinct.bayesian_alpha.unwrap_or(1.0),
         bayesian_beta: instinct.bayesian_beta.unwrap_or(1.0),
         feedback: counts,
-        first_negative_at: negative_dates.first().copied(),
-        last_negative_at: negative_dates.last().copied(),
+        first_negative_at: negative_dates.first().cloned(),
+        last_negative_at: negative_dates.last().cloned(),
         negative_evidence_undated: counted_against > 0.0 && negative_dates.is_empty(),
         unmeasured,
     };
@@ -285,16 +291,16 @@ pub fn build_instinct_ledger(
     let retirement = logs
         .iter()
         .rev()
-        .find(|l| matches!(l.to_status.as_str(), "deprecated" | "quarantined"));
+        .find(|(l, _)| matches!(l.to_status.as_str(), "deprecated" | "quarantined"));
     let status = instinct.status.clone();
     let status_retrievable = is_retrievable_status(status.as_str());
-    let retired_at =
-        (!status_retrievable).then(|| retirement.map_or(instinct.updated_at, |r| r.timestamp));
+    let retired_at = (!status_retrievable)
+        .then(|| retirement.map_or_else(|| stored.updated_at.clone(), |(_, at)| at.clone()));
     // A run shown the guidance after the retirement is a leak; one shown before and settled
     // after is a queue hop; one with no exposure time cannot be placed.
-    let across = match retired_at {
+    let across = match &retired_at {
         None => CreditSplit::default(),
-        Some(at) => storage.count_instinct_credits_across(instinct_id, at)?,
+        Some(at) => storage.count_instinct_credits_across_stored(instinct_id, at.clone())?,
     };
 
     let in_effect = status_retrievable || !artifacts.is_empty();
@@ -314,25 +320,36 @@ pub fn build_instinct_ledger(
         JsString::from(format!("status '{status}' is never offered to a run").as_str())
     };
 
-    let no_effect = measure_no_effect(storage, instinct_id, &status, retired_at, &artifacts)?;
+    let no_effect = measure_no_effect(
+        storage,
+        instinct_id,
+        &status,
+        retired_at.as_ref(),
+        &artifacts,
+    )?;
 
-    let first = evidence.first_negative_at;
-    let since_first = |at: Option<f64>| match (at, first) {
-        (Some(at), Some(first)) if at >= first => Some(at - first),
-        _ => None,
+    let first = evidence.first_negative_at.as_ref();
+    let since_first = |at: Option<&Value>| -> Result<Option<f64>, JsError> {
+        match (at, first) {
+            (Some(at), Some(first)) if at_least(at, first)? => Ok(Some(minus(at, first)?)),
+            _ => Ok(None),
+        }
     };
     let effect = LedgerEffect {
         in_effect,
         why,
-        retired_at,
         retired_reason: retirement
-            .map(|r| r.reason.clone())
+            .map(|(r, _)| r.reason.clone())
             .filter(|r| !r.is_empty()),
-        ms_from_first_negative_to_retirement: since_first(retired_at),
+        ms_from_first_negative_to_retirement: since_first(retired_at.as_ref())?,
+        ms_from_first_negative_to_no_effect: since_first(no_effect.at.as_ref())?,
         no_effect_at: no_effect.at,
         no_effect_pending_reason: no_effect.pending_reason,
-        ms_from_first_negative_to_no_effect: since_first(no_effect.at),
-        ms_wrong_and_still_in_effect: first.filter(|_| in_effect).map(|f| (now - f).max(0.0)),
+        ms_wrong_and_still_in_effect: first
+            .filter(|_| in_effect)
+            .map(|f| since(now, f))
+            .transpose()?,
+        retired_at,
         live_artifacts: artifacts,
         runs_after_retirement: across.exposed_after,
         runs_settled_after_retirement_exposed_before: across.settled_after_exposed_before,
@@ -350,7 +367,7 @@ pub fn build_instinct_ledger(
             .clone()
             .filter(|s| !s.as_str().is_empty()),
         seeded: instinct.seed == Some(true),
-        scopes: storage.get_instinct_scopes(instinct_id)?,
+        scopes: storage.get_stored_instinct_scopes(instinct_id)?,
     };
     Ok(Some(InstinctLedgerEntry {
         id: instinct.id.to_string(),
@@ -365,12 +382,12 @@ pub fn build_instinct_ledger(
         shown_not_applied,
         timeline: logs
             .into_iter()
-            .map(|l| LedgerTransition {
+            .map(|(l, at)| LedgerTransition {
                 from_status: l.from_status,
                 to_status: l.to_status,
                 reason: l.reason,
                 confidence_at_transition: l.confidence_at_transition,
-                at: l.timestamp,
+                at,
             })
             .collect(),
         effect,
@@ -378,7 +395,7 @@ pub fn build_instinct_ledger(
 }
 
 struct NoEffect {
-    at: Option<f64>,
+    at: Option<Value>,
     pending_reason: Option<JsString>,
 }
 
@@ -388,9 +405,9 @@ fn measure_no_effect(
     storage: &LearningStorage,
     instinct_id: &str,
     status: &InstinctStatus,
-    retired_at: Option<f64>,
+    retired_at: Option<&Value>,
     artifacts: &[LiveArtifact],
-) -> Result<NoEffect, LearningStorageError> {
+) -> Result<NoEffect, LedgerError> {
     let pending = |reason: JsString| {
         Ok(NoEffect {
             at: None,
@@ -418,13 +435,18 @@ fn measure_no_effect(
     let Some(retired_at) = retired_at else {
         return pending("the moment the rule stopped being offered is not recorded".into());
     };
-    let mut last = retired_at;
-    for artifact in storage.get_runtime_artifacts_by_source_instinct(instinct_id)? {
-        let stopped = artifact
-            .retired_at
-            .or(artifact.rejected_at)
-            .unwrap_or(artifact.updated_at);
-        if stopped > last {
+    let mut last = retired_at.clone();
+    for (_, [retired, rejected, updated]) in
+        storage.get_stored_artifacts_by_source_instinct(instinct_id)?
+    {
+        // A column that is `0`, NULL or an empty text is left out of the artifact.
+        let stopped = [retired, rejected]
+            .into_iter()
+            .find(truthy)
+            .unwrap_or(updated);
+        if let Value::Number(at) = stopped
+            && at > number_of(&last)?
+        {
             last = stopped;
         }
     }
@@ -525,7 +547,7 @@ pub struct SuspectGuidance {
     /// Runs shown it that did not use it.
     pub shown_not_applied: f64,
     pub negative_feedback: f64,
-    pub last_failure_at: Option<f64>,
+    pub last_failure_at: Option<Value>,
     pub ms_wrong_and_still_in_effect: Option<f64>,
     /// Why it is on this list.
     pub why: String,
@@ -563,18 +585,18 @@ pub fn find_suspect_guidance(
             continue;
         }
 
-        let credits = storage.get_instinct_credits(&CreditFilter {
+        let credits = storage.get_stored_credits(&CreditFilter {
             instinct_id: Some(id.clone()),
             ..CreditFilter::default()
         })?;
         // A failed application and a misfire are different facts.
         let failed: Vec<_> = credits.iter().filter(|c| !c.success && c.applied).collect();
         let misfired: Vec<_> = credits.iter().filter(|c| !c.applied).collect();
-        let feedback = storage.get_feedback_by_instinct(&id)?;
-        let negative: Vec<f64> = feedback
+        let feedback = storage.get_stored_feedback_by_instinct(&id)?;
+        let negative: Vec<Value> = feedback
             .iter()
-            .filter(|f| negative_feedback(&f.r#type))
-            .map(|f| f.created_at)
+            .filter(|(f, _)| negative_feedback(&f.r#type))
+            .map(|(_, created_at)| created_at.clone())
             .collect();
         let counted_failures = counter(&instinct.stats, "timesFailed");
         if failed.is_empty()
@@ -585,16 +607,20 @@ pub fn find_suspect_guidance(
             continue;
         }
 
-        let last_failure_at = failed.first().map(|c| c.timestamp);
-        let mut dates: Vec<f64> = failed
+        let last_failure_at = failed.first().map(|c| c.timestamp.clone());
+        let mut dates: Vec<Value> = failed
             .iter()
-            .map(|c| c.timestamp)
+            .map(|c| c.timestamp.clone())
             // A misfire is dated evidence too.
-            .chain(misfired.iter().map(|c| c.exposed_at.unwrap_or(c.timestamp)))
-            .chain(negative.iter().copied())
+            .chain(
+                misfired
+                    .iter()
+                    .map(|c| c.exposed_at.clone().unwrap_or_else(|| c.timestamp.clone())),
+            )
+            .chain(negative.iter().cloned())
             .collect();
         sort_by(&mut dates, ascending);
-        let first_negative = dates.first().copied();
+        let first_negative = dates.first();
         let score =
             failed.len() as f64 * 10.0 + negative.len() as f64 * 5.0 + misfired.len() as f64 * 3.0;
         let score = plus(
@@ -647,7 +673,7 @@ pub fn find_suspect_guidance(
                 shown_not_applied: misfired.len() as f64,
                 negative_feedback: negative.len() as f64,
                 last_failure_at,
-                ms_wrong_and_still_in_effect: first_negative.map(|f| (now - f).max(0.0)),
+                ms_wrong_and_still_in_effect: first_negative.map(|f| since(now, f)).transpose()?,
                 why: parts.join("; "),
                 score,
             },

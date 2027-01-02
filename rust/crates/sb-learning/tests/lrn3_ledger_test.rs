@@ -193,9 +193,12 @@ mod the_record_for_one_piece_of_guidance {
             assert_eq!(entry.evidence.r#for, 3.0.into());
             assert_eq!(entry.evidence.against, 2.0);
             assert!(!entry.evidence.unmeasured);
-            assert_eq!(entry.evidence.first_negative_at, Some(T0 + 2.0 * HOUR));
-            let times: Vec<f64> = entry.runs.iter().map(|r| r.timestamp).collect();
-            assert_eq!(times, [T0 + 2.0 * HOUR, T0 + HOUR]);
+            assert_eq!(
+                entry.evidence.first_negative_at,
+                Some((T0 + 2.0 * HOUR).into())
+            );
+            let times: Vec<_> = entry.runs.iter().map(|r| r.timestamp.clone()).collect();
+            assert_eq!(times, [(T0 + 2.0 * HOUR).into(), (T0 + HOUR).into()]);
             assert_eq!(entry.timeline.len(), 1);
             assert_eq!(entry.timeline[0].from_status.as_str(), "proposed");
             assert_eq!(entry.timeline[0].to_status.as_str(), "active");
@@ -582,7 +585,10 @@ mod a_run_shown_the_rule_that_did_not_use_it {
             assert_eq!(entry.evidence.against, 0.0);
             assert_eq!(entry.evidence.shown_not_applied, 1.0);
             assert!(!entry.evidence.unmeasured);
-            assert_eq!(entry.evidence.first_negative_at, Some(rows[0].timestamp));
+            assert_eq!(
+                entry.evidence.first_negative_at,
+                Some(rows[0].timestamp.into())
+            );
 
             let text = render(&entry);
             assert!(!text.contains("FAILED"));

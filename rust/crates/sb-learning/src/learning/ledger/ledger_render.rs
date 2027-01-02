@@ -1,6 +1,7 @@
 //! The ledger as a person reads it (CLI and reports).
 
 use sb_js::date::to_iso_string;
+use sb_js::json::Value;
 use sb_js::number::{number_to_string, to_fixed};
 use sb_js::{JsError, JsString};
 
@@ -13,6 +14,11 @@ fn iso(ms: f64) -> Result<String, JsError> {
         kind: sb_js::ErrorKind::RangeError,
         message: "Invalid time value".to_owned(),
     })
+}
+
+/// `when(value)` of a value a row holds: `new Date(value).toISOString()`.
+fn when_stored(value: Option<&Value>) -> Result<String, JsError> {
+    when(value.map(time_of).transpose()?)
 }
 
 fn when(ms: Option<f64>) -> Result<String, JsError> {
@@ -153,7 +159,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
     lines.push("WHERE IT CAME FROM");
     lines.push(format!(
         "  created {}{}",
-        when(Some(time_of(&origin.created_at)?))?,
+        when_stored(Some(&origin.created_at))?,
         if origin.seeded {
             " (seeded at startup, not learned)"
         } else {
@@ -233,8 +239,8 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         if evidence.first_negative_at.is_some() {
             lines.push(format!(
                 "  first evidence against it: {}; latest: {}",
-                when(evidence.first_negative_at)?,
-                when(evidence.last_negative_at)?
+                when_stored(evidence.first_negative_at.as_ref())?,
+                when_stored(evidence.last_negative_at.as_ref())?
             ));
         } else if evidence.negative_evidence_undated {
             lines.push("  evidence against it is COUNTED BUT UNDATED (it predates the credit ledger) — the time-to-stop measure cannot be computed.");
@@ -256,7 +262,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         for run in entry.runs.iter().take(10) {
             lines.push(format!(
                 "  {}  {}  session {}  verdict {} ({})  confidence {} → {}",
-                when(Some(run.timestamp))?,
+                when_stored(Some(&run.timestamp))?,
                 if run.success { "ok    " } else { "FAILED" },
                 run.session_id,
                 to_fixed(run.verdict_score, 2)?,
@@ -278,7 +284,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         for run in not_used.iter().take(10) {
             lines.push(format!(
                 "  {}  not used  session {}  confidence {} → {}",
-                when(Some(run.timestamp))?,
+                when_stored(Some(&run.timestamp))?,
                 run.session_id,
                 to_fixed(run.confidence_before, 3)?,
                 to_fixed(run.confidence_after, 3)?
@@ -297,7 +303,7 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         for t in &entry.timeline {
             lines.push(format!(
                 "  {}  {} → {}  (confidence {})",
-                when(Some(t.at))?,
+                when_stored(Some(&t.at))?,
                 t.from_status,
                 t.to_status,
                 to_fixed(t.confidence_at_transition, 3)?
@@ -317,8 +323,8 @@ pub fn render_ledger_entry(entry: &InstinctLedgerEntry) -> Result<JsString, Ledg
         &effect.why,
         "",
     );
-    if let Some(at) = effect.retired_at {
-        let head = format!("  retired {}", when(Some(at))?);
+    if let Some(at) = &effect.retired_at {
+        let head = format!("  retired {}", when_stored(Some(at))?);
         match &effect.retired_reason {
             Some(reason) => lines.around(&format!("{head}: "), reason, ""),
             None => lines.push(head),

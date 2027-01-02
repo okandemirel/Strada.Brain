@@ -64,7 +64,7 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
                 .put("projectPath", s.project_path.as_str())
                 .put("scopeType", nullable(&s.scope_type))
                 .put("userId", nullable(&s.user_id))
-                .put("createdAt", s.created_at)
+                .put("createdAt", s.created_at.clone())
                 .done()
         })
         .collect();
@@ -95,8 +95,8 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
         .put("bayesianAlpha", v.bayesian_alpha)
         .put("bayesianBeta", v.bayesian_beta)
         .put("feedback", feedback)
-        .maybe("firstNegativeAt", v.first_negative_at)
-        .maybe("lastNegativeAt", v.last_negative_at)
+        .maybe("firstNegativeAt", v.first_negative_at.clone())
+        .maybe("lastNegativeAt", v.last_negative_at.clone())
         .put("negativeEvidenceUndated", v.negative_evidence_undated)
         .put("unmeasured", v.unmeasured)
         .done();
@@ -109,7 +109,7 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
                 .put("toStatus", t.to_status.as_str())
                 .put("reason", Value::String(t.reason.clone()))
                 .put("confidenceAtTransition", t.confidence_at_transition)
-                .put("at", t.at)
+                .put("at", t.at.clone())
                 .done()
         })
         .collect();
@@ -128,14 +128,14 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
     let effect = Shape::new()
         .put("inEffect", f.in_effect)
         .put("why", Value::String(f.why.clone()))
-        .maybe("retiredAt", f.retired_at)
+        .maybe("retiredAt", f.retired_at.clone())
         .maybe("retiredReason", f.retired_reason.clone().map(Value::String))
         .put("liveArtifacts", Value::Array(artifacts))
         .maybe(
             "msFromFirstNegativeToRetirement",
             f.ms_from_first_negative_to_retirement,
         )
-        .maybe("noEffectAt", f.no_effect_at)
+        .maybe("noEffectAt", f.no_effect_at.clone())
         .maybe(
             "noEffectPendingReason",
             f.no_effect_pending_reason.clone().map(Value::String),
@@ -166,11 +166,16 @@ fn entry_value(e: &InstinctLedgerEntry) -> Value {
         .put("evidence", evidence)
         .put(
             "runs",
-            Value::Array(e.runs.iter().map(credit_value).collect()),
+            Value::Array(e.runs.iter().map(|c| credit_value(c)).collect()),
         )
         .put(
             "shownNotApplied",
-            Value::Array(e.shown_not_applied.iter().map(credit_value).collect()),
+            Value::Array(
+                e.shown_not_applied
+                    .iter()
+                    .map(|c| credit_value(c))
+                    .collect(),
+            ),
         )
         .put("timeline", Value::Array(timeline))
         .put("effect", effect)
@@ -187,7 +192,7 @@ fn suspect_value(r: &SuspectGuidance) -> Value {
         .put("totalRuns", r.total_runs)
         .put("shownNotApplied", r.shown_not_applied)
         .put("negativeFeedback", r.negative_feedback)
-        .maybe("lastFailureAt", r.last_failure_at)
+        .maybe("lastFailureAt", r.last_failure_at.clone())
         .maybe("msWrongAndStillInEffect", r.ms_wrong_and_still_in_effect)
         .put("why", r.why.as_str())
         .put("score", r.score.clone())

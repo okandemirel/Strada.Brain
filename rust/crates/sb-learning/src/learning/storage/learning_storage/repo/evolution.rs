@@ -239,15 +239,32 @@ impl LearningStorage {
         &self,
         instinct_id: &str,
     ) -> Result<Vec<RuntimeArtifact>> {
+        Ok(self
+            .get_stored_artifacts_by_source_instinct(instinct_id)?
+            .into_iter()
+            .map(|(artifact, _)| artifact)
+            .collect())
+    }
+
+    /// The same, each with `retired_at`, `rejected_at` and `updated_at` as the row holds them.
+    pub fn get_stored_artifacts_by_source_instinct(
+        &self,
+        instinct_id: &str,
+    ) -> Result<Vec<(RuntimeArtifact, [Value; 3])>> {
         self.ensure_connection()?;
-        row_artifacts(&self.all(
+        let rows = self.all(
             "
       SELECT * FROM runtime_artifacts
       WHERE EXISTS (SELECT 1 FROM json_each(source_instinct_ids) WHERE json_each.value = ?)
       ORDER BY updated_at DESC
     ",
             vec![instinct_id.into()],
-        )?)
+        )?;
+        let stored = rows.iter().map(|row| {
+            ["retired_at", "rejected_at", "updated_at"]
+                .map(|key| row.get(key).cloned().unwrap_or_default())
+        });
+        Ok(row_artifacts(&rows)?.into_iter().zip(stored).collect())
     }
 }
 
