@@ -822,7 +822,7 @@ fn compare(name: &str, scenario: Scenario, way: Way) -> Vec<String> {
         SKEW.store(skew, Ordering::SeqCst);
         sections(name, &record, &bench, web)
     };
-    let mut first = if record || itself || set("SB_CMP2_LIVE") {
+    let mut first = if record || itself || set("SB_CMP2_LIVE") || !recorded::of_this_system() {
         run(stage::original(&bench), false)
     } else {
         let mut read = recorded::read(name);

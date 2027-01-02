@@ -9,6 +9,13 @@ use sb_js::json::{self, Value};
 
 use super::stage::Steps;
 
+/// Whether the recordings are of this system. They were made on Linux; on macOS the scratch
+/// folder lies behind a link and is longer, and what a daemon says and stores goes with it. There
+/// the original runs beside the port.
+pub fn of_this_system() -> bool {
+    !cfg!(target_os = "macos")
+}
+
 fn file(scenario: &str) -> PathBuf {
     PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
