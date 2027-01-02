@@ -722,11 +722,20 @@ fn runner_case(input: &Value) -> Value {
 fn setup_case(input: &Value) -> Value {
     let world = build(list(input, "world"));
     let bin = TempDir::new().unwrap();
-    let python = bin.join("python3");
-    std::fs::write(&python, "#!/bin/sh\necho 'no venv here' >&2\nexit 1\n").unwrap();
-    sb_log::node_fs::set_mode(&python, 0o755).unwrap();
+    sb_replay::stand_in(
+        std::path::Path::new(&bin.path()),
+        "python3",
+        "echo 'no venv here' >&2\nexit 1\n",
+    )
+    .unwrap();
+    // Nothing but the stand-in on Windows, so that a real `python3` is never reached.
+    let path = if cfg!(windows) {
+        bin.path()
+    } else {
+        format!("{}:/usr/bin:/bin", bin.path())
+    };
     set_env(env_of(&[
-        ("PATH", &format!("{}:/usr/bin:/bin", bin.path())),
+        ("PATH", &path),
         ("STRADA_ASSETS_LOCAL_ROOT", &world.root),
     ]));
     let said: Rc<RefCell<Vec<Value>>> = Rc::default();
@@ -1116,9 +1125,6 @@ fn recorded_cases_replay() {
             let expect = read(case.expect.clone(), &inputs(case));
             case.expect = expect;
         }
-        // Left out on Windows, not run: `setup` runs a `#!/bin/sh` fake of `python3`, and must
-        // never reach a real one.
-        cases.retain(|case| !(cfg!(windows) && case.op == "setup"));
         assert!(!cases.is_empty(), "{}: no cases", file.display());
         let report = sb_replay::replay(&cases, |case| {
             let got = windows_paths::as_recorded(case, run(case, &blobs));

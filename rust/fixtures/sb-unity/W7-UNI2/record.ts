@@ -5,7 +5,7 @@
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { encodePng, finishGrid, isPngNamed, readsAsReport, spriteMeta, SpriteGenerateTool, splitSpriteTarget, styleNotesForPrompt, defaultNegative, findSameStemPlaceholder } from "../../../../src/agents/tools/unity/sprite-generate.js";
 import { outsideAssetsError, unusableSpriteReason } from "../../../../src/agents/tools/unity/generated-asset-guard.js";
 import { keptArtRefusal, stampProcedural } from "../../../../src/agents/tools/unity/procedural-overwrite.js";
@@ -14,6 +14,7 @@ import { catalogForDevice, defaultModelFor, getModelSpec, installedModelFor, LOC
 import { pinFor, readWeightsLock, recordWeightsPin } from "../../../../src/assets-local/weights-lock.js";
 import { runAssetsLocalSetup } from "../../../../src/core/assets-local-setup.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 pin({ now: 1_790_000_000_000 });
 const record = recorder("sb-unity/W7-UNI2");
@@ -539,8 +540,7 @@ await runnerCase("mesh", [...tri, ["models.lock.json", hex(JSON.stringify({ trip
 const os = require("node:os") as { totalmem: () => number };
 const lines = require("node:readline/promises") as { createInterface: unknown };
 const bin = realpathSync(mkdtempSync(join(tmpdir(), "uni2-bin-")));
-writeFileSync(join(bin, "python3"), "#!/bin/sh\necho 'no venv here' >&2\nexit 1\n");
-chmodSync(join(bin, "python3"), 0o755);
+standIn(bin, "python3", "echo 'no venv here' >&2\nexit 1\n");
 async function setupCase(world: Entry[], ram: number, apple: boolean, options: Record<string, unknown>, answer: string | null) {
   await record.caseAsync(next("setup"), "setup", { world, ram, apple, options, answer }, async () => {
     const root = build(world);
@@ -554,7 +554,7 @@ async function setupCase(world: Entry[], ram: number, apple: boolean, options: R
     syncBuiltinESMExports();
     console.log = (line: string) => void said.push(["log", line.replaceAll(root, "$T")]);
     console.error = (line: string) => void said.push(["error", line.replaceAll(root, "$T")]);
-    process.env["PATH"] = `${bin}:${path}`;
+    process.env["PATH"] = `${bin}${delimiter}${path}`;
     let code: number;
     try {
       code = await runAssetsLocalSetup(options);
@@ -572,7 +572,7 @@ async function setupCase(world: Entry[], ram: number, apple: boolean, options: R
     return { code, said };
   });
 }
-if (existsSync(join(bin, "python3"))) {
+if (existsSync(join(bin, process.platform === "win32" ? "python3.exe" : "python3"))) {
   await setupCase([], 16, false, {}, null);
   await setupCase([], 4, true, {}, null);
   await setupCase([], 16, true, { nonInteractive: true }, null);

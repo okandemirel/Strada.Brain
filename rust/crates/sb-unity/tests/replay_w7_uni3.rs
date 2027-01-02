@@ -247,6 +247,10 @@ impl World {
             .collect();
         names.sort();
         for name in names {
+            // The Windows form of the editor's stand-in.
+            if rel.is_empty() && (name == "unity.exe" || name == "unity.sh") {
+                continue;
+            }
             let at = if rel.is_empty() {
                 name.clone()
             } else {
@@ -857,7 +861,12 @@ fn prerender_case(case: &Value) -> Value {
     let world = Rc::new(build(get(case, "world").unwrap()));
     let editor = format!("{}/unity", world.root);
     let holds_editor = std::fs::read(&editor).is_ok_and(|bytes| bytes.starts_with(b"#!"));
-    if holds_editor {
+    if holds_editor && cfg!(windows) {
+        // The editor is started as `unity.exe`, which runs the script beside it.
+        let body = std::fs::read_to_string(&editor).unwrap();
+        let body = body.strip_prefix("#!/bin/sh\n").unwrap();
+        sb_replay::stand_in(Path::new(&world.root), "unity", body).unwrap();
+    } else if holds_editor {
         sb_log::node_fs::set_mode(&editor, 0o755).unwrap();
     }
     world.home(&[(
@@ -910,10 +919,7 @@ fn recorded_cases_replay() {
     files.extend(std::env::var_os("SB_HELD_OUT").map(Into::into));
     for file in files {
         let mut cases = sb_replay::load_here(&file).unwrap();
-        // Left out on Windows, not run: the recorded editor of `prerender` is a `#!/bin/sh`
-        // stand-in.
-        cases.retain(|case| !(cfg!(windows) && case.op == "prerender"));
-        // And two that are Windows' own: there `\` in a given path is a separator
+        // Two that are Windows' own: there `\` in a given path is a separator
         // (`path #74`), and the app home is under `AppData` (`home store #426`).
         cases.retain(|case| {
             !(cfg!(windows) && ["path #74", "home store #426"].contains(&case.name.as_str()))

@@ -17,6 +17,7 @@ import { markDownloaded, MyAssetsCloudTool } from "../../../../src/agents/tools/
 import { editorVersion, installedEditorVersions, runUnityLink } from "../../../../src/agents/tools/unity/unity-link-runner.js";
 import { getModelSpec } from "../../../../src/assets-local/model-catalog.js";
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 const NOW = 1_790_000_000_000;
 pin({ now: NOW });
@@ -63,6 +64,8 @@ function masker(root: string, world: Entry[]) {
 function tree(root: string, mask: (text: string) => string, rel = ""): unknown[] {
   const out: unknown[] = [];
   for (const name of readdirSync(join(root, rel)).sort()) {
+    // The Windows form of the editor's stand-in.
+    if (rel === "" && (name === "unity.exe" || name === "unity.sh")) continue;
     const at = rel ? `${rel}/${name}` : name;
     const stat = lstatSync(join(root, at));
     if (stat.isDirectory()) {
@@ -312,8 +315,7 @@ for (let i = 0; i < 24; i++) {
 }
 // The editor and the reaper are stand-ins first on PATH.
 const bin = realpathSync(mkdtempSync(join(tmpdir(), "uni3-bin-")));
-writeFileSync(join(bin, "pkill"), '#!/bin/sh\necho "$@" >> "$HOME/pkill.log"\n');
-chmodSync(join(bin, "pkill"), 0o755);
+standIn(bin, "pkill", 'echo "$@" >> "$HOME/pkill.log"\n');
 process.env["PATH"] = `${bin}${delimiter}${process.env["PATH"]}`;
 const PNG = "hex:89504e470d0a1a0a0000000d49484452000000200000001008060000000000000000";
 const UNITY = (body: string) => `#!/bin/sh\nH=$(dirname "$0")\nARGS="$4"\nOUT=$(printf '%s' "$ARGS" | sed -n 's/.*-outDir "\\([^"]*\\)".*/\\1/p')\nLOG=$(printf '%s' "$ARGS" | sed -n 's/.*-logFile "\\([^"]*\\)".*/\\1/p')\n${body}\n`;
@@ -329,7 +331,11 @@ async function prerenderCase(label: string, editor: string | undefined, input: R
   await record.caseAsync(next(label), "prerender", { world, input, readOnly, cli }, async () => {
     const root = build(world);
     process.env["HOME"] = root;
-    if (editor !== undefined) chmodSync(join(root, "unity"), 0o755);
+    // On Windows the editor is started as `unity.exe`, which runs the script beside it.
+    if (editor !== undefined) {
+      if (process.platform === "win32") standIn(root, "unity", UNITY(EDITORS[editor]!).slice("#!/bin/sh\n".length));
+      else chmodSync(join(root, "unity"), 0o755);
+    }
     process.env["STRADA_UNITY_CLI"] = cli.replaceAll("$T", root);
     const now = Date.now;
     Date.now = () => new Date().getTime();

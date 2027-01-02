@@ -61,9 +61,15 @@ const RECORDERS = [
   // The golden runs are one JSON array, not cases by line: recorded whole and compared by a reader.
   ["sb-testkit/W10-ITG2", "record.ts", "golden", undefined, { whole: true }],
   ["sb-testkit/W10-ITG2", "heldout-record.ts", "heldout", undefined, { whole: true }],
-  ["sb-speech/W7-SPCH", "record.ts", "cases"],
-  ["sb-speech/W7-SPCH", "record.ts", "heldout", "7001"],
-  ["sb-config/W2-CFG2", "record.ts", "cases"],
+  // The groups that run a `/bin/sh` stand-in: only their operations are compared, the others are
+  // read on Windows as recorded on Linux.
+  ["sb-speech/W7-SPCH", "record.ts", "cases", undefined, { ops: ["local", "incoming", "ticks"] }],
+  ["sb-speech/W7-SPCH", "record.ts", "heldout", "7001", { ops: ["local", "incoming", "ticks"] }],
+  ["sb-config/W2-CFG2", "record.ts", "cases", undefined, { ops: ["world"] }],
+  ["sb-unity/W7-UNI2", "record.ts", "cases", undefined, { ops: ["setup"] }],
+  ["sb-unity/W7-UNI2", "record.ts", "heldout", "90417", { ops: ["setup"] }],
+  ["sb-unity/W7-UNI3", "record.ts", "cases", undefined, { ops: ["prerender"] }],
+  ["sb-unity/W7-UNI3", "record.ts", "heldout", "909090", { ops: ["prerender"] }],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 900_000;
@@ -202,7 +208,7 @@ function lines(text) {
 }
 
 /** Writes the cases of `full` that differ from `base` to `to`, and says what was left out. */
-function differing(full, base, to) {
+function differing(full, base, to, ops) {
   const text = readFixtureText(full);
   const before = lines(readFixtureText(base));
   const kept = [];
@@ -211,6 +217,7 @@ function differing(full, base, to) {
   for (const [name, line] of lines(text)) {
     const old = before.get(name);
     if (old === undefined) unknown.push(name);
+    else if (ops !== undefined && !ops.includes(JSON.parse(line).op)) continue;
     else if (!isDeepStrictEqual(JSON.parse(line), JSON.parse(old))) {
       const given = drives(old);
       const names = machine.some((dir) => plain(line).includes(dir)) || [...drives(line)].some((path) => !given.has(path));
@@ -245,7 +252,7 @@ if (!windows || linksWork()) {
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
       if (code === 0 && options.whole) say(`  recorded whole`);
-      else if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
+      else if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`), options.ops);
       else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
     } catch (error) {
       say(`${unit}/${name}: ${error.message}`);
