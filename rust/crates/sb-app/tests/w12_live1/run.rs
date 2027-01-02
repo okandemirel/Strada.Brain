@@ -1,0 +1,226 @@
+//! One script: its bench, and the comparison with the recording or, live, of both sides.
+
+use std::path::{Path, PathBuf};
+
+use sb_js::json::{self, Value};
+use sb_replay::shadow::{Bench, Effects, Side};
+
+use super::{expected, normal, world};
+
+pub type Sections = Vec<(String, Vec<String>)>;
+
+/// What a script's home holds, which the expected differences go with.
+#[derive(Clone, Copy, Default)]
+pub struct Has {
+    /// A vector index of the project.
+    pub index: bool,
+    /// A learning store the original made before the run.
+    pub original_store: bool,
+}
+
+/// The Ollama that answers the embeddings, when the run is a live one.
+pub fn ollama() -> Option<String> {
+    std::env::var("SB_LIVE1_OLLAMA")
+        .ok()
+        .filter(|v| !v.is_empty())
+}
+
+pub fn bench(name: &str) -> Bench {
+    Bench::at(&format!("/tmp/sb-live1/{name}"))
+        .unwrap()
+        .with_databases(Box::new(|file| {
+            let connection = sb_sqlite::open_database(file).map_err(|e| e.to_string())?;
+            sb_replay::schema::dump(|sql| {
+                sb_sqlite::all(&connection, sql, &[])
+                    .map(|rows| rows.into_iter().map(Value::Object).collect())
+                    .map_err(|e| e.to_string())
+            })
+        }))
+}
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/sb-speech/W12-LIVE1"
+    ))
+    .join(format!("{name}.json"))
+}
+
+fn record(out: &Path, name: &str, sections: &Sections) {
+    let held = sections
+        .iter()
+        .map(|(section, lines)| {
+            Value::Array(vec![
+                Value::from(section.as_str()),
+                Value::Array(lines.iter().map(|l| Value::from(l.as_str())).collect()),
+            ])
+        })
+        .collect();
+    let case = sb_replay::object([
+        ("name", name.into()),
+        ("op", "shadow".into()),
+        ("ok", Value::Array(held)),
+    ]);
+    let all = sb_replay::object([("cases", Value::Array(vec![case]))]);
+    std::fs::write(out, format!("{}\n", json::stringify(&all).unwrap())).expect("the fixture");
+}
+
+fn recorded(name: &str) -> Sections {
+    let cases = sb_replay::load_here(&fixture(name)).expect("a recording");
+    let case = cases
+        .into_iter()
+        .find(|c| c.name == name)
+        .expect("the case");
+    let sb_replay::Outcome::Ok(Value::Array(ref sections)) = case.expect else {
+        panic!("{name}: not sections");
+    };
+    let text = |v: &Value| v.as_str().map(|s| s.to_string_lossy()).unwrap();
+    sections
+        .iter()
+        .map(|section| {
+            let Value::Array(pair) = section else {
+                panic!("{name}: not a pair");
+            };
+            let Some(Value::Array(lines)) = pair.get(1) else {
+                panic!("{name}: no lines");
+            };
+            (text(&pair[0]), lines.iter().map(text).collect())
+        })
+        .collect()
+}
+
+/// `YYYY-MM-DD` of now in UTC.
+fn today() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970");
+    sb_js::date::to_iso_string((now.as_millis() as f64).trunc())
+        .expect("a date")
+        .chars()
+        .take(10)
+        .collect()
+}
+
+/// Lines of the jobs that run beside the boot: the index of the project, the compaction of the
+/// memory and the start of the vaults. Where one stands among the boot's lines goes with how
+/// long the disk takes, as the golden runs of W10-ITG2 found; that each is said stays compared.
+const BESIDE: &[&str] = &[
+    "[RAGPipeline]",
+    "[HNSWVectorStore]",
+    "Initial RAG indexing complete",
+    "Framework documentation indexed",
+    "[vault] registered dev-knowledge vault",
+    "async init complete for",
+    "Registered plugin",
+];
+
+fn apart(sections: Sections) -> Sections {
+    let mut out = Vec::new();
+    for (name, lines) in sections {
+        if name != "log" && name != "home/.strada/strada-brain.log" {
+            out.push((name, lines));
+            continue;
+        }
+        let (mut beside, kept): (Vec<String>, Vec<String>) = lines
+            .into_iter()
+            .partition(|line| BESIDE.iter().any(|part| line.contains(part)));
+        beside.sort();
+        out.push((format!("{name}, beside the boot"), beside));
+        out.push((name, kept));
+    }
+    out
+}
+
+/// What stays different where a vector store holds something: the graph file of hnswlib against
+/// the manifest of the port's exact index (W4-RET1), for the memory and for the project's index.
+fn stays(has: Has) -> Vec<expected::Expected> {
+    const RET1: &str = "W4-RET1: the port has the one exact vector index";
+    let mut out = expected::all();
+    out.retain(|(_, part, _)| *part != "96 bytes");
+    // A learning store the original made already holds the tables the port leaves out.
+    if has.original_store {
+        out.retain(|(section, _, why)| {
+            !(why.starts_with("W5-LRN1") && section.starts_with("home/memory/learning.db"))
+        });
+    }
+    out.push((
+        "home/memory/agentdb/hnsw/hnsw.index",
+        "only original: ",
+        RET1,
+    ));
+    if has.index {
+        const INDEX: &str = "home/memory/vectors/hnsw/hnsw.index";
+        const METADATA: &str = "home/memory/vectors/hnsw/metadata.json";
+        out.extend([
+            (INDEX, "only original: ", RET1),
+            (INDEX, "strada-exact-v1", RET1),
+            (METADATA, "\"indexFormat\":\"hnswlib\"", RET1),
+            (METADATA, "\"indexFormat\":\"strada-exact-v1\"", RET1),
+            (METADATA, "\"quantizedVectors\":[]", RET1),
+        ]);
+    }
+    out
+}
+
+/// With `SB_LIVE1_REPORT=<prefix>`, both sides' sections as text, for a reader.
+fn keep(name: &str, side: &str, sections: &Sections) {
+    if let Ok(prefix) = std::env::var("SB_LIVE1_REPORT") {
+        std::fs::write(format!("{prefix}.{name}.{side}"), normal::written(sections)).unwrap();
+    }
+}
+
+/// Runs `run` for both sides (live), for the original alone (recording), or for the port against
+/// the recording.
+pub fn compare(
+    bench: &Bench,
+    web: u16,
+    name: &str,
+    has: Has,
+    mut run: impl FnMut(Side) -> (Effects, Vec<String>),
+) {
+    let mut sections = |side: Side| {
+        let (effects, frames) = run(side);
+        let sink = bench.sink_origin().expect("a sink");
+        let places = vec![
+            (format!("{}/install/src", bench.root()), "<src>"),
+            (format!("{}/src", world::repository()), "<src>"),
+            (world::repository(), "<repo>"),
+            (bench.root(), "<root>"),
+            (sink.clone(), "<sink>"),
+            (sink.replace("http://", ""), "<sink-host>"),
+            (web.to_string(), "<web>"),
+            // The day of the run, which a memory's line states.
+            (format!("{} [chat:", today()), "<today> [chat:"),
+        ];
+        apart(normal::sections(&effects, &frames, places))
+    };
+    let out = std::env::var_os("SB_LIVE1_RECORD")
+        .map(PathBuf::from)
+        .filter(|out| out.file_stem().is_some_and(|stem| stem == name));
+    if std::env::var_os("SB_LIVE1_RECORD").is_some() && out.is_none() {
+        return;
+    }
+    if let Some(out) = out {
+        record(&out, name, &sections(world::original()));
+        return;
+    }
+    let expected_here = stays(has);
+    let left = if ollama().is_some() {
+        let original = sections(world::original());
+        keep(name, "original", &original);
+        let port = sections(world::port_side());
+        keep(name, "port", &port);
+        normal::against(normal::report(&original, &port), &expected_here)
+    } else {
+        let port = sections(world::port_side());
+        keep(name, "port", &port);
+        normal::against(normal::report(&recorded(name), &port), &expected_here)
+    };
+    assert!(
+        left.is_empty(),
+        "{name}: {} differences:\n{}",
+        left.len(),
+        left.join("\n")
+    );
+    println!("{name}: the same");
+}
