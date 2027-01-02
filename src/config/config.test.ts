@@ -46,13 +46,7 @@ describe("loadConfig", () => {
     delete process.env["ALLOWED_TELEGRAM_USER_IDS"];
     delete process.env["ALLOWED_DISCORD_USER_IDS"];
     delete process.env["ALLOWED_DISCORD_ROLE_IDS"];
-    delete process.env["TEAMS_APP_ID"];
-    delete process.env["TEAMS_APP_PASSWORD"];
-    delete process.env["TEAMS_APP_TYPE"];
-    delete process.env["TEAMS_APP_TENANT_ID"];
-    delete process.env["TEAMS_ALLOWED_USER_IDS"];
-    delete process.env["TEAMS_ALLOW_OPEN_ACCESS"];
-    for (const key of ["TELEGRAM_OWNER_USER_IDS", "DISCORD_OWNER_USER_IDS", "SLACK_OWNER_USER_IDS", "TEAMS_OWNER_USER_IDS"]) {
+    for (const key of ["TELEGRAM_OWNER_USER_IDS", "DISCORD_OWNER_USER_IDS", "SLACK_OWNER_USER_IDS"]) {
       delete process.env[key];
     }
     delete process.env["JWT_SECRET"];
@@ -607,17 +601,22 @@ describe("loadConfig", () => {
     expect(config.delegation.maxConcurrentPerParent).toBe(3);
   });
 
+  it("loads with the TEAMS_* leftovers of an old .env, and drops them", () => {
+    setEnv({
+      TEAMS_APP_ID: "teams-app-id",
+      TEAMS_APP_PASSWORD: "teams-app-password",
+      TEAMS_APP_TYPE: "not-a-tenancy",
+      TEAMS_ALLOW_OPEN_ACCESS: "not-a-boolean",
+      TEAMS_PORT: "not-a-port",
+    });
+
+    expect(loadConfig()).not.toHaveProperty("teams");
+  });
+
   it("loads channel auth configuration into structured runtime config", () => {
     setEnv({
       ALLOWED_DISCORD_USER_IDS: "user-1,user-2",
       ALLOWED_DISCORD_ROLE_IDS: "role-1,role-2",
-      TEAMS_APP_ID: "teams-app-id",
-      TEAMS_APP_PASSWORD: "teams-app-password",
-      TEAMS_APP_TYPE: "SingleTenant",
-      TEAMS_APP_TENANT_ID: "tenant-abc",
-      TEAMS_ALLOWED_USER_IDS: "user-a,user-b",
-      TEAMS_ALLOW_OPEN_ACCESS: "true",
-      TEAMS_OWNER_USER_IDS: "user-a",
       ALLOWED_TELEGRAM_USER_IDS: "1,2",
       TELEGRAM_OWNER_USER_IDS: "1",
       DISCORD_OWNER_USER_IDS: "user-2",
@@ -628,15 +627,6 @@ describe("loadConfig", () => {
 
     expect(config.discord.allowedUserIds).toEqual(["user-1", "user-2"]);
     expect(config.discord.allowedRoleIds).toEqual(["role-1", "role-2"]);
-    expect(config.teams).toEqual({
-      appId: "teams-app-id",
-      appPassword: "teams-app-password",
-      appType: "SingleTenant",
-      appTenantId: "tenant-abc",
-      allowedUserIds: ["user-a", "user-b"],
-      allowOpenAccess: true,
-      ownerUserIds: ["user-a"],
-    });
     // The operator on each shared roster.
     expect(config.telegram.ownerUserIds).toEqual([1]);
     expect(config.discord.ownerUserIds).toEqual(["user-2"]);
@@ -1237,7 +1227,6 @@ describe("loadConfig snapshot (plan-028 guard)", () => {
     expect(cfg.telegram).toEqual({ botToken: undefined, allowedUserIds: [] });
     expect(cfg.discord).toEqual({ botToken: undefined, guildId: undefined, allowedUserIds: [], allowedRoleIds: [] });
     expect(cfg.slack).toMatchObject({ socketMode: true });
-    expect(cfg.teams).toMatchObject({ allowedUserIds: [], allowOpenAccess: false });
 
     // Security defaults
     expect(cfg.security.requireEditConfirmation).toBe(true);

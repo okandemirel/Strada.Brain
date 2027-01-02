@@ -1,5 +1,5 @@
 import { createServer } from "node:net";
-import { formatChannelSpec, isValidChannelSpec, parseChannelSpec } from "../channels/channel-spec.js";
+import { formatChannelSpec, isValidChannelSpec, namesRemovedChannel, parseChannelSpec } from "../channels/channel-spec.js";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { LocalRuntimeInspection, RuntimeProcessInfo } from "./auto-updater.js";
@@ -97,6 +97,13 @@ export function inferChannelFromRuntimeCommand(
   const explicitChannel = channelMatch?.[1]?.toLowerCase();
   if (explicitChannel && isValidChannelSpec(explicitChannel)) {
     return formatChannelSpec(parseChannelSpec(explicitChannel));
+  }
+
+  // A runtime started on a removed channel is reported as it is, so that a
+  // restart refuses it instead of starting the default without it.
+  const removed = explicitChannel ?? /\s--(teams)(?:\s|$)/.exec(command)?.[1];
+  if (removed && namesRemovedChannel(removed)) {
+    return removed;
   }
 
   if (/\bcli\b/i.test(command)) {

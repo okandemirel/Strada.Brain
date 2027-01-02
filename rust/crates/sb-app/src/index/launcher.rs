@@ -10,7 +10,7 @@ use sb_rt::{Task, start};
 use super::{Cli, Leave};
 use crate::core::launcher::{
     LauncherAction, LauncherMenuContext, Prompt, PromptError, RootLaunchOptions,
-    prompt_launcher_action, resolve_quick_launch_action,
+    get_launch_default_channel, prompt_launcher_action, resolve_quick_launch_action,
 };
 use crate::core::terminal_wizard::{SetupMethod, SystemTerminal};
 
@@ -101,10 +101,11 @@ pub async fn run_root_launcher(cli: Rc<Cli>, options: RootLaunchOptions) -> Resu
         return start(super::start::run_setup_flow(cli, mode)).await;
     };
 
-    let default_channel = cli.default_channel();
     if let Some(action) = resolve_quick_launch_action(options) {
         return start(run_launcher_action(cli, action)).await;
     }
+
+    let default_channel = get_launch_default_channel(&cli.env()).map_err(Leave::thrown)?;
 
     if options.daemon == Some(true) {
         let action = LauncherAction::Start {

@@ -9,7 +9,6 @@ Channel adapters connect Strada.Brain to messaging platforms. Each adapter trans
 | Telegram | `TelegramChannel` | Grammy | Deny-all (must set allowlist) |
 | Discord | `DiscordChannel` | discord.js | Deny-all (must set user or role allowlist) |
 | Slack | `SlackChannel` | @slack/bolt | **Open-all** (must set allowlist for production) |
-| Teams | `TeamsChannel` | botbuilder | Deny-all unless `TEAMS_ALLOW_OPEN_ACCESS=true` |
 | Web | `WebChannel` | ws (WebSocket) | Localhost-only binding, Origin-gated browser access, reconnect/profile tokens |
 | CLI | `CLIChannel` | node:readline | No auth needed |
 
@@ -40,7 +39,7 @@ Normalized types decouple the orchestrator from any platform:
 
 - `IncomingMessage` — `{ channelType, chatId, userId, text, attachments?, replyTo?, timestamp }`
 - `OutgoingMessage` — `{ chatId, text, format?, attachments?, replyTo? }`
-- `ChannelType` — `"telegram" | "cli" | "web" | "discord" | "slack" | "teams"`
+- `ChannelType` — `"telegram" | "cli" | "web" | "discord" | "slack"`
 
 ## Message Flow
 
@@ -60,7 +59,6 @@ Not every adapter enforces inbound rate limits locally. Web does; other channels
 Inbound auth defaults differ intentionally by channel:
 - Telegram and Discord are closed by default. Discord can authorize by user ID or role ID.
 - Slack is open by default when its allowlist is empty.
-- Teams stays closed by default unless you configure an allowlist or enable its explicit `*_ALLOW_OPEN_ACCESS` flag.
 
 ## Streaming
 
@@ -94,7 +92,7 @@ Two distinct systems coexist intentionally:
 
 - **Web:** Uses `WebIdentityStore` plus reconnect tokens so a browser refresh can reclaim the live conversation until the reconnect TTL expires or the user clears the browser session.
 - **Other channels:** Session tracking is primarily handled by the orchestrator, not the channel adapter.
-- **Interactive channels only:** Telegram, Discord, Slack, Web, and CLI track pending confirmations with timeout cleanup. Teams does not implement confirmation dialogs.
+- **Interactive channels only:** Telegram, Discord, Slack, Web, and CLI track pending confirmations with timeout cleanup.
 
 ## Capability Matrix
 

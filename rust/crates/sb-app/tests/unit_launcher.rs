@@ -2,7 +2,7 @@
 
 use sb_app::core::launcher::{
     LauncherAction, LauncherMenuContext, RootLaunchOptions, build_launcher_menu,
-    get_configured_default_channel, resolve_quick_launch_action,
+    get_configured_default_channel, get_launch_default_channel, resolve_quick_launch_action,
 };
 use sb_log::runtime_paths::Env;
 
@@ -12,6 +12,15 @@ fn channel_of(value: Option<&str>) -> String {
         .into_iter()
         .collect();
     get_configured_default_channel(&env)
+}
+
+/// `getConfiguredDefaultChannel(env, { refuseRemoved: true })`.
+fn launch_channel_of(value: Option<&str>) -> Result<String, String> {
+    let env: Env = value
+        .map(|v| ("DEFAULT_CHANNEL".to_owned(), v.to_owned()))
+        .into_iter()
+        .collect();
+    get_launch_default_channel(&env).map_err(|error| error.to_string())
 }
 
 fn start(channel: &str, daemon_mode: bool) -> Option<LauncherAction> {
@@ -36,13 +45,35 @@ fn context(default_channel: &str, dashboard_port: f64) -> LauncherMenuContext {
 #[test]
 fn uses_default_channel_when_it_is_valid() {
     assert_eq!(channel_of(Some("cli")), "cli");
-    assert_eq!(channel_of(Some("teams")), "teams");
+    assert_eq!(channel_of(Some("slack")), "slack");
 }
 
 #[test]
 fn falls_back_to_web_when_default_channel_is_missing_or_invalid() {
     assert_eq!(channel_of(None), "web");
     assert_eq!(channel_of(Some("desktop")), "web");
+}
+
+#[test]
+fn refuses_a_launch_whose_default_channel_names_the_removed_one() {
+    for value in ["teams", "Teams", "web,teams"] {
+        assert_eq!(
+            launch_channel_of(Some(value)),
+            Err(format!(
+                "Invalid channel type in DEFAULT_CHANNEL: {}. Supported: web, telegram, discord, cli, slack",
+                value.to_ascii_lowercase()
+            )),
+            "{value}"
+        );
+        // Status, kill and restart inference only read the value: they never refuse.
+        assert_eq!(channel_of(Some(value)), "web", "{value}");
+    }
+}
+
+#[test]
+fn keeps_the_web_fallback_for_any_other_unknown_value() {
+    assert_eq!(launch_channel_of(Some("desktop")), Ok("web".to_owned()));
+    assert_eq!(launch_channel_of(None), Ok("web".to_owned()));
 }
 
 #[test]

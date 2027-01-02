@@ -73,13 +73,6 @@ export type EnvVarName =
   | "ALLOWED_SLACK_WORKSPACES"
   | "ALLOWED_SLACK_USER_IDS"
   | "SLACK_OWNER_USER_IDS"
-  | "TEAMS_APP_ID"
-  | "TEAMS_APP_PASSWORD"
-  | "TEAMS_APP_TYPE"
-  | "TEAMS_APP_TENANT_ID"
-  | "TEAMS_ALLOWED_USER_IDS"
-  | "TEAMS_ALLOW_OPEN_ACCESS"
-  | "TEAMS_OWNER_USER_IDS"
   | "ALLOWED_TELEGRAM_USER_IDS"
   | "TELEGRAM_OWNER_USER_IDS"
   | "JWT_SECRET"
@@ -559,27 +552,6 @@ export interface TelegramConfig {
   readonly ownerUserIds?: number[];
 }
 
-/** Microsoft Teams / Bot Framework app tenancy model */
-export type TeamsAppType = "MultiTenant" | "SingleTenant";
-
-/** Teams configuration */
-export interface TeamsConfig {
-  readonly appId?: string;
-  readonly appPassword?: string;
-  /**
-   * Bot Framework app tenancy. Single-tenant bots must be issued tokens scoped
-   * to their home tenant, so proactive (continueConversationAsync) sends fail
-   * unless the adapter is told the tenancy + tenant id. Defaults to MultiTenant.
-   */
-  readonly appType?: TeamsAppType;
-  /** Home tenant id, required for single-tenant proactive sends. */
-  readonly appTenantId?: string;
-  readonly allowedUserIds: string[];
-  readonly allowOpenAccess: boolean;
-  /** See SlackConfig.ownerUserIds. */
-  readonly ownerUserIds?: string[];
-}
-
 /** Security configuration */
 export interface SystemAuthConfig {
   readonly jwtSecret?: string;
@@ -803,7 +775,6 @@ export interface Config {
   readonly telegram: TelegramConfig;
   readonly discord: DiscordConfig;
   readonly slack: SlackConfig;
-  readonly teams: TeamsConfig;
 
   // Security
   readonly security: SecurityConfig;

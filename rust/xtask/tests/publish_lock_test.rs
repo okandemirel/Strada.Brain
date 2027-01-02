@@ -30,9 +30,9 @@ fn lets_a_package_without_overrides_publish_with_no_shrinkwrap() {
 
 #[test]
 fn refuses_to_publish_overrides_without_an_npm_shrinkwrap_json_and_names_them() {
-    let overrides = r#","overrides":{"botbuilder":{"uuid":"^11.1.1"},"undici":"^6.27.0"}"#;
+    let overrides = r#","overrides":{"@huggingface/transformers":{"onnxruntime-node":"1.23.2"},"undici":"^6.27.0"}"#;
     let message = check(&package(overrides), None).unwrap();
-    assert!(message.contains("botbuilder, undici"));
+    assert!(message.contains("@huggingface/transformers, undici"));
     assert!(message.contains("npm shrinkwrap"));
 }
 

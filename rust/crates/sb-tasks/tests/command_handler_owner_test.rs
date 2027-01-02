@@ -232,7 +232,7 @@ fn authority_of(env: &str) -> Rc<dyn ChatInstanceAuthority> {
 #[test]
 fn the_channels_standing_comes_from_their_own_allowlists() {
     let authority = authority_of(
-        r#"{"ALLOWED_TELEGRAM_USER_IDS":"111","ALLOWED_DISCORD_USER_IDS":"d1","ALLOWED_DISCORD_ROLE_IDS":"role","ALLOWED_SLACK_USER_IDS":"U1","TEAMS_ALLOWED_USER_IDS":"t1,t2"}"#,
+        r#"{"ALLOWED_TELEGRAM_USER_IDS":"111","ALLOWED_DISCORD_USER_IDS":"d1","ALLOWED_DISCORD_ROLE_IDS":"role","ALLOWED_SLACK_USER_IDS":"U1"}"#,
     );
     let of = |channel, user| role_and_shared(&authority, channel, user);
     assert_eq!(of("telegram", "111").0, "owner");
@@ -247,7 +247,9 @@ fn the_channels_standing_comes_from_their_own_allowlists() {
         })
         .unwrap();
     assert_eq!(discord.facts.owner_profile_id, None);
-    assert!(of("teams", "t1").1);
+    // Two listed ids are a shared roster too.
+    let listed = authority_of(r#"{"ALLOWED_SLACK_USER_IDS":"U1,U2"}"#);
+    assert!(role_and_shared(&listed, "slack", "U1").1);
     // The portal gates typed commands itself; the local CLI is the operator.
     assert_eq!(of("web", "p").0, "owner");
     assert_eq!(of("cli", "cli-user").0, "owner");
@@ -444,29 +446,22 @@ fn leaves_the_operator_named_for_a_shared_roster_every_one_of_those_powers_and_n
 }
 
 #[test]
-fn names_the_operator_on_every_roster_channel_a_role_or_open_admitted_one_included() {
+fn names_the_operator_on_every_roster_channel_a_role_admitted_one_included() {
     let authority = authority_of(
-        r#"{"ALLOWED_DISCORD_ROLE_IDS":"role","DISCORD_OWNER_USER_IDS":"d-op","ALLOWED_SLACK_USER_IDS":"U1,U2","SLACK_OWNER_USER_IDS":"U2","TEAMS_ALLOW_OPEN_ACCESS":"true","TEAMS_OWNER_USER_IDS":"t-op, t-op2","ALLOWED_TELEGRAM_USER_IDS":"111,222"}"#,
+        r#"{"ALLOWED_DISCORD_ROLE_IDS":"role","DISCORD_OWNER_USER_IDS":"d-op, d-op2","ALLOWED_SLACK_USER_IDS":"U1,U2","SLACK_OWNER_USER_IDS":"U2","ALLOWED_TELEGRAM_USER_IDS":"111,222"}"#,
     );
     let role = |channel, user| role_and_shared(&authority, channel, user).0;
     assert_eq!(
         [
             role("discord", "d-op"),
+            role("discord", "d-op2"),
             role("discord", "someone-with-the-role")
         ],
-        ["owner", "guest"]
+        ["owner", "owner", "guest"]
     );
     assert_eq!(
         [role("slack", "U2"), role("slack", "U1")],
         ["owner", "guest"]
-    );
-    assert_eq!(
-        [
-            role("teams", "t-op"),
-            role("teams", "t-op2"),
-            role("teams", "anyone")
-        ],
-        ["owner", "owner", "guest"]
     );
     // Still shared: naming the operator does not make the others' traffic theirs.
     assert!(role_and_shared(&authority, "discord", "d-op").1);

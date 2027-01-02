@@ -48,7 +48,7 @@ Pre-configured platform allowlists and explicit open-access flags. No JWT involv
 - **Discord:** `Set<string>` for user IDs + role IDs. Closed by default unless one of those allowlists matches.
 - **Slack:** `Set<string>` for user IDs + workspace IDs. Closed by default: `src/channels/slack/app.ts` passes `"closed"` to `isAllowedBySingleIdPolicy` for both lists, so an empty allowlist denies.
 - **WhatsApp:** `Set<string>` of phone numbers. Open by default when the allowlist is empty.
-- **Matrix / IRC / Teams:** closed by default unless allowlists match or the explicit `*_ALLOW_OPEN_ACCESS=true` flag is set.
+- **Matrix / IRC:** closed by default unless allowlists match or the explicit `*_ALLOW_OPEN_ACCESS=true` flag is set.
 
 Auth is checked at the earliest point — inside the platform event handler — before any processing. Channel adapters use the shared access-policy helpers so empty-allowlist behavior stays consistent with the runtime configuration.
 

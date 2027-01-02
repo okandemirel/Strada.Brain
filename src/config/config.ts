@@ -202,19 +202,6 @@ export function validateConfig(raw: unknown): ConfigValidationResult {
       ...(rawConfig.slackOwnerUserIds?.length ? { ownerUserIds: rawConfig.slackOwnerUserIds } : {}),
     },
 
-    teams: {
-      appId: rawConfig.teamsAppId,
-      appPassword: rawConfig.teamsAppPassword,
-      // Only surface tenancy fields when explicitly configured so the default
-      // (MultiTenant) behaviour is decided downstream and untouched configs stay
-      // shaped exactly as before.
-      ...(rawConfig.teamsAppType ? { appType: rawConfig.teamsAppType } : {}),
-      ...(rawConfig.teamsAppTenantId ? { appTenantId: rawConfig.teamsAppTenantId } : {}),
-      allowedUserIds: rawConfig.teamsAllowedUserIds ?? [],
-      allowOpenAccess: rawConfig.teamsAllowOpenAccess,
-      ...(rawConfig.teamsOwnerUserIds?.length ? { ownerUserIds: rawConfig.teamsOwnerUserIds } : {}),
-    },
-
     security: {
       systemAuth: {
         jwtSecret: rawConfig.jwtSecret,
@@ -853,13 +840,6 @@ interface EnvVars extends CampaignEnvVars, ModelEnvVars {
   allowedSlackWorkspaces: string | undefined;
   allowedSlackUserIds: string | undefined;
   slackOwnerUserIds: string | undefined;
-  teamsAppId: string | undefined;
-  teamsAppPassword: string | undefined;
-  teamsAppType: string | undefined;
-  teamsAppTenantId: string | undefined;
-  teamsAllowedUserIds: string | undefined;
-  teamsAllowOpenAccess: string | undefined;
-  teamsOwnerUserIds: string | undefined;
   jwtSecret: string | undefined;
   requireMfa: string | undefined;
   requireEditConfirmation: string | undefined;
@@ -1285,13 +1265,6 @@ function loadFromEnv(env: Record<string, string | undefined>): EnvVars {
     allowedSlackWorkspaces: env["ALLOWED_SLACK_WORKSPACES"],
     allowedSlackUserIds: env["ALLOWED_SLACK_USER_IDS"],
     slackOwnerUserIds: env["SLACK_OWNER_USER_IDS"],
-    teamsAppId: env["TEAMS_APP_ID"],
-    teamsAppPassword: env["TEAMS_APP_PASSWORD"],
-    teamsAppType: env["TEAMS_APP_TYPE"],
-    teamsAppTenantId: env["TEAMS_APP_TENANT_ID"],
-    teamsAllowedUserIds: env["TEAMS_ALLOWED_USER_IDS"],
-    teamsAllowOpenAccess: env["TEAMS_ALLOW_OPEN_ACCESS"],
-    teamsOwnerUserIds: env["TEAMS_OWNER_USER_IDS"],
     jwtSecret: env["JWT_SECRET"],
     requireMfa: env["REQUIRE_MFA"],
     requireEditConfirmation: env["REQUIRE_EDIT_CONFIRMATION"],
@@ -1922,7 +1895,6 @@ export function checkChannelConfig(
     | "telegram"
     | "discord"
     | "slack"
-    | "teams"
     | "cli"
     | "web",
 ): { valid: boolean; errors: string[] } {
@@ -1961,12 +1933,6 @@ export function checkChannelConfig(
 
 
 
-
-    case "teams":
-      if (!config.teams.appId || !config.teams.appPassword) {
-        errors.push("TEAMS_APP_ID and TEAMS_APP_PASSWORD are required");
-      }
-      break;
 
     case "cli":
     case "web":

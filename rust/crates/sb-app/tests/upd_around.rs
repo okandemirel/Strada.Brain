@@ -522,7 +522,6 @@ fn answer(case: &Case) -> Outcome {
             telegram: on("telegram"),
             discord: on("discord"),
             slack: on("slack"),
-            teams: on("teams"),
         })
         .map_or(Value::Null, |a| action_value(&a)),
         "menu" => list(

@@ -128,8 +128,7 @@ Known open items after this round:
 
 `src/channels/*`. Channel logic is unit-tested with mocked platform SDKs.
 **No channel is live-verified by the automated suite** — real platforms cannot
-be reached without tokens, by design (see the integrity rules and
-[`deployment/teams-verification.md`](deployment/teams-verification.md)).
+be reached without tokens, by design (see the integrity rules).
 
 | Channel | Implemented? | Test level | Live-verified? | Notes / degradation |
 |---|---|---|---|---|
@@ -138,7 +137,6 @@ be reached without tokens, by design (see the integrity rules and
 | Discord | Yes | unit-mock (4 test files) | No | Confirmation off global queue, split-not-truncate, reconnect, Partials. **Open:** reply-callback keyed by chatId needs per-interaction token (skipped). |
 | Slack | Yes | unit-mock (1 test file) | No | Confirmation honors `req.options`. |
 | Telegram | Yes | unit-mock (1 test file) | No | 429 retry, per-chat serialize, MarkdownV2 escape. **Open:** dead diff-confirmation subsystem (delete-or-wire). |
-| Teams | Yes | unit-mock (1 test file) | **No — requires manual runbook** | Async/proactive delivery + single-tenant auth fixed but **only verifiable on a real Azure tenant**: see [`deployment/teams-verification.md`](deployment/teams-verification.md). Do NOT assume async delivery works until that runbook passes. |
 
 > **Note (2026-08-23):** WhatsApp, Matrix and IRC adapters were **removed** in
 > commit `3a141290` ("remove the three adapters that cannot start"). The rows
@@ -150,9 +148,8 @@ be reached without tokens, by design (see the integrity rules and
 > | Matrix | Removed 2026-08-15 | unit-mock | No | Chunk/retry/sync-health/attachments. |
 > | IRC | Removed 2026-08-15 | unit-mock | No | Case-insensitive allowlist; interactivity never done. |
 
-**Must NOT be assumed to work:** any channel's real platform delivery,
-especially **Teams async (delayed) delivery and single-tenant auth**, which have
-**no automated coverage** and a known prior bug. The channels **shared layer**
+**Must NOT be assumed to work:** any channel's real platform delivery.
+The channels **shared layer**
 (channel interface/registry, `src/tasks/message-router.ts`,
 `src/security/dm-policy.ts`, `access-policy.ts`, `rate-limiter.ts`,
 `notification-router.ts`, `mock-channel.ts`) was **not reviewed** in the last
@@ -323,8 +320,8 @@ rebuild) is what would populate it.
    compiles into `dist/` on `npm run build`; the running daemon needs a
    rebuild + restart to pick it up. Either way it stays **inert** here until
    `OPENROUTER_API_KEY` is configured.
-4. **All external integrations are mock-tested, not live.** Channels (esp.
-   Teams), Obsidian REST, and every remote LLM provider have **no live
+4. **All external integrations are mock-tested, not live.** Channels,
+   Obsidian REST, and every remote LLM provider have **no live
    automated coverage**. Do not equate a green unit suite with a working
    integration.
 5. **The channels shared layer is unaudited** (see §1).
@@ -342,4 +339,3 @@ rebuild) is what would populate it.
 | Model picker shows ~1 model | Subscription `listModels()` returns one | Add provider API keys (incl. OpenRouter) **and** `npm run build`. |
 | OpenRouter does nothing | No `OPENROUTER_API_KEY` set (and a long-running daemon may predate the rebuild) | Set `OPENROUTER_API_KEY` (+ `OPENROUTER_MODEL`), `npm run build`, restart. |
 | Kimi failures at boot | `KIMI_API_KEY` possibly expired | Refresh the key (non-primary, so boot is unaffected). |
-| Teams async replies unconfirmed | No live tenant tested | Run [`deployment/teams-verification.md`](deployment/teams-verification.md). |

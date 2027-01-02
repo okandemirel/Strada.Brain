@@ -209,15 +209,6 @@ export const configSchema = z
     allowedSlackUserIds: commaSeparatedList,
     slackOwnerUserIds: commaSeparatedList,
 
-    // Teams
-    teamsAppId: z.string().optional(),
-    teamsAppPassword: z.string().optional(),
-    teamsAppType: z.enum(["MultiTenant", "SingleTenant"]).optional(),
-    teamsAppTenantId: z.string().optional(),
-    teamsAllowedUserIds: commaSeparatedList,
-    teamsAllowOpenAccess: boolFromString(false),
-    teamsOwnerUserIds: commaSeparatedList,
-
     // Security
     jwtSecret: z.string().min(1).optional(),
     requireMfa: boolFromString(false),

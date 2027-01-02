@@ -244,7 +244,7 @@ add("preset help empty name", { argv: ["preset", "help", ""] });
 add("root flags before preset", { argv: ["--web", "preset", "show", "free"] });
 add("two root flags before preset", { argv: ["--daemon", "--cli", "preset", "list", "--json"] });
 add("every root flag before preset", {
-  argv: ["--daemon", "--web", "--terminal", "--cli", "--telegram", "--discord", "--slack", "--teams", "preset", "show", "nope"],
+  argv: ["--daemon", "--web", "--terminal", "--cli", "--telegram", "--discord", "--slack", "preset", "show", "nope"],
 });
 
 for (const columns of [0, 20, 40, 41, 44, 47, 50, 55, 60, 64, 69, 70, 71, 72, 75, 80, 81, 100, 200]) {

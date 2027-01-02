@@ -720,11 +720,11 @@ fn says_per_chat_whether_a_question_can_be_put_by_the_member_that_owns_the_chat(
             interactive: true,
             ..fake("web")
         });
-        let teams = Rc::new(fake("teams"));
-        let hub = memory(&[&web, &teams]);
+        let discord = Rc::new(fake("discord"));
+        let hub = memory(&[&web, &discord]);
         listen(&hub);
         web.incoming("asks", "web").await;
-        teams.incoming("cannot", "teams").await;
+        discord.incoming("cannot", "discord").await;
         assert!(hub.can_request_confirmation("asks"));
         assert!(!hub.can_request_confirmation("cannot"));
     });

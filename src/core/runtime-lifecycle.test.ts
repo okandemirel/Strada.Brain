@@ -19,6 +19,14 @@ import {
 import { SHUTDOWN_TIMEOUT_MS } from "./shutdown-exit-code.js";
 
 describe("runtime lifecycle", () => {
+  it.each([
+    ["node dist/index.js start --channel teams", "teams"],
+    ["node dist/index.js start --channel web,teams", "web,teams"],
+    ["node dist/index.js --teams --daemon", "teams"],
+  ])("does not swap the default in for a removed channel: %s", (command, expected) => {
+    expect(inferChannelFromRuntimeCommand(command, "web")).toBe(expected);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
