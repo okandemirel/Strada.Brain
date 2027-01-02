@@ -513,7 +513,14 @@ fn big() -> String {
 
 /// The stored text of the recording with this run's folder and times.
 fn placed(value: &str, root: &str, base: f64) -> String {
-    let value = value.replace("<big>", &big()).replace("<root>", root);
+    // A stored column that holds JSON holds a folder as JSON writes it: a `\` is two.
+    let json = value.starts_with('{') || value.starts_with('[');
+    let root = if json {
+        root.replace('\\', r"\\")
+    } else {
+        root.to_owned()
+    };
+    let value = value.replace("<big>", &big()).replace("<root>", &root);
     let units: Vec<u16> = value.encode_utf16().collect();
     let out = TIME_TOKEN
         .sub_fn(&units, &mut |found, input| {
@@ -1097,6 +1104,7 @@ fn masked(value: &Value, base: f64, project: &str, hashes: &[(String, String)]) 
             if units.len() > 100_000 {
                 units = replaced(&units, &big(), "<big>");
             }
+            units = replaced(&units, &project.replace('\\', r"\\"), "<root>");
             units = replaced(&units, project, "<root>");
             for (hash, name) in hashes {
                 units = replaced(&units, hash, name);

@@ -483,7 +483,11 @@ fn load_triggers(case: &Case, root: &str) -> Outcome {
     let mut seen = seen.as_object().unwrap().clone();
     seen.insert("logged", Value::Array(logged.collect()));
     let json = sb_js::json::stringify(&Value::Object(seen)).unwrap();
-    let masked = json.replace(&root.replace('\\', r"\\"), "$ROOT");
+    // The folder in JSON text, and in a string that is itself JSON text.
+    let once = root.replace('\\', r"\\");
+    let masked = json
+        .replace(&once.replace('\\', r"\\"), "$ROOT")
+        .replace(&once, "$ROOT");
     Outcome::ok(sb_js::json::parse(&masked).unwrap())
 }
 

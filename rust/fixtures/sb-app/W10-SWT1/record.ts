@@ -141,6 +141,7 @@ async function run(setup: Setup): Promise<unknown> {
     text
       .replaceAll(inJson(home), "<home>")
       .replaceAll(home, "<home>")
+      .replaceAll(inJson(install), "<install>")
       .replaceAll(install, "<install>")
       .replaceAll(repository, "<repository>")
       .replaceAll(VERSION, "<version>")

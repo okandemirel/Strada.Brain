@@ -116,6 +116,7 @@ impl Run for Install {
             let text = String::from_utf8_lossy(bytes)
                 .replace(&home.replace('\\', r"\\"), "<home>")
                 .replace(&home, "<home>")
+                .replace(&self.root.replace('\\', r"\\"), "<install>")
                 .replace(&self.root, "<install>")
                 .replace(&repository().to_string_lossy().into_owned(), "<repository>")
                 .replace(&self.version, "<version>");

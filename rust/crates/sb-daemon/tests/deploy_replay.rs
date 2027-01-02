@@ -610,6 +610,11 @@ impl World {
                 }
             }
             "state" => ok(text(d.trigger.get_state().as_str())),
+            // With nothing pending the original's `pending()!.id` throws.
+            "approve" if self.queue.get_pending().unwrap().is_empty() => thrown(
+                "TypeError",
+                "Cannot read properties of undefined (reading 'id')",
+            ),
             "approve" => {
                 self.queue
                     .approve(&self.pending_id(), said(1).as_deref())
@@ -618,6 +623,11 @@ impl World {
                 self.settled().await;
                 done()
             }
+            // With nothing pending the original's `pending()!.id` throws.
+            "deny" if self.queue.get_pending().unwrap().is_empty() => thrown(
+                "TypeError",
+                "Cannot read properties of undefined (reading 'id')",
+            ),
             "deny" => {
                 self.queue
                     .deny(&self.pending_id(), said(1).as_deref())

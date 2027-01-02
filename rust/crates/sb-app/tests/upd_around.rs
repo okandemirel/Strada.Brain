@@ -95,8 +95,9 @@ impl DaemonProcess for Process {
     fn env(&self) -> Env {
         [("LOG_FILE".to_owned(), "the-log".to_owned())].into()
     }
+    /// `process.platform`, as the recording's machine had it.
     fn platform(&self) -> String {
-        "linux".to_owned()
+        if cfg!(windows) { "win32" } else { "linux" }.to_owned()
     }
     fn fork(
         &self,
