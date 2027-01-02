@@ -231,10 +231,8 @@ fn stays(has: Has) -> Vec<expected::Expected> {
     out
 }
 
-/// The system's own, on macOS: a process that has loaded the ONNX runtime may abort in its
-/// native teardown, after the daemon has shut down. The original loads the model in its own
-/// process; the port in a helper's, so its daemon cannot end that way. Only that signal together
-/// with that line is read as a clean exit.
+/// On macOS the original's process can end by a signal from the ONNX runtime's native code after
+/// the daemon has shut down. That signal together with the runtime's line is not compared.
 fn aborted_in_teardown(effects: &mut Effects) {
     const SIGABRT: i32 = 6;
     const LINE: &str = "libc++abi: terminating due to uncaught exception of type \
@@ -244,7 +242,7 @@ fn aborted_in_teardown(effects: &mut Effects) {
     {
         return;
     }
-    println!("the original aborted in the ONNX runtime's teardown, which is macOS's own");
+    println!("not compared: how the original's process ended, with the ONNX runtime's line");
     effects.exit.code = Some(0);
     effects.exit.signal = None;
     let kept: Vec<&str> = stderr

@@ -31,6 +31,10 @@ real Ollama (`all-minilm`), FFmpeg and `onnx-community/whisper-tiny.en`.
 | F143.1 | test added; no porting error found | `w12_live1_shadow` `index-search`, live: workflow run 53322468589, attempts 1 and 2, Linux and `macos-26` |
 | F95.2 | test added (local transcription, real FFmpeg and model); no porting error found; a live remote provider is not possible here | `voice-local`, live: same runs. Remote request bytes: `sb-speech/tests/replay.rs` (W7-SPCH) |
 | F125.1 | test added; no porting error found | `learning`, live: same runs |
+| F95.2, live remote transcription | NOT RUN: needs an account and a key | command below |
+| F143.1, live remote embedding provider | NOT RUN: needs an account and a key | command below |
+| `voice-local` without services | NOT RUN in the shards: needs a model, FFmpeg and Ollama; the test says so | live runs above |
+| every script on Windows | NOT RUN: the reused comparison stops the daemons with Unix signals; the test says so | `w12_live1_shadow.rs` |
 
 Live remote transcription and a live remote embedding provider need an account and a key. On a
 system with one: `STRADA_ENGINE=rust STT_MODE=cloud OPENAI_API_KEY=<key> strada start --channel web`
@@ -51,7 +55,7 @@ All are in `tests/w12_live1/run.rs`; none changes a request to the provider.
 | row numbers of the note vault's full-text table, order of retrieval-metric rows | which note the file watch meets first; rows sorted by a measured time | nothing |
 | FFmpeg's temporary folder and decoder addresses, the nanoseconds in ONNX runtime's warnings | random or clock in both | nothing |
 | a note chunk's id where thirteen of its digits read as a time | the time's mask took them first | nothing |
-| macOS, `voice-local`: the original ends by SIGABRT with `mutex lock failed`, the port with 0 | the system's own: ONNX runtime's native teardown in the process that loaded it; the port loads the model in a helper | `strada` does not end with an abort |
+| macOS, `voice-local`: how the original's process ends after local transcription, and the ONNX runtime's line with it | native code of the runtime, which the original loads in its own process and the port in a helper | the exit status can differ |
 
 The order in which the project index holds the chunks of files in different folders differs
 between runs of the original itself (its walk reads folders side by side), so the project of
@@ -70,7 +74,8 @@ between runs of the original itself (its walk reads folders side by side), so th
 ## Live runs
 
 On GitHub's runners, by a temporary workflow that is removed again. Run 53322468589 passed twice
-in a row on `ubuntu-latest` and `macos-26`, all five scripts the same. Run 53332067718 passed on
+in a row on `ubuntu-latest` and `macos-26`, all five scripts the same. With the final test code and
+recordings, runs 53329258962 and 53332067718 passed in a row; the second passed on
 both with the same live comparison followed by the replay of the committed recordings under the
 time zone the standing macOS workflow sets. Made again under a load of four busy loops a core, the
 four Linux recordings came out identical.
