@@ -2,9 +2,7 @@
 
 use std::rc::Rc;
 
-use sb_acceptance::campaign::campaign_storage::{
-    CampaignStorage, CampaignStorageOptions, StorageError, StoredCampaign,
-};
+use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_acceptance::campaign::model::Campaign;
 use sb_js::json::{self, Object, Value};
 use sb_js::number::{number_to_string, to_number};
@@ -309,34 +307,53 @@ fn load_campaigns_from_db(db_path: &str) -> Result<CampaignLists, String> {
     let storage = CampaignStorage::new(db, db_path, CampaignStorageOptions { read_only: true })
         .map_err(|e| e.to_string())?;
     let lists = (|| {
-        let snapshots = |found: Vec<StoredCampaign>| {
-            found
-                .iter()
-                .map(|c| Ok::<_, StorageError>(as_stored(snapshot_of(c), storage.row(&c.id)?)))
+        let snapshots = |rows: Vec<Object>| {
+            rows.iter()
+                .map(stored_snapshot)
                 .collect::<Result<Vec<_>, _>>()
         };
+        let active = storage.active_rows().map_err(|e| e.to_string())?;
+        let failed = storage.failed_rows().map_err(|e| e.to_string())?;
+        let terminal = storage
+            .recent_terminal_rows(Some(1.0), false)
+            .map_err(|e| e.to_string())?;
+        let mut awaiting_revive = snapshots(failed)?;
+        awaiting_revive.retain(|c| c.auto_revive_at.is_some());
         Ok(CampaignLists {
-            active: snapshots(storage.list_active()?)?,
-            awaiting_revive: snapshots(storage.list_awaiting_auto_revive()?)?,
-            last_terminal: snapshots(storage.list_recent_terminal(Some(1.0), false)?)?
-                .into_iter()
-                .next(),
+            active: snapshots(active)?,
+            awaiting_revive,
+            last_terminal: snapshots(terminal)?.into_iter().next(),
         })
     })();
     storage.close().map_err(|e| e.to_string())?;
-    lists.map_err(|e: StorageError| e.to_string())
+    lists
+}
+
+/// A row as the original's status reads it. Three of its column readers trim the value and
+/// throw on a blob, which leaves the whole database "not readable".
+fn stored_snapshot(row: &Object) -> Result<CampaignSnapshot, String> {
+    const TRIMMED: [&str; 3] = [
+        "pending_coverage_gaps",
+        "verified_sessions",
+        "requirements_json",
+    ];
+    if TRIMMED
+        .iter()
+        .any(|column| matches!(row.get(*column), Some(Value::Object(_))))
+    {
+        return Err("raw.trim is not a function".to_owned());
+    }
+    let campaign = CampaignStorage::campaign_of(row);
+    Ok(as_stored(snapshot_of(&campaign), row))
 }
 
 /// The original reads the ladder, its index and the two texts of a row as they are stored,
 /// where the port's campaign holds them as their own types.
-fn as_stored(mut snapshot: CampaignSnapshot, row: Option<Object>) -> CampaignSnapshot {
-    let Some(row) = row else {
-        return snapshot;
-    };
-    let ladder = match row.get("milestones_json") {
-        Some(Value::String(raw)) => json::parse_js(raw).ok(),
-        _ => None,
-    };
+fn as_stored(mut snapshot: CampaignSnapshot, row: &Object) -> CampaignSnapshot {
+    // `JSON.parse(column)`, of a blob too.
+    let ladder = row
+        .get("milestones_json")
+        .and_then(|raw| json::parse_js(&column_text(raw)).ok());
     let ladder = ladder
         .as_ref()
         .and_then(Value::as_array)
@@ -356,6 +373,10 @@ fn as_stored(mut snapshot: CampaignSnapshot, row: Option<Object>) -> CampaignSna
     let shown = |key: &str| {
         let value = milestone?.get(key).filter(|v| json::truthy(v))?;
         template_units(value, &mut DepthGuard::new(1000)).ok()
+    };
+    snapshot.id = match row.get("id") {
+        Some(Value::Null) | None => "null".to_owned(),
+        Some(id) => column_text(id).to_string_lossy(),
     };
     snapshot.milestone_index = index;
     snapshot.milestone_count = ladder.len();

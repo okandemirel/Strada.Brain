@@ -2,11 +2,27 @@
 //! (`fixtures/sb-web/W12-WEB1/status.ts`).
 #![allow(clippy::unwrap_used)]
 
+mod w10_set1_world;
+
+use std::rc::Rc;
+
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_app::core::status_report::{GatherOptions, gather_status_report, render_status_report};
 use sb_js::json::{self, Value};
+use sb_net::net::{Fetch, RequestInit, Response, Thrown};
+use sb_replay::TempDir;
+use sb_rt::Task;
 use sb_sqlite::Db;
-use tempfile::TempDir;
+use w10_set1_world::settled;
+
+/// No daemon answers: the read-out asks nothing of this machine.
+struct Refused;
+
+impl Fetch for Refused {
+    fn fetch(&self, _url: &str, _init: RequestInit) -> Task<Result<Response, Thrown>> {
+        settled(Err(Thrown::type_error("refused")))
+    }
+}
 
 #[test]
 fn odd_campaign_rows_are_read_as_the_original_reads_them() {
@@ -16,7 +32,7 @@ fn odd_campaign_rows_are_read_as_the_original_reads_them() {
     let mut wrong = Vec::new();
     for case in recorded.get("cases").and_then(Value::as_array).unwrap() {
         let temp = TempDir::new().unwrap();
-        let dir = temp.path().to_str().unwrap().to_owned();
+        let dir = temp.path().to_string();
         let path = format!("{dir}/campaigns.db");
         let db = Db::spawn().unwrap();
         CampaignStorage::new(
@@ -38,6 +54,7 @@ fn odd_campaign_rows_are_read_as_the_original_reads_them() {
             memory_db_path: dir.clone(),
             install_root: dir.clone(),
             now: Some(now),
+            fetch: Some(Rc::new(Refused)),
             ..GatherOptions::default()
         };
         let report = sb_rt::run(async move { gather_status_report(&options).await }).unwrap();

@@ -310,17 +310,21 @@ impl CampaignStorage {
         Ok(row.as_ref().map(row_to_campaign))
     }
 
-    /// The columns of a campaign as they are stored, whatever a hand edit wrote in them.
-    pub fn row(&self, id: &str) -> Result<Option<Object>, StorageError> {
-        let params = vec![Value::from(id)];
-        self.with(move |c| sb_sqlite::get(c, "SELECT * FROM campaigns WHERE id = ?", &params))
+    /// A campaign as read from one of the `*_rows` lists.
+    pub fn campaign_of(row: &Object) -> StoredCampaign {
+        row_to_campaign(row)
     }
 
     /// Campaigns that a fresh boot must re-attach to.
     pub fn list_active(&self) -> Result<Vec<StoredCampaign>, StorageError> {
+        Ok(self.active_rows()?.iter().map(row_to_campaign).collect())
+    }
+
+    /// [`Self::list_active`] with the columns as they are stored, whatever a hand edit wrote.
+    pub fn active_rows(&self) -> Result<Vec<Object>, StorageError> {
         let (placeholders, states) = active_states();
-        self.campaigns(
-            &format!(
+        self.query(
+            format!(
                 "SELECT * FROM campaigns WHERE state IN ({placeholders}) ORDER BY created_at ASC"
             ),
             states,
@@ -333,9 +337,19 @@ impl CampaignStorage {
         limit: Option<f64>,
         include_failed: bool,
     ) -> Result<Vec<StoredCampaign>, StorageError> {
+        let rows = self.recent_terminal_rows(limit, include_failed)?;
+        Ok(rows.iter().map(row_to_campaign).collect())
+    }
+
+    /// [`Self::list_recent_terminal`] with the columns as they are stored.
+    pub fn recent_terminal_rows(
+        &self,
+        limit: Option<f64>,
+        include_failed: bool,
+    ) -> Result<Vec<Object>, StorageError> {
         let failed = if include_failed { ", 'failed'" } else { "" };
-        self.campaigns(
-            &format!(
+        self.query(
+            format!(
                 "SELECT * FROM campaigns WHERE state IN ('done', 'cancelled'{failed}) ORDER BY updated_at DESC LIMIT ?"
             ),
             vec![limit.unwrap_or(10.0).into()],
@@ -353,12 +367,18 @@ impl CampaignStorage {
 
     /// Failed campaigns holding a self-revival appointment.
     pub fn list_awaiting_auto_revive(&self) -> Result<Vec<StoredCampaign>, StorageError> {
-        let mut failed = self.campaigns(
-            "SELECT * FROM campaigns WHERE state = 'failed' ORDER BY updated_at DESC",
-            Vec::new(),
-        )?;
+        let mut failed: Vec<StoredCampaign> =
+            self.failed_rows()?.iter().map(row_to_campaign).collect();
         failed.retain(|c| c.auto_revive_at.is_some());
         Ok(failed)
+    }
+
+    /// Every failed campaign, as stored.
+    pub fn failed_rows(&self) -> Result<Vec<Object>, StorageError> {
+        self.query(
+            "SELECT * FROM campaigns WHERE state = 'failed' ORDER BY updated_at DESC".to_owned(),
+            Vec::new(),
+        )
     }
 
     /// Moves one person's campaigns to the chat they are writing from.
