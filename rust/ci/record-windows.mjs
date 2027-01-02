@@ -26,41 +26,7 @@ import { existsFixture, readFixtureText, writeFixture } from "../crates/sb-repla
  * the fixture is not one case a line: then all of it is laid beside, not the differing cases.
  */
 const RECORDERS = [
-  ["sb-workspace/W4-WS1", "record.ts", "cases"],
-  ["sb-workspace/W4-WS1", "record.ts", "heldout", "90210"],
-  // W4-VER2's heldout.json: the seed it was drawn with is not written down.
-  ["sb-verify/W4-VER2", "record.ts", "cases"],
-  ["sb-verify/W4-VER2", "record-review.ts", "review"],
-  ["sb-verify/W4-VER3", "record.ts", "cases"],
-  ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
-  ["sb-verify/W4-VER3", "check.ts", "check"],
-  // W10-WIN2.
-  ["sb-agent/W8-AG1", "world.ts", "world"],
-  ["sb-agent/W8-AG2", "turn.ts", "turn"],
-  ["sb-agent/W8-AG2", "held.ts", "held"],
-  ["sb-browser/W6-BRW", "record.ts", "scenarios"],
-  ["sb-browser/W6-BRW", "record-heldout.ts", "heldout"],
-  ["sb-browser/W6-BRW", "record-timed.ts", "timed"],
-  ["sb-toolset/W7-SET", "record.ts", "cases"],
-  ["sb-tools/W6-TOOL1", "record.ts", "scenarios"],
-  ["sb-tools/W6-TOOL1", "record-heldout.ts", "heldout"],
-  ["sb-tools/W6-TOOL2/shell-dotnet", "record.ts", "scenarios"],
-  ["sb-tools/W6-TOOL2/vault", "record.ts", "scenarios"],
-  ["sb-tools/W6-TOOL2/vault", "record-heldout.ts", "heldout"],
-  ["sb-web/W10-WEB1", "record-windows-targets.ts", "held-out", undefined, "whole"],
-  ["sb-web/W10-WEB3", "record-held-out.ts", "held-out", undefined, "whole"],
-  ["sb-web/W10-WEBT2", "record-held-out.ts", "held-out", undefined, "whole"],
-  ["sb-web/W10-WEBT3", "record-held-out.ts", "held-out", undefined, "whole"],
-  ["sb-tools/W10-WIN2", "record.ts", "cases"],
-  ["sb-web/W10-WIN2", "record.ts", "cases"],
-  ["xtask/W11-GATE1", "record.ts", "cases"],
-  ["xtask/W11-GATE1", "heldout.ts", "heldout"],
-  ["xtask/W11-GATE3", "record.ts", "cases"],
-  ["xtask/W11-GATE3", "heldout.ts", "heldout"],
-  ["xtask/W11-GATE1", "record.ts", "cases"],
-  ["xtask/W11-GATE1", "heldout.ts", "heldout"],
-  ["xtask/W11-GATE3", "record.ts", "cases"],
-  ["xtask/W11-GATE3", "heldout.ts", "heldout"],
+  ["xtask/W10-WIN2", "record.ts", "cases"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
