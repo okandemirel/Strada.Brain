@@ -1,18 +1,18 @@
-# Temporary: the macOS runs of W12-MAC1 (the browser, again). Removed before the branch is merged.
-name: W12-MAC1 macOS
+# Temporary: the kill sweep and the soak of W12-MAC1 on macOS. Removed before the branch is merged.
+name: W12-MAC1 kills and soak
 
 on:
   push:
     branches:
       - claude/w12-mac1-macos-tests-5fdq7g
     paths:
-      - .github/workflows/w12-mac1.yml
+      - .github/workflows/w12-mac1-long.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: w12-mac1
+  group: w12-mac1-long
   cancel-in-progress: true
 
 env:
@@ -22,16 +22,15 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  mac:
+  long:
     name: ${{ matrix.task }}
     runs-on: macos-26
-    timeout-minutes: ${{ matrix.minutes }}
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        include:
-          - { task: browser-package, minutes: 90 }
+        task: [browser, soak, kill-0, kill-1, kill-2, kill-3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -40,26 +39,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: w12-${{ matrix.task }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            w12-${{ matrix.task }}-${{ hashFiles('rust/Cargo.lock') }}-
-            w12-
-      - name: System
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          { sw_vers; uname -m; node -v; git --version; sysctl -n hw.ncpu hw.memsize; } | tee "$RUNNER_TEMP/out/system.txt"
-          cd rust && (rustup show active-toolchain || rustup toolchain install)
-
+          key: w12-none
+          restore-keys: w12-
       - name: Live browser comparison
-        if: matrix.task == 'browser-package' && !cancelled()
+        if: matrix.task == 'browser'
         run: |
           set -o pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          (cd rust && (rustup show active-toolchain || rustup toolchain install))
           driver="$RUNNER_TEMP/driver"
           mkdir -p "$driver"
           (cd "$driver" && npm pack playwright-core@1.65.2 --silent >/dev/null && tar -xzf playwright-core-1.65.2.tgz)
@@ -92,8 +85,31 @@ jobs:
           echo "ended with $first and $second"
           exit $((first + second))
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.task }}
-          path: ${{ runner.temp }}/out/
+      - name: Kills
+        if: startsWith(matrix.task, 'kill-')
+        working-directory: rust
+        run: |
+          set -o pipefail
+          rustup show active-toolchain || rustup toolchain install
+          part=${{ matrix.task }}
+          part=${part#kill-}
+          cargo test -p sb-app --features test-hooks --test w10_back1 --no-run 2>&1 | tail -3
+          date
+          SB_BACK1=kill SB_BACK1_PART=$part/4 SB_BACK1_JOBS=3 cargo test -p sb-app --features test-hooks --test w10_back1 2>&1 | cut -c1-600 | tail -400
+          date
+      - name: Soak
+        if: matrix.task == 'soak'
+        working-directory: rust
+        run: |
+          set -o pipefail
+          rustup show active-toolchain || rustup toolchain install
+          cargo test --release -p sb-app --features test-hooks --test w10_back1 --no-run 2>&1 | tail -3
+          date
+          status=0
+          SB_BACK1=soak SB_SOAK_MINUTES=260 SB_SOAK_OUT="$RUNNER_TEMP/soak.tsv" \
+            cargo test --release -p sb-app --features test-hooks --test w10_back1 2>&1 | cut -c1-400 | tail -150 || status=$?
+          date
+          # The minutes: the first ten, every tenth after them, and the last.
+          awk 'NR <= 11 || (NR - 1) % 10 == 0' "$RUNNER_TEMP/soak.tsv" || true
+          tail -3 "$RUNNER_TEMP/soak.tsv" || true
+          exit $status
