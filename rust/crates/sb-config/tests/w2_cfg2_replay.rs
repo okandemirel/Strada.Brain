@@ -711,10 +711,14 @@ fn the_recorded_cases_replay_equal() {
         let shell = std::env::var("ComSpec").expect("ComSpec");
         let shell = shell.replace('\\', r"\\");
         let report = sb_replay::replay(&cases, |case| match run(case) {
-            Outcome::Ok(value) => {
-                let text = sb_js::json::stringify(&value).expect("json").to_string();
-                Outcome::Ok(sb_js::json::parse(&text.replace(&shell, "<ComSpec>")).expect("json"))
-            }
+            // Only a value that names it: a trip through JSON drops its undefined members.
+            Outcome::Ok(value) => match sb_js::json::stringify(&value) {
+                Ok(text) if text.contains(&shell) => {
+                    let text = text.replace(&shell, "<ComSpec>");
+                    Outcome::Ok(sb_js::json::parse(&text).expect("json"))
+                }
+                _ => Outcome::Ok(value),
+            },
             other => other,
         });
         assert!(report.total > 0 && report.failed == 0, "{report}");

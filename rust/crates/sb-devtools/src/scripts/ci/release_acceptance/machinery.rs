@@ -285,6 +285,9 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
     let limit =
         (options.timeout_ms > 0.0).then(|| Duration::from_millis(options.timeout_ms as u64));
     let mut killed = false;
+    // Windows reports a number for a child this ended, where Node reports the signal it sent.
+    #[cfg(not(unix))]
+    let mut signalled = false;
     let mut exited = None;
     while exited.is_none() || out.from.is_some() || err.from.is_some() {
         let [from_out, from_err] = readable(&out, &err);
@@ -306,14 +309,19 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
                 support::send_signal(child.id(), libc::SIGTERM);
             }
             #[cfg(not(unix))]
-            let _ = child.kill();
+            if exited.is_none() {
+                signalled = child.kill().is_ok();
+            }
             // Whoever else still holds them.
             out.from = None;
             err.from = None;
         }
     }
+    let code = exited.and_then(|status| status.code());
+    #[cfg(not(unix))]
+    let code = code.filter(|_| !signalled);
     Ok(Ran {
-        code: exited.and_then(|status| status.code()),
+        code,
         output: format!(
             "{}{}",
             String::from_utf8_lossy(&out.bytes),

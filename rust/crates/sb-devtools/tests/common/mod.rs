@@ -199,8 +199,14 @@ impl World {
             .env("PATH", search_path(root))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
-            // Node asks `TEMP` for the temporary folder on Windows.
-            .envs(cfg!(windows).then(|| ("TEMP", format!("{root}/tmp"))))
+            // Node asks `TEMP`, then `TMP`, for the temporary folder on Windows, never `TMPDIR`.
+            .envs(
+                ["TEMP", "TMP"]
+                    .iter()
+                    .filter(|_| cfg!(windows))
+                    .map(|name| (name, format!("{root}/tmp"))),
+            )
+            .envs(cfg!(windows).then(|| ("USERPROFILE", format!("{root}/home"))))
             .env("STRADA_DEV_REPO_ROOT", root)
             .env(
                 "STRADA_DEV_BINARY",
@@ -216,12 +222,6 @@ impl World {
                 };
                 (k, v)
             }))
-            // A case's `TMPDIR` is its `TEMP` on Windows.
-            .envs(
-                env.iter()
-                    .filter(|(name, _)| cfg!(windows) && name == "TMPDIR")
-                    .map(|(_, v)| ("TEMP", v.replace("<ROOT>", root))),
-            )
             .output()
             .unwrap();
         Ran {

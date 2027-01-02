@@ -138,6 +138,23 @@ fn report(world: &World) -> Option<String> {
     Some(world.mask(&stringify_pretty(&Value::Object(top), "  ").unwrap()))
 }
 
+/// A refusal quotes the end of a stack, cut by its length, which holds the world's own folder: on
+/// Windows the line the cut falls in is left out on both sides. It stands in JSON too.
+fn from_a_whole_line(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_owned();
+    }
+    let mark = "did not say why it refused: ";
+    let mut pieces = text.split(mark);
+    let mut out = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        let cut = piece.find("    at ").unwrap_or(0);
+        out.push_str(mark);
+        out.push_str(&piece[cut..]);
+    }
+    out
+}
+
 #[test]
 fn the_acceptance_matrix_gives_the_original_verdicts() {
     let recorded = recorded();
@@ -153,17 +170,17 @@ fn the_acceptance_matrix_gives_the_original_verdicts() {
         same(
             &mut out,
             "stdout",
-            ran.out,
-            with_own_tar(&text(case, "out")),
+            from_a_whole_line(&ran.out),
+            from_a_whole_line(&with_own_tar(&text(case, "out"))),
         );
         same(&mut out, "stderr", ran.err, text(case, "err"));
         same(
             &mut out,
             "report",
-            report(&world),
+            report(&world).map(|s| from_a_whole_line(&s)),
             case.get("report")
                 .and_then(Value::as_str)
-                .map(|s| with_own_tar(&s.to_string_lossy())),
+                .map(|s| from_a_whole_line(&with_own_tar(&s.to_string_lossy()))),
         );
         same(
             &mut out,

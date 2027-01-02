@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
 import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
@@ -124,7 +124,13 @@ function lay(t: string, files: [string, any][]) {
     if (content === null) { mkdirSync(at, { recursive: true }); continue; }
     mkdirSync(dirname(at), { recursive: true });
     if (typeof content === "string") writeFileSync(at, content);
-    else if (content.link !== undefined) symlinkSync(fill(content.link, t), at);
+    else if (content.link !== undefined) {
+      const target = fill(content.link, t);
+      // Windows gives a link the kind its target has when it is made.
+      const folder = resolve(dirname(at), target);
+      if (process.platform === "win32" && files.some(([under]) => join(t, under).startsWith(folder + sep))) mkdirSync(folder, { recursive: true });
+      symlinkSync(target, at);
+    }
     else writeFileSync(at, chunkBytes(content));
   }
 }
