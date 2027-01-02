@@ -5,5 +5,6 @@ pub mod bench;
 pub mod ci;
 pub mod eval;
 pub mod memory_index;
+pub mod provider_smoke;
 pub mod release;
 pub(crate) mod support;

@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 sb-net = { path = "../sb-net" }
+sb-app = { path = "../sb-app" }
+sb-config.workspace = true
 sb-proc = { path = "../sb-proc" }
 sb-contracts.workspace = true
 sb-unity = { path = "../sb-unity" }
@@ -36,6 +38,11 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 # The sink only, without `fixtures`: its reading of packed files is for tests.
 sb-replay = { path = "../sb-replay" }
 
+# The smoke runs each case in a process of its own: the logger is made once.
+[[test]]
+name = "provider_smoke_test"
+harness = false
+
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
@@ -49,7 +56,6 @@ windows-sys = { workspace = true, features = [
 
 [dev-dependencies]
 sb-replay.workspace = true
-sb-config.workspace = true
 async-trait = "0.1"
 
 [lints]
