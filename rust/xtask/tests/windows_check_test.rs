@@ -148,6 +148,24 @@ impl Played {
         env
     }
 
+    /// Node in a folder of its own, found first on PATH by the runs that follow.
+    fn node_in(&mut self, folder: &std::path::Path) {
+        let name = if cfg!(windows) { "node.exe" } else { "node" };
+        let path = self.world.env[std::ffi::OsStr::new("PATH")].clone();
+        let node = std::env::split_paths(&path)
+            .map(|held| held.join(name))
+            .find(|file| file.is_file())
+            .unwrap();
+        std::fs::create_dir_all(folder).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(node, folder.join(name)).unwrap();
+        #[cfg(windows)]
+        std::fs::copy(node, folder.join(name)).unwrap();
+        let folders = std::iter::once(folder.to_path_buf()).chain(std::env::split_paths(&path));
+        let path = std::env::join_paths(folders).unwrap();
+        self.world.env.insert("PATH".into(), path);
+    }
+
     fn run(&self, args: &[String], extra: &Value, dir: &str) -> Said {
         let env = self.env(extra);
         let cwd = if dir.is_empty() {
@@ -232,14 +250,18 @@ fn status_of(status: i32) -> Value {
 }
 
 fn play(steps: &Value, expected: &[Value]) -> Value {
-    let played = Played::new();
-    let world = &played.world;
+    let mut played = Played::new();
     let mut tracked: Vec<String> = Vec::new();
     let mut seen = Vec::new();
     for step in list(steps) {
         let parts = list(step);
         let part = |i: usize| parts.get(i).map(text).unwrap_or_default();
         let file = played.at(&part(1));
+        if part(0) == "node-in" {
+            played.node_in(&file);
+            continue;
+        }
+        let world = &played.world;
         match part(0).as_str() {
             kind @ ("file" | "exec" | "cmd") => {
                 if kind == "exec" && part(1).starts_with("bin/") {

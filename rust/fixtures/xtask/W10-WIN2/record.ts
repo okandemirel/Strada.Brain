@@ -9,9 +9,10 @@
 // In arguments, environment values, git arguments and folders: `<base>` the world, `</base>` it
 // with `/`, `<rooted>` that without its drive, `<drive>` the drive (nothing elsewhere), `<PATH>`
 // the PATH of a run, `<system>` Windows' System32,
-// `<sub>` the folder `sub`, in capitals on Windows. An environment value of `null` takes the name away.
+// `<sub>` the folder `sub`, in capitals on Windows. `node-in` puts Node into a folder, which the
+// runs after it are started with and find first on PATH. An environment value of `null` takes the name away.
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
@@ -24,7 +25,7 @@ const record = recorder("xtask/W10-WIN2/cases");
 type Extra = Record<string, string | null>;
 type Step =
   | ["file", string, string] | ["exec", string, string] | ["cmd", string, string] | ["dir", string] | ["link-dir", string, string]
-  | ["read-only", string, "windows"?] | ["mtime", string, number] | ["commit", string] | ["git", ...string[]] | ["link-modules"]
+  | ["read-only", string, "windows"?] | ["mtime", string, number] | ["commit", string] | ["git", ...string[]] | ["link-modules"] | ["node-in", string]
   | ["look", string] | ["run", string[], Extra?, string?];
 
 const GIT_ENV = {
@@ -65,6 +66,7 @@ function play(steps: Step[]) {
   };
   const at = (rel: string) => rel.startsWith("bin/") || rel.startsWith("base/") ? join(base, rel.replace(/^base\//, "")) : join(root, rel.replace(/^HOOKS\//, "scripts/git-hooks/"));
   const tracked: string[] = [];
+  let node = process.execPath;
   const seen: unknown[] = [];
   for (const step of steps) {
     const rel = String(step[1]);
@@ -85,6 +87,13 @@ function play(steps: Step[]) {
       case "mtime": utimesSync(file, step[2], step[2]); break;
       case "git": git(step.slice(1) as string[]); break;
       case "link-modules": symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"), "junction"); break;
+      case "node-in":
+        mkdirSync(file, { recursive: true });
+        node = join(file, windows ? "node.exe" : "node");
+        if (windows) copyFileSync(process.execPath, node);
+        else symlinkSync(process.execPath, node);
+        env["PATH"] = [file, PATH].join(delimiter);
+        break;
       case "commit":
         if (!existsSync(join(root, ".git"))) {
           git(["init", "-q", "-b", "main"]);
@@ -105,7 +114,7 @@ function play(steps: Step[]) {
           for (const held of Object.keys(own)) if (windows ? held.toUpperCase() === name.toUpperCase() : held === name) delete own[held];
           if (value !== null) own[name] = fill(value);
         }
-        const run = spawnSync(process.execPath, [join(root, SCRIPTS[args[0]!]!), ...args.slice(1).map(fill)], { cwd: join(root, fill(dir ?? ".")), env: own, encoding: "utf8" });
+        const run = spawnSync(node, [join(root, SCRIPTS[args[0]!]!), ...args.slice(1).map(fill)], { cwd: join(root, fill(dir ?? ".")), env: own, encoding: "utf8" });
         if (run.error) throw run.error;
         run.stderr = windowsStderr(run.stderr);
         const calls = existsSync(env["LOG"]!) ? readFileSync(env["LOG"]!, "utf8") : "";
@@ -210,6 +219,11 @@ const gates = (args: string[] = ["--base", "HEAD"], extra?: Extra): Step => ["ru
 cli("gates-build-exit-below-zero", [...world, ...reader, ["cmd", "bin/npm.cmd", "@if \"%2\"==\"build\" exit /b -5\r\n@exit /b 0\r\n"], gates()]);
 cli("gates-build-crash-code", [...world, ...reader, ["cmd", "bin/npm.cmd", "@echo to stdout\r\n@echo to stderr>&2\r\n@exit /b -1073741819\r\n"], gates()]);
 cli("gates-shell-gone", [...world, ...reader, gates(undefined, { ComSpec: "C:\\nowhere\\cmd.exe" })]);
+cli("gates-shell-not-cmd", [...world, ...reader, gates(undefined, { ComSpec: "<system>\\where.exe" })]);
+cli("gates-node-in-a-folder-with-a-space", [...world, ["node-in", "base/my tools"], gates(), gates(["--base"])]);
+// What `cmd` makes of the line: the program `my`, handed the rest.
+const my = (code: number): Step => ["cmd", "base/my.cmd", `@echo my %*>>"%LOG%"\r\n@exit /b ${code}\r\n`];
+cli("gates-node-cut-at-the-space", [...world, ["node-in", "base/my tools"], my(0), gates(), my(3), gates()]);
 cli("gates-build-variable-in-another-case", [...world, ...reader, fake("npm", 'echo "  $STRADA_ALLOW_PORTAL_BUILD_FAILURE" >> "$LOG"'), gates(undefined, { strada_allow_portal_build_failure: "0" })]);
 cli("gates-names-the-shell-reads", [...world, ...["a&b", "a^b", "(x) y", "%OS%", "a;b", "a,b=c", "!x!"].map((n): Step => ["file", `src/${n}.ts`, "1\n"]), ["commit", "feat: names"], gates(["--base", "HEAD~1"])]);
 cli("gates-base-the-shell-reads", [...world, ["commit", "chore: tip"], gates(["--base", "HEAD & echo of the shell"]), gates(["--base", "HEAD^"]), gates(["--base", ""])]);
