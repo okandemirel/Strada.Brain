@@ -28,9 +28,11 @@ const FIRST: &str = "Name the three colours of the sunset.";
 const SECOND: &str = "Name two birds that sing at night.";
 const THIRD: &str = "Name one tree that keeps its leaves.";
 
+type Answers = Box<dyn FnMut(&Request) -> Option<Reply> + Send>;
+
 /// The model: a decomposition for the decomposer, no answer to the first part (the daemon is
 /// killed while it waits), and one line for everything else.
-fn answers() -> Box<dyn FnMut(&Request) -> Option<Reply> + Send> {
+fn answers() -> Answers {
     let mut plain = world::answers(|_| Some("Recorded reply.".to_owned()))();
     Box::new(move |request: &Request| {
         let body = String::from_utf8_lossy(&request.body);

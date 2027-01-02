@@ -145,7 +145,7 @@ fn now_iso() -> Result<String, Error> {
 
 /// `backupRuntimeData(opts)`.
 pub fn backup_runtime_data(db: &Db, options: &BackupOptions) -> Result<BackupRun, Error> {
-    let roots = runtime_database_roots(&options.roots);
+    let roots = runtime_database_roots(&options.roots)?;
     let inventory = inventory_runtime_databases(&options.roots)?;
     sb_sqlite::make_dirs(&options.dest_dir)?;
     let mut databases = Vec::new();

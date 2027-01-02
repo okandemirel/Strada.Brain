@@ -218,4 +218,10 @@ run("roots", [["db", "$T/home/.strada-memory/memory.db", table("1")]], [roots({}
 run("roots of the dotenv", [
   ["db", "$T/home/kept/memory.db", table("1")], ["file", "$T/home/.env", "MEMORY_DB_PATH=kept\n"],
 ], [roots({})]);
+run("roots of a relative strada home", [], [
+  roots({ STRADA_HOME: "home" }), roots({ STRADA_HOME: "home", STRADA_LAUNCH_CWD: "$T/from" }),
+]);
+run("roots of a strada home relative to the launch folder", [
+  ["db", "$T/from/home/.strada-memory/memory.db", table("1")],
+], [roots({ STRADA_HOME: "home", STRADA_LAUNCH_CWD: "$T/from" })]);
 record.write();

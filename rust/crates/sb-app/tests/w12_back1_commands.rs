@@ -67,7 +67,7 @@ impl World {
 
     /// The program, with the environment the recording gave the original's.
     fn run(&self, program: &str, line: &Value) -> Output {
-        let command = match line.get("program").and_then(|v| text(v)).as_deref() {
+        let command = match line.get("program").and_then(text).as_deref() {
             Some("backup") => "__database-backup",
             Some("restore") => "__restore",
             Some("roots") => "__backup-roots",
@@ -325,6 +325,47 @@ fn the_programs_run_when_started_through_a_link() {
             "{program}"
         );
     }
+}
+
+/// Where the working directory is gone, a relative path has nothing to start from: nothing is
+/// written below `/`. The words and the exit codes are those of the original's three programs,
+/// but for the stack Node prints with the last one.
+#[test]
+fn a_relative_path_is_refused_where_the_working_directory_is_gone() {
+    let world = World::new();
+    let gone = "ENOENT: process.cwd failed with error no such file or directory, the current \
+                working directory was likely removed without changing the working directory, \
+                uv_cwd\n";
+    world.step(&json::parse(r#"["db","$T/home/.strada-memory/memory.db",[]]"#).unwrap());
+    let out = world.real("$T/out");
+    for (args, code, said) in [
+        (
+            &["__database-backup", "--source", "memory", "--dest", &out][..],
+            1,
+            format!("database backup failed: {gone}"),
+        ),
+        (
+            &["__restore", "--backup-dir", &out, "--memory-root", "new"],
+            2,
+            gone.to_owned(),
+        ),
+        (&["__backup-roots"], 1, gone.to_owned()),
+        (&["__backup-roots", "--help"], 1, gone.to_owned()),
+    ] {
+        let ran = Command::new("sh")
+            .args(["-c", r#"mkdir "$0" && cd "$0" && rmdir "$0" && exec "$@""#])
+            .args([&world.real("$T/gone"), PROGRAM])
+            .args(args)
+            .env("HOME", world.real("$T/user"))
+            .env("STRADA_HOME", world.real("$T/home"))
+            .env("STRADA_SOURCE_CHECKOUT", "false")
+            .output()
+            .unwrap();
+        assert_eq!(ran.status.code(), Some(code), "{args:?}");
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "", "{args:?}");
+        assert_eq!(String::from_utf8_lossy(&ran.stderr), said, "{args:?}");
+    }
+    assert!(!Path::new(&out).exists());
 }
 
 /// The commands are the program's own, whichever engine is asked for.

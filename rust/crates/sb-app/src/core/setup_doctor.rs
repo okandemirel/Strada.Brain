@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use sb_config::config::config::load_config;
+use sb_config::config::config::load_process_config;
 use sb_config::config::config_types::Config;
 use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
 use sb_config::config::strada_deps::{
@@ -370,7 +370,7 @@ pub async fn collect_doctor_report(
     let config_root = options.config_root.unwrap_or(runtime.config_root);
     let config_result = options
         .config_result
-        .unwrap_or_else(|| load_config(Some(&deps.env)).map_err(|e| e.to_string()));
+        .unwrap_or_else(|| load_process_config(&deps.env).map_err(|e| e.to_string()));
     let node_version = options
         .node_version
         .unwrap_or_else(|| deps.node_version.clone());

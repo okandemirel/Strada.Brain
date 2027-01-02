@@ -89,7 +89,7 @@ fn process_prompt() -> Rc<dyn Prompt> {
 
 pub async fn run_root_launcher(cli: Rc<Cli>, options: RootLaunchOptions) -> Result<(), Leave> {
     let env = cli.env();
-    let Ok(config) = sb_config::config::config::load_config(Some(&env)) else {
+    let Ok(config) = sb_config::config::config::load_process_config(&env) else {
         cli.log("First-time setup is required before Strada can start.\n");
         let mode = if options.web {
             Some(SetupMethod::Web)

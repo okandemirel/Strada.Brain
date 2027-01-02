@@ -403,6 +403,46 @@ fn runs_the_status_command_without_falling_back_to_the_launcher_menu() {
     assert!(!out.contains("Strada Launcher"), "{out}");
 }
 
+/// A command reads its configuration once, however many of its steps ask for it: what the
+/// reading warns of is said once.
+#[test]
+fn a_command_reads_its_configuration_once() {
+    let (install, home) = (Install::new(), Home::new());
+    // Both ports are taken, so that a launch ends.
+    let taken = [0, 1].map(|_| std::net::TcpListener::bind("127.0.0.1:0").unwrap());
+    let [web, dashboard] = [0, 1].map(|i: usize| taken[i].local_addr().unwrap().port());
+    bootable(&install, &home, web, dashboard);
+    home.program("ps", "exit 0");
+    home.program("lsof", "exit 1");
+    for (args, exit, answer) in [
+        (&["status"][..], 0, ""),
+        (&["version-info"], 0, ""),
+        (&["start", "--channel", "web"], 1, ""),
+        (&["restart", "--channel", "web"], 1, ""),
+        (&["--web"], 1, ""),
+        // The menu, and the doctor of it.
+        (&[], 1, "4"),
+    ] {
+        let mut command = home.command(&install, Some("rust"), args);
+        command
+            .env("STRADA_SOURCE_CHECKOUT", "true")
+            .env("CAMPAIGN_SCOPE_GATE", "sideways")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        // A command that asks nothing may have ended.
+        let _ = writeln!(child.stdin.take().unwrap(), "{answer}");
+        let (code, out, err) = said(child.wait_with_output().unwrap());
+        assert_eq!(code, exit, "{args:?}: {out}{err}");
+        assert_eq!(
+            err.matches("[config] CAMPAIGN_SCOPE_GATE=").count(),
+            1,
+            "{args:?}: {out}{err}"
+        );
+    }
+}
+
 #[test]
 fn exits_non_zero_when_an_async_command_fails() {
     let (install, home) = (Install::new(), Home::new());

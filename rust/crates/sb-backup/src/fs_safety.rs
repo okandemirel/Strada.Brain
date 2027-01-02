@@ -38,6 +38,15 @@ pub fn resolve(p: &str) -> String {
     path::resolve(&[p], cwd)
 }
 
+/// `path.resolve(p)` of a path the command line or the environment gives: a relative one has
+/// nothing to start from where the working directory is gone.
+pub(crate) fn resolve_given(p: &str) -> Result<String, Error> {
+    if !path::is_absolute(p) {
+        sb_log::runtime_paths::node_cwd().map_err(Error::Error)?;
+    }
+    Ok(resolve(p))
+}
+
 /// `path.relative(from, to)`.
 pub fn relative(from: &str, to: &str) -> String {
     path::relative(from, to, cwd)

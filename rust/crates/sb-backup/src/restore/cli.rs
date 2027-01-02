@@ -8,7 +8,7 @@ use sb_js::path;
 use sb_sqlite::Db;
 
 use super::{RestoreOptions, restore_runtime_data, root_dir};
-use crate::fs_safety::{self, exists, resolve};
+use crate::fs_safety::{self, exists, resolve, resolve_given};
 use crate::inventory::{
     MEMORY_ROOT_NAME, PROJECT_DATA_DIR, PROJECT_ROOT_NAME, STRADA_HOME_ROOT_NAME,
     USER_HOME_ROOT_NAME,
@@ -63,15 +63,25 @@ pub fn parse_restore_args(argv: &[String]) -> Result<RestoreArgs, Error> {
                 match name {
                     "archive" => flags.archive = Some(value),
                     "backup-dir" => flags.backup_dir = Some(value),
-                    "memory-root" => set_root(&mut flags.roots, MEMORY_ROOT_NAME, resolve(&value)),
+                    "memory-root" => {
+                        set_root(&mut flags.roots, MEMORY_ROOT_NAME, resolve_given(&value)?)
+                    }
                     "strada-home" => {
-                        set_root(&mut flags.roots, STRADA_HOME_ROOT_NAME, resolve(&value));
+                        set_root(
+                            &mut flags.roots,
+                            STRADA_HOME_ROOT_NAME,
+                            resolve_given(&value)?,
+                        );
                     }
                     "user-home" => {
-                        set_root(&mut flags.roots, USER_HOME_ROOT_NAME, resolve(&value));
+                        set_root(
+                            &mut flags.roots,
+                            USER_HOME_ROOT_NAME,
+                            resolve_given(&value)?,
+                        );
                     }
                     // The directory the project's `.strada` is under.
-                    "project-root" => flags.project_root = Some(resolve(&value)),
+                    "project-root" => flags.project_root = Some(resolve_given(&value)?),
                     _ => return Err(Error::Error(format!("Unknown flag --{name}"))),
                 }
             }

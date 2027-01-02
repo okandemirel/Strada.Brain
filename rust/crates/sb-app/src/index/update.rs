@@ -68,7 +68,7 @@ pub async fn create_cli_auto_updater(
     sb_rt::yield_now().await;
     sb_rt::yield_now().await;
     let env = cli.env();
-    let loaded = sb_config::config::config::load_config(Some(&env)).ok();
+    let loaded = sb_config::config::config::load_process_config(&env).ok();
     let config = config.unwrap_or_else(|| {
         loaded.map_or_else(fallback_config, |c| AutoUpdateConfig::from(&c.auto_update))
     });
@@ -191,7 +191,7 @@ pub async fn update_command(cli: Rc<Cli>, check: bool) -> Result<(), Leave> {
 pub async fn version_info_command(cli: Rc<Cli>) -> Result<(), Leave> {
     let env = cli.env();
     let updater = start(create_cli_auto_updater(cli.clone(), None)).await?;
-    let channel = sb_config::config::config::load_config(Some(&env))
+    let channel = sb_config::config::config::load_process_config(&env)
         .map_or_else(|_| "latest", |c| c.auto_update.channel.as_str());
     let current = updater.get_current_version();
     let method = updater.detect_install_method();

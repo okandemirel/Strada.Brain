@@ -262,7 +262,7 @@ fn lists_one_root_once_when_the_memory_root_is_the_strada_home() {
         memory_root: t.home.clone(),
         ..t.roots()
     };
-    let roots = runtime_database_roots(&options);
+    let roots = runtime_database_roots(&options).unwrap();
     let paths: Vec<&str> = roots.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(paths, [t.home.as_str()]);
     let inventory = inventory_runtime_databases(&options).unwrap();
@@ -488,7 +488,8 @@ fn keeps_the_projects_known_names_when_its_strada_is_the_strada_home() {
     let roots = runtime_database_roots(&RuntimeDatabaseOptions {
         project_root: Some(t.root.clone()),
         ..t.roots()
-    });
+    })
+    .unwrap();
     let paths: Vec<&str> = roots.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(paths, [t.memory.as_str(), t.home.as_str()]);
     let home = roots.iter().find(|r| r.path == t.home).unwrap();

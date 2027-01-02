@@ -8,7 +8,7 @@ Linux, Node 26.15.0. Paths are under `rust/crates/` unless they start with `rust
 
 | Id | How it ended | Proof |
 |---|---|---|
-| F3.19 | repaired | `sb-app/src/data_commands.rs`: `__database-backup`, `__restore`, `__backup-roots`. `sb-app/tests/w12_back1_commands.rs` replays 26 cases of the original (`rust/fixtures/sb-app/W12-BACK1/commands.json`), an old-format archive among them. A backup and a restore by the built program: `sb-app/tests/w12_back1/runbook.sh`. Pointing `backup.sh` and `restore:db` at it is W10-FLIP1 |
+| F3.19 | repaired | `sb-app/src/data_commands.rs`: `__database-backup`, `__restore`, `__backup-roots`. `sb-app/tests/w12_back1_commands.rs` replays 28 cases of the original (`rust/fixtures/sb-app/W12-BACK1/commands.json`), an old-format archive among them. A backup and a restore by the built program: `sb-app/tests/w12_back1/runbook.sh`. Pointing `backup.sh` and `restore:db` at it is W10-FLIP1 |
 | W10-BACK1.1 | test added; macOS not possible here | `STRADA_PROGRAM=<built strada> bash rust/crates/sb-app/tests/w12_back1/runbook.sh`: passed on Linux. macOS: the same command on a Mac. The service, container and pm2 steps need a machine with a system service, Docker or pm2 |
 | W10-BACK1.2 | SWEEP-1 | Sweeps below |
 | W10-BACK1.3 | repaired | The delegate note's hash is named `<hash>` in `sb-app/tests/w10_back1/files.rs` and `sb-replay/node/crash.mjs`. Survey of `delegation`: 2 kills, 2 the same (both were "not reached" before) |
@@ -33,6 +33,20 @@ through it: until then `/api/monitor/dag` showed a browser with no identity a pe
 task, where the original shows `{"dag":null}`. The start now keeps what it read
 (`sb_config::config::config::load_process_config`; `sb-config/tests/process_config.rs`,
 `SB_BACK1=goals`).
+
+The same holds before the start and for the commands beside it: the root launcher, `status`,
+`version-info`, `restart`, `supervise`, the updater and the doctor each ask for the one kept
+configuration, so a warning of its reading is printed once
+(`a_command_reads_its_configuration_once` in `sb-app/tests/w10_swt1_cli.rs`). The commands of
+`storage_world.rs` read it once per process and keep nothing.
+
+## Differences the check of the commands found
+
+- `__backup-roots` with a relative `STRADA_HOME`: both roots start from the working directory,
+  or from `STRADA_LAUNCH_CWD` (two recorded cases, `roots of a ... strada home`).
+- A working directory that is gone: a relative root is refused with the original's words, where
+  the port took it from `/` (`a_relative_path_is_refused_where_the_working_directory_is_gone`).
+  `__backup-roots` prints the message without Node's stack.
 
 The original has no `/goal status`: every word after `/goal` but `list` and `cancel` is a
 goal of its own. The test reads the saved tree from the dashboard, `/api/goals?rootId=`.

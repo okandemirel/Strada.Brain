@@ -222,6 +222,20 @@ fn current_dir() -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// `process.cwd()`, or the message it throws where the working directory is gone.
+pub fn node_cwd() -> Result<String, String> {
+    std::env::current_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .map_err(|error| {
+            let reason = crate::node_fs::reason(&error);
+            let (code, what) = reason.split_once(": ").unwrap_or((&reason, ""));
+            format!(
+                "{code}: process.cwd failed with error {what}, the current working directory was \
+                 likely removed without changing the working directory, uv_cwd"
+            )
+        })
+}
+
 /// `getSafeCurrentWorkingDirectory`.
 pub fn safe_current_working_directory(fallback: &str) -> String {
     current_dir().unwrap_or_else(|| fallback.to_owned())

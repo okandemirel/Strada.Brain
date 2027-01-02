@@ -37,7 +37,7 @@ pub fn resolve_backup_roots(env: &Env, module_dir: &str, cwd: &str) -> Result<Ba
         .unwrap_or_else(runtime_paths::home_dir);
     let host = Host {
         env: env.clone(),
-        cwd: config_root.clone(),
+        cwd: cwd.to_owned(),
         home_dir: home_dir.clone(),
         platform: Platform::current(),
         time_zone: None,
@@ -87,9 +87,19 @@ pub fn resolve_backup_roots(env: &Env, module_dir: &str, cwd: &str) -> Result<Ba
             "No database under the memory root {memory_root} ({from})"
         ));
     }
+    let launch_cwd = env
+        .get("STRADA_LAUNCH_CWD")
+        .map(|v| sb_js::trim(v))
+        .filter(|v| !v.is_empty())
+        .unwrap_or(cwd);
     Ok(BackupRoots {
         memory_root,
-        strada_home: runtime_paths::resolve_strada_home(env, &home_dir, cwd, Platform::current()),
+        strada_home: runtime_paths::resolve_strada_home(
+            env,
+            &home_dir,
+            launch_cwd,
+            Platform::current(),
+        ),
     })
 }
 

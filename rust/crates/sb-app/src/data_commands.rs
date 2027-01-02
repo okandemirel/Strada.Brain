@@ -32,7 +32,14 @@ pub fn run(
     err: &mut dyn Write,
 ) -> u8 {
     if command == BACKUP_ROOTS {
-        let cwd = runtime_paths::safe_current_working_directory(install_root);
+        // Loading the configuration asks for it, before the arguments are looked at.
+        let cwd = match runtime_paths::node_cwd() {
+            Ok(cwd) => cwd,
+            Err(message) => {
+                let _ = writeln!(err, "{message}");
+                return 1;
+            }
+        };
         let module_dir = sb_js::path::join(&[install_root, "dist", "core"]);
         let env = runtime_paths::process_env();
         return run_backup_roots_cli(argv, env, &module_dir, &cwd, out, err);

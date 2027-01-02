@@ -106,7 +106,7 @@ pub async fn run_status_command(cli: Rc<Cli>) -> Result<(), Leave> {
     ));
 
     let env = cli.env();
-    let config = sb_config::config::config::load_config(Some(&env));
+    let config = sb_config::config::config::load_process_config(&env);
     if let Ok(config) = &config {
         let web = start(is_tcp_port_busy(config.web.port, None))
             .await
@@ -346,7 +346,7 @@ pub async fn run_restart_command(
         // Wait for ports to become free after stopping old process (TIME_WAIT).
         if restart_needs_web_ports(&next) {
             let env = cli.env();
-            if let Ok(config) = sb_config::config::config::load_config(Some(&env)) {
+            if let Ok(config) = sb_config::config::config::load_process_config(&env) {
                 let web = start(wait_for_port_free(config.web.port, None, None));
                 let dashboard = start(wait_for_port_free(config.dashboard.port, None, None));
                 let free = sb_rt::all(vec![web, dashboard]).await;
@@ -380,7 +380,7 @@ pub async fn run_restart_command(
 /// `loadConfig()` and `createLogger(...)`.
 fn create_configured_logger(cli: &Cli) -> Result<&'static sb_log::logger::Logger, Leave> {
     let env = cli.env();
-    let config = sb_config::config::config::load_config(Some(&env)).map_err(Leave::thrown)?;
+    let config = sb_config::config::config::load_process_config(&env).map_err(Leave::thrown)?;
     create_logger(config.log_level.as_str(), &config.log_file).map_err(Leave::thrown)
 }
 

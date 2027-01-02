@@ -8,7 +8,7 @@ use sb_js::path;
 use sb_values::spool::{PENDING_ATTACHMENT_DIR, RETAINED_ATTACHMENT_DIR};
 
 use crate::Error;
-use crate::fs_safety::{self, exists, is_file, read_dir, realpath, resolve, stat};
+use crate::fs_safety::{self, exists, is_file, read_dir, realpath, resolve, resolve_given, stat};
 
 pub const MEMORY_DATABASE_FILES: &[&str] = &[
     "campaigns.db",
@@ -57,7 +57,9 @@ pub struct DatabaseRoot {
 }
 
 /// The roots, one per directory: a second label for a directory gives its names to the first.
-pub fn runtime_database_roots(options: &RuntimeDatabaseOptions) -> Vec<DatabaseRoot> {
+pub fn runtime_database_roots(
+    options: &RuntimeDatabaseOptions,
+) -> Result<Vec<DatabaseRoot>, Error> {
     let strada_home = match &options.strada_home {
         Some(home) => home.clone(),
         None => sb_sqlite::current_strada_home(),
@@ -66,11 +68,13 @@ pub fn runtime_database_roots(options: &RuntimeDatabaseOptions) -> Vec<DatabaseR
         Some(home) => home.clone(),
         None => sb_log::runtime_paths::home_dir(),
     };
-    let root = |name, path: &str, known: &[&'static str], directories| DatabaseRoot {
-        name,
-        path: resolve(path),
-        known: known.to_vec(),
-        directories,
+    let root = |name, path: &str, known: &[&'static str], directories| {
+        Ok::<_, Error>(DatabaseRoot {
+            name,
+            path: resolve_given(path)?,
+            known: known.to_vec(),
+            directories,
+        })
     };
     let mut candidates = vec![
         root(
@@ -78,19 +82,19 @@ pub fn runtime_database_roots(options: &RuntimeDatabaseOptions) -> Vec<DatabaseR
             &options.memory_root,
             MEMORY_DATABASE_FILES,
             MEMORY_DATABASE_DIRECTORIES,
-        ),
+        )?,
         root(
             STRADA_HOME_ROOT_NAME,
             &strada_home,
             STRADA_HOME_DATABASE_FILES,
             &[],
-        ),
+        )?,
         root(
             USER_HOME_ROOT_NAME,
             &path::join(&[&user_home, ".strada"]),
             STRADA_HOME_DATABASE_FILES,
             &[],
-        ),
+        )?,
     ];
     if let Some(project) = &options.project_root {
         candidates.push(root(
@@ -98,7 +102,7 @@ pub fn runtime_database_roots(options: &RuntimeDatabaseOptions) -> Vec<DatabaseR
             &path::join(&[project, PROJECT_DATA_DIR]),
             PROJECT_DATABASE_FILES,
             &[],
-        ));
+        )?);
     }
     let mut roots: Vec<DatabaseRoot> = Vec::new();
     for candidate in candidates {
@@ -114,7 +118,7 @@ pub fn runtime_database_roots(options: &RuntimeDatabaseOptions) -> Vec<DatabaseR
             }
         }
     }
-    roots
+    Ok(roots)
 }
 
 /// A symbolic link to a backed-up database, placed like an entry.
@@ -169,7 +173,7 @@ pub fn inventory_runtime_databases(
 ) -> Result<Vec<RuntimeFile>, Error> {
     let mut files = Vec::new();
     let mut seen = HashSet::new();
-    for root in runtime_database_roots(options) {
+    for root in runtime_database_roots(options)? {
         let found = list_runtime_databases(&root.path, &root.known, root.directories)?;
         add_files(&mut files, &mut seen, &root, found);
     }
@@ -227,7 +231,7 @@ pub fn inventory_runtime_blobs(
 ) -> Result<Vec<RuntimeFile>, Error> {
     let mut files = Vec::new();
     let mut seen = HashSet::new();
-    for root in runtime_database_roots(options) {
+    for root in runtime_database_roots(options)? {
         let spool = path::join(&[&root.path, RETAINED_ATTACHMENT_DIR]);
         let mut found = Vec::new();
         list_spool_files(&spool, &mut HashSet::new(), &mut found)?;

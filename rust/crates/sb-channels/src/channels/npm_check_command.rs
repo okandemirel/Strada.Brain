@@ -2,7 +2,6 @@
 
 use sb_config::config::config::get_cached_config;
 use sb_contracts::AppError;
-use sb_log::node_fs;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NpmCheckType {
@@ -55,15 +54,5 @@ pub fn npm_check_cwd() -> Result<String, AppError> {
     if let Some(config) = get_cached_config() {
         return Ok(config.unity_project_path.clone());
     }
-    // `process.cwd()` throws where the working directory is gone.
-    std::env::current_dir()
-        .map(|dir| dir.to_string_lossy().into_owned())
-        .map_err(|error| {
-            let reason = node_fs::reason(&error);
-            let (code, what) = reason.split_once(": ").unwrap_or((&reason, ""));
-            AppError::new(format!(
-                "{code}: process.cwd failed with error {what}, the current working directory was \
-                 likely removed without changing the working directory, uv_cwd"
-            ))
-        })
+    sb_log::runtime_paths::node_cwd().map_err(AppError::new)
 }
