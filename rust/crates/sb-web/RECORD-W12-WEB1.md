@@ -6,13 +6,13 @@
 
 | Item | End | Proof |
 |---|---|---|
-| F187.3 | repaired | `fixtures/sb-web/W12-WEB1/channel.json` (4 scenarios), replayed by `tests/w10_web1_scenarios.rs` |
+| F187.3 | repaired | `fixtures/sb-web/W12-WEB1/channel.json` and `channel-held-out.json` (4 scenarios each), replayed by `tests/w10_web1_scenarios.rs` |
 | F212.2 | repaired | `routes.json`, `tests/w12_web1_routes_replay.rs` |
 | F324.4 | repaired | `web3.json`, `tests/w10_web3_held_out.rs::odd_values_are_handed_on_as_the_original_hands_them`; `preference.json`, `sb-providers/tests/w12_web1_preference_replay.rs` |
-| F324.5 | repaired | `web3.json`, the same test; one line of `W10-WEB3/held-out.json.zst` recorded again |
+| F324.5 | repaired | `web3.json`, the same test; `web3-held-out.json`, `tests/w12_web1_web3_held_out.rs`; one line of `W10-WEB3/held-out.json.zst` recorded again |
 | W10-WEB1.6 | repaired | `h connections` of `W10-WEB1/held-out.json.zst` recorded again with ws 8.23.4 |
 | W7-UNI2.2 | repaired | 60 and 40 `overlap` cases of `sb-unity`'s `cases.json` and `heldout.json`, `tests/replay_w7_uni2.rs` |
-| F184.2 | test added, and repaired | `status.json`, `sb-app/tests/w12_web1_status_replay.rs`; `listen.json`, `sb-app/tests/w12_web1_listen_replay.rs` |
+| F184.2 | test added, and repaired | `status.json`, `sb-app/tests/w12_web1_status_replay.rs`; `status-held-out.json`, `sb-app/tests/w12_web1_status_held_out.rs`; `listen.json`, `sb-app/tests/w12_web1_listen_replay.rs` |
 | F212.6 | test added | `routes.json`, `tests/w12_web1_routes_replay.rs`, `tests/w12_web1_proc_replay.rs` |
 
 ## Differences that remain
@@ -33,6 +33,7 @@
 
 ## Recordings
 
+- The `-held-out` recordings are of other inputs, chosen after the port by its check.
 - `listen.ts` and `W10-WEB1/record.ts` listen on loopback, so they are not run through
   `record.mjs`; each names its command.
 - `sb-unity`'s `record.ts` runs the original with one disk thread. With Node's four, many of the
