@@ -43,16 +43,16 @@ one project's reconcile does not release another project's installation pointer	
 attributes a pre-upgrade database's origins to no project, and the first sync claims them	framework_store_test::attributes_a_pre_upgrade_database_s_origins_to_no_project_and_the_first_sync_claims_them
 guard: a writer with no project identity records no project's installation	framework_store_test::guard_a_writer_with_no_project_identity_records_no_project_s_installation
 guard: a project with no source for the package is served a clone, never another project's install	framework_store_test::guard_a_project_with_no_source_for_the_package_is_served_a_clone_never_another_project_s_install
-guard: dropping the directory drops every project's binding to it	framework_store_test::guard_dropping_the_directory_drops_every_project_s_binding_to_it
+guard: dropping the directory drops every project's binding to it	left: W12-APP2 removed `guard_dropping_the_directory_drops_every_project_s_binding_to_it` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
 keeps both sources' snapshots when they share an extraction millisecond	framework_store_test::keeps_both_sources_snapshots_when_they_share_an_extraction_millisecond
 guard: re-storing the SAME source at the same millisecond replaces, not duplicates	framework_store_test::guard_re_storing_the_same_source_at_the_same_millisecond_replaces_not_duplicates
 migrates a database whose snapshots are keyed by (package, extracted_at)	framework_store_test::migrates_a_database_whose_snapshots_are_keyed_by_package_extracted_at
 pruneHistory retains each source's history, so clone churn cannot evict the installation	framework_store_test::prune_history_retains_each_source_s_history_so_clone_churn_cannot_evict_the_installation
 guard: pruneHistory still trims one source's own history to N	framework_store_test::guard_prune_history_still_trims_one_source_s_own_history_to_n
-deleteSource removes one source and leaves the other readable with no stale live pointer	framework_store_test::delete_source_removes_one_source_and_leaves_the_other_readable_with_no_stale_live_pointer
-deleteSource reassigns the live pointer to a remaining installed source	framework_store_test::delete_source_reassigns_the_live_pointer_to_a_remaining_installed_source
-dropping a package clears its live pointer, so a fallback stored afterwards is served	framework_store_test::dropping_a_package_clears_its_live_pointer_so_a_fallback_stored_afterwards_is_served
-deleteSource leaves the package's bookkeeping when another source remains	framework_store_test::delete_source_leaves_the_package_s_bookkeeping_when_another_source_remains
+deleteSource removes one source and leaves the other readable with no stale live pointer	left: W12-APP2 removed `delete_source_removes_one_source_and_leaves_the_other_readable_with_no_stale_live_pointer` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+deleteSource reassigns the live pointer to a remaining installed source	left: W12-APP2 removed `delete_source_reassigns_the_live_pointer_to_a_remaining_installed_source` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+dropping a package clears its live pointer, so a fallback stored afterwards is served	left: W12-APP2 removed `dropping_a_package_clears_its_live_pointer_so_a_fallback_stored_afterwards_is_served` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+deleteSource leaves the package's bookkeeping when another source remains	left: W12-APP2 removed `delete_source_leaves_the_package_s_bookkeeping_when_another_source_remains` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
 
 # src/intelligence/framework/framework-knowledge.test.ts
 initializes and creates tables without throwing	knowledge_test::initializes_and_creates_tables_without_throwing
@@ -102,7 +102,7 @@ each project's readers keep its own API across alternating syncs and an unchange
 a reader bound to this project ignores the other project's newer sync	multi_project_test::a_reader_bound_to_this_project_ignores_the_other_project_s_newer_sync
 guard: a reader with no binding still serves the live snapshot as before	multi_project_test::guard_a_reader_with_no_binding_still_serves_the_live_snapshot_as_before
 guard: a package this project has no source for is still served from a clone, labelled as one	multi_project_test::guard_a_package_this_project_has_no_source_for_is_still_served_from_a_clone_labelled_as_one
-one project's source vanishing takes only its own knowledge, and hands the live pointer over	multi_project_test::one_project_s_source_vanishing_takes_only_its_own_knowledge_and_hands_the_live_pointer_over
+one project's source vanishing takes only its own knowledge, and hands the live pointer over	left: W12-APP2 removed `one_project_s_source_vanishing_takes_only_its_own_knowledge_and_hands_the_live_pointer_over` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
 guard: a project whose Core is NOT installed gets no other project's installation	multi_project_test::guard_a_project_whose_core_is_not_installed_gets_no_other_project_s_installation
 promotes a cached source to the installation when the project now resolves it, with no content change	multi_project_test::promotes_a_cached_source_to_the_installation_when_the_project_now_resolves_it_with_no_content_change
 corrects a legacy row wrongly stamped local back to the cache it really is	multi_project_test::corrects_a_legacy_row_wrongly_stamped_local_back_to_the_cache_it_really_is
@@ -164,14 +164,14 @@ stores a new snapshot when the API changed but version and git HEAD did not	sync
 still skips an identical package, and the skip line names what it compared	sync_pipeline_test::still_skips_an_identical_package_and_the_skip_line_names_what_it_compared
 the schema provider singleton serves the newly synced base classes	sync_pipeline_test::the_schema_provider_singleton_serves_the_newly_synced_base_classes
 notifies registered listeners so the prompt generator can drop its memo	sync_pipeline_test::notifies_registered_listeners_so_the_prompt_generator_can_drop_its_memo
-hands chokidar a function matcher that ignores node_modules/.git/bin/obj and keeps Runtime .cs	sync_pipeline_test::hands_chokidar_a_function_matcher_that_ignores_node_modules_git_bin_obj_and_keeps_runtime_cs
-syncs an edit that arrived during an in-flight flush on the next flush	sync_pipeline_test::syncs_an_edit_that_arrived_during_an_in_flight_flush_on_the_next_flush
-subscribes the same handler to change, add and unlink (audit U3)	sync_pipeline_test::subscribes_the_same_handler_to_change_add_and_unlink_audit_u3
-an added Runtime file, and an unlinked one, each re-extract the package (audit U3; real syncPackage)	sync_pipeline_test::an_added_runtime_file_and_an_unlinked_one_each_re_extract_the_package_audit_u3_real_sync_package
-a package whose directory is gone stops being served: snapshot dropped, readers invalidated, logged	sync_pipeline_test::a_package_whose_directory_is_gone_stops_being_served_snapshot_dropped_readers_invalidated_logged
-guard: a package that comes back after being dropped is extracted and stored again, not skipped as identical	sync_pipeline_test::guard_a_package_that_comes_back_after_being_dropped_is_extracted_and_stored_again_not_skipped_as_identical
-guard: an add or unlink outside every package schedules nothing (audit U3)	sync_pipeline_test::guard_an_add_or_unlink_outside_every_package_schedules_nothing_audit_u3
-does not re-sync a package no event touched	sync_pipeline_test::does_not_re_sync_a_package_no_event_touched
+hands chokidar a function matcher that ignores node_modules/.git/bin/obj and keeps Runtime .cs	left: W12-APP2 removed `hands_chokidar_a_function_matcher_that_ignores_node_modules_git_bin_obj_and_keeps_runtime_cs` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+syncs an edit that arrived during an in-flight flush on the next flush	left: W12-APP2 removed `syncs_an_edit_that_arrived_during_an_in_flight_flush_on_the_next_flush` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+subscribes the same handler to change, add and unlink (audit U3)	left: W12-APP2 removed `subscribes_the_same_handler_to_change_add_and_unlink_audit_u3` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+an added Runtime file, and an unlinked one, each re-extract the package (audit U3; real syncPackage)	left: W12-APP2 removed `an_added_runtime_file_and_an_unlinked_one_each_re_extract_the_package_audit_u3_real_sync_package` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+a package whose directory is gone stops being served: snapshot dropped, readers invalidated, logged	left: W12-APP2 removed `a_package_whose_directory_is_gone_stops_being_served_snapshot_dropped_readers_invalidated_logged` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+guard: a package that comes back after being dropped is extracted and stored again, not skipped as identical	left: W12-APP2 removed `guard_a_package_that_comes_back_after_being_dropped_is_extracted_and_stored_again_not_skipped_as_identical` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+guard: an add or unlink outside every package schedules nothing (audit U3)	left: W12-APP2 removed `guard_an_add_or_unlink_outside_every_package_schedules_nothing_audit_u3` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
+does not re-sync a package no event touched	left: W12-APP2 removed `does_not_re_sync_a_package_no_event_touched` with the package watcher, which no configuration can turn on (strada.frameworkSync is set nowhere)
 
 # src/intelligence/framework/generator-preference.test.ts
 tells the agent to call the generators instead of writing files by hand	prompt_test::tells_the_agent_to_call_the_generators_instead_of_writing_files_by_hand

@@ -17,26 +17,8 @@ use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_js::json::Value;
 use sb_log::{create_logger, get_logger};
 use sb_replay::TempDir;
-use sb_rt::Task;
 
 /// Nothing here starts a watcher.
-struct NoWatch;
-
-impl WatchFactory for NoWatch {
-    fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
-        struct Closed;
-        impl PackageWatcher for Closed {
-            fn on(&self, _: &str, _: Rc<dyn Fn(&str)>) {}
-            fn close(&self) -> Task<()> {
-                let done = Task::pending();
-                done.settle(());
-                done
-            }
-        }
-        Rc::new(Closed)
-    }
-}
-
 /// The logger of this binary; a test reads only the lines that name its own folder.
 fn logging() {
     static MADE: OnceLock<()> = OnceLock::new();
@@ -77,8 +59,6 @@ namespace Strada.Core.ECS
 fn make_config() -> FrameworkSyncConfig {
     FrameworkSyncConfig {
         boot_sync: true,
-        watch_enabled: false,
-        watch_debounce_ms: 50.0,
         git_fallback_enabled: false,
         git_cache_dir: std::env::temp_dir()
             .join("unused-framework-cache")
@@ -124,13 +104,7 @@ fn pipeline(
     core: Option<&str>,
     project_root: Option<&str>,
 ) -> FrameworkSyncPipeline {
-    FrameworkSyncPipeline::new(
-        Rc::clone(store),
-        config,
-        make_deps(core),
-        project_root,
-        Rc::new(NoWatch),
-    )
+    FrameworkSyncPipeline::new(Rc::clone(store), config, make_deps(core), project_root)
 }
 
 async fn boot(p: &FrameworkSyncPipeline) -> FrameworkSyncResult {
@@ -305,44 +279,6 @@ fn guard_a_package_this_project_has_no_source_for_is_still_served_from_a_clone_l
         let section = section_of(&t.store, &pipe_a);
         assert!(section.contains("`InventoryModule`"));
         assert!(section.contains("from a cached clone, not installed here"));
-    });
-}
-
-#[test]
-fn one_project_s_source_vanishing_takes_only_its_own_knowledge_and_hands_the_live_pointer_over() {
-    two_projects(async |t| {
-        let pipe_a = pipeline(&t.store, make_config(), Some(&t.project_a), None);
-        let pipe_b = pipeline(&t.store, make_config(), Some(&t.project_b), None);
-        boot(&pipe_b).await;
-        boot(&pipe_a).await;
-        // A synced last, so the package-wide live pointer names A's tree.
-        assert_eq!(live_path(&t.store), Some(t.project_a.clone()));
-
-        std::fs::remove_dir_all(&t.project_a).unwrap();
-        let gone = pipe_a
-            .clone()
-            .sync_package("core".to_owned())
-            .await
-            .unwrap();
-        assert_eq!(gone, None);
-
-        // A's knowledge and bookkeeping are gone…
-        let latest = |path: &str| t.store.get_latest_snapshot("core", Some(path)).unwrap();
-        assert_eq!(latest(&t.project_a), None);
-        assert_eq!(
-            t.store.get_source_metadata("core", &t.project_a).unwrap(),
-            None
-        );
-        // …B keeps its own, and the installation pointer is handed to it.
-        assert_eq!(
-            class_names(&latest(&t.project_b).unwrap()),
-            strings(&["SystemBase", "NetworkSystemBase"])
-        );
-        assert_eq!(live_path(&t.store), Some(t.project_b.clone()));
-        assert_eq!(
-            bases(&provider(&t.store, Some(pipe_b.get_source_binding()))),
-            strings(&["SystemBase", "NetworkSystemBase"])
-        );
     });
 }
 

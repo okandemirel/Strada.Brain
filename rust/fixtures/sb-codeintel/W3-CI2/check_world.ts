@@ -114,18 +114,18 @@ const worlds = [
   { name: "bindings and pointers", files: { "a/A.cs": "class A {}", "b/B.cs": "class B {}" }, steps: [
     ["extract", "core", "a", "local"], ["stamp", 10], ["store", "(unattributed)"], ["project", "core", "p", { core: "$T/a" }], ["store", "p"], ["project", "core", "(unattributed)", { core: "$T/a" }], ["project", "core", "", { core: "" }],
     ["extract", "core", "b", "git-clone"], ["stamp", 11], ["store", null], ["store", "p"], ["project", "core", "p", { core: "$T/a" }], ["latest", "core", null], ["latest", "core", ""], ["livePath", "core"], ["dump"],
-    ["delete", "core", "$T/a"], ["livePath", "core"], ["meta", "core"], ["dump"], ["delete", "core", "$T/b"], ["delete", "core", "$T/b"], ["dump"],
+    ["livePath", "core"], ["meta", "core"], ["dump"], ["dump"],
     ["extract", "core", "a", "local"], ["stamp", 0], ["store", ""], ["needs", "core", null, null, null, "$T/a"], ["needs", "core", "1", "2", "3", "$T/a"], ["stamp", 5], ["store", "p"], ["prune", 1.5], ["dump"], ["prune", 1], ["prune", -1], ["prune", 0], ["dump"], ["livePath", "core"], ["latest", "core", null]] },
   { name: "rows the store did not write", files: { "a/A.cs": "class A {}" }, steps: [
     ["extract", "core", "a", "local"], ["stamp", 10], ["store", "p"], ["sql", "UPDATE framework_source_metadata SET last_sync_at = NULL", []], ["needs", "core", null, null, null, "$T/a"], ["sourceMeta", "core", "$T/a"],
     ["sql", "UPDATE framework_metadata SET last_content_hash = NULL, last_version = 5, last_git_hash = ''", []], ["needs", "core", "5", null, null, null], ["needs", "core", 5, null, null, null], ["needs", "core", "5", "x", null, null], ["needs", "core", "5", null, "h", null], ["needs", "core", null, "x", "", null], ["meta", "core"],
-    ["sql", "UPDATE framework_live_source SET source_path = ''", []], ["livePath", "core"], ["latest", "core", null], ["delete", "core", ""], ["livePath", "core"], ["latest", "core", null],
+    ["sql", "UPDATE framework_live_source SET source_path = ''", []], ["livePath", "core"], ["latest", "core", null], ["livePath", "core"], ["latest", "core", null],
     ["sql", "UPDATE framework_snapshots SET source_origin = 'elsewhere', source_language = '', extracted_at = 2.5", []], ["latest", "core", null], ["prompt", null, null], ["project", "core", "none", {}],
     ["sql", "UPDATE framework_project_source SET source_origin = 'odd'", []], ["project", "core", "p", { core: "$T/a" }], ["prompt", null, ["p", { core: "$T/a" }]], ["dump"]] },
   ...([["object", { version: { a: 1 } }], ["number", { version: 1.5 }], ["five", 5], ["null", null], ["list", []], ["text", "\"x\""]] as [string, any][]).map(([name, json]) => ({
     name: `stored JSON: ${name}`, files: {}, steps: [row("core", json?.version ? { packageName: "P", namespaces: ["N"], ...json } : json, 5, "/p", "local"), ["latest", "core", null], ["prompt", null, null], ["schema", null]],
   })),
-  { name: "a store that is closed", files: { "a/A.cs": "class A {}" }, steps: [["extract", "core", "a", "local"], ["stamp", 10], ["store", "p"], ["close"], ["store", "p"], ["latest", "core", null], ["latest", "core", "/x"], ["project", "core", "p", {}], ["livePath", "core"], ["meta", "core"], ["sourceMeta", "core", "/x"], ["needs", "core", null, null, null, null], ["prune", 1], ["delete", "core", "$T/a"], ["prompt", null, null], ["schema", null], ["close"]] },
+  { name: "a store that is closed", files: { "a/A.cs": "class A {}" }, steps: [["extract", "core", "a", "local"], ["stamp", 10], ["store", "p"], ["close"], ["store", "p"], ["latest", "core", null], ["latest", "core", "/x"], ["project", "core", "p", {}], ["livePath", "core"], ["meta", "core"], ["sourceMeta", "core", "/x"], ["needs", "core", null, null, null, null], ["prune", 1], ["prompt", null, null], ["schema", null], ["close"]] },
   { name: "databases that do not open", files: { file: "x", garbage: "x".repeat(5000), empty: "", "folder/x": "", link: "->folder" }, steps: ["file/k.db", "garbage", "empty", "folder", "new/deep/k.db", "link/k.db", "folder/../folder/k2.db"].map((p) => ["open", `$T/${p}`]) },
 ];
 

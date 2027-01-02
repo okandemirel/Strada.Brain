@@ -92,7 +92,7 @@ export function worlds(seed?: number) {
     }
     steps.push(["prompt", null, null], ["prompt", null, ["projectA", PATHS]], ["prompt", pick([2000, 3000, 500]), ["projectB", {}]], ["prompt", pick([100, 2500]), null]);
     steps.push(["schema", null], ["schema", ["projectA", pick([PATHS, {}])]], ["dump"]);
-    steps.push(["prune", pick([1, 0, 5])], ["dump"], ["delete", "core", "$T/core"], ["livePath", "core"], ["latest", "core", null], ["dump"]);
+    steps.push(["prune", pick([1, 0, 5])], ["dump"], ["livePath", "core"], ["latest", "core", null], ["dump"]);
     out.push({ name: `world ${w}`, files, steps });
   }
   return out;

@@ -2,7 +2,6 @@
 
 mod net;
 mod signals;
-mod watch;
 
 use std::rc::Rc;
 
@@ -37,7 +36,6 @@ use sb_unity::agents::tools::strada::module_folders::NodeFs;
 
 pub use net::ProductRegistryFetch;
 pub use signals::{ProductSignals, kill_self};
-pub use watch::ProductWatchFactory;
 
 use super::host::BootHost;
 use crate::core::bootstrap_channels::{ChannelHost, DashboardHost};
@@ -263,7 +261,6 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         ops_servers: Rc::new(default_ops_servers(shared)),
         tool_host,
         layout_fs: Rc::new(NodeFs),
-        watch: Rc::new(ProductWatchFactory),
         db,
         obsidian_transport: Rc::new(NetTransport(obsidian_http)),
         create_skill_manager,

@@ -122,8 +122,6 @@ pub struct FrameworkPackageConfig {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameworkSyncConfig {
     pub boot_sync: bool,
-    pub watch_enabled: bool,
-    pub watch_debounce_ms: f64,
     pub git_fallback_enabled: bool,
     pub git_cache_dir: String,
     pub git_cache_max_age_ms: f64,

@@ -267,11 +267,6 @@ impl World {
                     .map_err(|e| fail(&e))?;
                 Value::Null
             }
-            "delete" => number(
-                store
-                    .delete_source(&text(&arg(0)), &self.at(&text(&arg(1))))
-                    .map_err(|e| fail(&e))? as f64,
-            ),
             "sql" => {
                 let path = format!("{}/db/knowledge.db", self.root);
                 let c = sb_sqlite::open_existing_database(&path, false).unwrap();

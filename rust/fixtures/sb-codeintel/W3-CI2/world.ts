@@ -79,7 +79,6 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
           case "sourceMeta": return store.getSourceMetadata(a[0], at(a[1]));
           case "needs": return store.needsSync(a[0], a[1], a[2], a[3], a[4] === null ? undefined : at(a[4]));
           case "prune": store.pruneHistory(a[0]); return null;
-          case "delete": return store.deleteSource(a[0], at(a[1]));
           case "close": store.close(); return null;
           case "open": { const other = new FrameworkKnowledgeStore(at(a[0])); try { other.initialize(); return null; } finally { other.close(); } }
           case "dump": return dump(dbPath);

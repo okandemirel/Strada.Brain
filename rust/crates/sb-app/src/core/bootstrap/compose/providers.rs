@@ -270,7 +270,6 @@ pub async fn compose_providers(
         default_git_cache_dir: sb_rt::common::strada_home_entry::resolve_strada_home_entry(&[
             "framework-cache",
         ]),
-        watch: host.watch.clone(),
         disposables: disposables.clone(),
         logger,
     });

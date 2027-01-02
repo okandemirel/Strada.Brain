@@ -9,22 +9,11 @@ use std::rc::Rc;
 
 use sb_app::core::bootstrap::framework_sync::*;
 use sb_app::core::bootstrap_wiring::BootstrapDisposables;
-use sb_codeintel::intelligence::framework::framework_sync_pipeline::{
-    PackageWatcher, WatchFactory,
-};
 use sb_config::config::config_types::Config;
 use sb_config::config::config_types::types::strada::FrameworkSyncConfig;
 use sb_config::config::strada_deps::{DepsHost, check_strada_deps};
 use sb_sqlite::Db;
 use w10_boot1b_support::{TempDir, config, logger};
-
-struct NoWatch;
-
-impl WatchFactory for NoWatch {
-    fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
-        unreachable!("the watcher is off")
-    }
-}
 
 fn configured(home: &TempDir) -> Config {
     let mut c = config(&[]);
@@ -67,7 +56,6 @@ fn run(block_the_database: bool) -> (usize, Vec<String>, usize) {
             strada_deps,
             db: Db::spawn().unwrap(),
             default_git_cache_dir: home.join("cache"),
-            watch: Rc::new(NoWatch),
             disposables: disposables.clone(),
             logger: log,
         });

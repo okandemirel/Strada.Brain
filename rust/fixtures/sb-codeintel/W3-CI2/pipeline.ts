@@ -1,4 +1,4 @@
-// Records the sync pipeline of the original: boot, on demand, watch events and drops, with the
+// Records the sync pipeline of the original: boot and stop, with the
 // reports, what was logged and what the store holds.
 import { spawnSync } from "node:child_process";
 if (process.env.UV_THREADPOOL_SIZE !== "1") {
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { FrameworkKnowledgeStore } from "../../../../src/intelligence/framework/framework-knowledge-store.js";
-import { FrameworkSyncPipeline, isFrameworkWatchIgnored } from "../../../../src/intelligence/framework/framework-sync-pipeline.js";
+import { FrameworkSyncPipeline } from "../../../../src/intelligence/framework/framework-sync-pipeline.js";
 import { createLogger, getLogRingBuffer } from "../../../../src/utils/logger.js";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { disk, fakeGit, write } from "./fake.js";
@@ -32,14 +32,9 @@ type World = { name: string; files: Record<string, string>; deps: Record<string,
 const DAY = 86_400_000;
 const worlds: World[] = [
   { name: "boot twice, edit, boot", files: all, deps: PATHS, steps: [["boot"], ["dump"], ["boot"], ["write", "core/Runtime/B.cs", cls("Beta")], ["boot"], ["write", "core/Runtime/A.cs", cls("Alpha", "JobSystemBase")], ["remove", "core/Runtime/B.cs"], ["boot"], ["dump"]] },
-  { name: "nothing available", files: {}, deps: NONE, steps: [["boot"], ["sync", "core"], ["sync", "other"], ["dump"]] },
+  { name: "nothing available", files: {}, deps: NONE, steps: [["boot"], ["dump"]] },
   { name: "a source that does not extract", files: { "file": "x", ...modules("modules") }, deps: { core: "$T/absent", modules: "$T/modules", mcp: "$T/file" }, steps: [["boot"], ["dump"]] },
-  { name: "sync, drop and listeners", files: all, deps: PATHS, steps: [["listen", "a"], ["listen", "boom"], ["listen", "b"], ["sync", "core"], ["write", "core/Runtime/B.cs", cls("Beta")], ["sync", "core"], ["sync", "mcp"], ["unlisten", "a"], ["remove", "core"], ["sync", "core"], ["sync", "core"], ["dump"]] },
-  { name: "events and flushes", files: all, deps: PATHS, config: { watchDebounceMs: 100000 }, steps: [["event", "$T/core/Runtime/A.cs"], ["event", "$T/elsewhere/x.cs"], ["event", "$T/core/Runtime/A.cs"], ["event", "$T/mcp/src/tools/t.ts"], ["flush"], ["flush"], ["event", "$T/modules/M.cs"], ["remove", "modules"], ["flush"], ["stop"], ["dump"]] },
-  { name: "a flush from the debounce", files: all, deps: PATHS, config: { watchDebounceMs: 5 }, steps: [["event", "$T/core/Runtime/A.cs"], ["event", "$T/core/Runtime/A.cs"], ["sleep", 80], ["event", "$T/mcp/a.ts"], ["sleep", 80], ["stop"], ["dump"]] },
-  { name: "a flush that fails", files: { ...all }, deps: PATHS, config: { watchDebounceMs: 100000 }, steps: [["write", "plain", "x"], ["depend", "core", "$T/plain"], ["event", "$T/plain"], ["flush"], ["stop"]] },
-  { name: "no debounce to stop", files: all, deps: PATHS, config: { watchEnabled: false }, steps: [["watch"], ["stop"], ["stop"]] },
-  { name: "nothing to watch", files: {}, deps: NONE, steps: [["watch"], ["stop"]] },
+  { name: "sync, drop and listeners", files: all, deps: PATHS, steps: [["listen", "a"], ["listen", "boom"], ["listen", "b"], ["write", "core/Runtime/B.cs", cls("Beta")], ["unlisten", "a"], ["remove", "core"], ["dump"]] },
   { name: "fallback clones", files: repos, deps: NONE, config: { gitFallbackEnabled: true }, steps: [["boot"], ["dump"], ["boot"], ["age", "cache/core", 2 * DAY], ["write", "repos/Strada.Core/Runtime/C.cs", cls("Gamma")], ["boot"], ["age", "cache/modules", 2 * DAY], ["remove", "repos/Strada.Modules"], ["boot"], ["age", "cache/mcp", DAY / 2], ["boot"], ["dump"]] },
   { name: "offline fallback", files: {}, deps: NONE, config: { gitFallbackEnabled: true }, steps: [["boot"], ["dump"]] },
   { name: "a clone that becomes the install", files: { ...repos, ...core("core") }, deps: NONE, config: { gitFallbackEnabled: true }, steps: [["boot"], ["depend", "core", "$T/cache/core"], ["boot"], ["dump"], ["depend", "core", null], ["boot"], ["dump"]] },
@@ -80,12 +75,7 @@ async function world(w: World): Promise<unknown[]> {
     try {
       if (disk(real, op, a)) out = null;
       else if (op === "boot") out = (await pipeline.bootSync()).reports;
-      else if (op === "sync") out = await pipeline.syncPackage(a[0]);
-      else if (op === "watch") out = (await pipeline.startWatcher()) ?? null;
-      else if (op === "event") out = pipeline.handleWatchEvent(at(a[0])!) ?? null;
-      else if (op === "flush") out = (await pipeline.flushPendingSync()) ?? null;
       else if (op === "stop") out = (await pipeline.stop()) ?? null;
-      else if (op === "sleep") out = await new Promise((done) => setTimeout(() => done(null), a[0]));
       else if (op === "depend") {
         // A later boot of the program: a new pipeline over what the scan found then.
         await pipeline.stop();
@@ -127,6 +117,4 @@ async function world(w: World): Promise<unknown[]> {
 for (const w of (globalThis as any).checkWorlds ?? worlds) {
   await record.caseAsync(w.name, "world", { files: w.files, deps: w.deps, config: w.config ?? {}, ...(w.noGit ? { noGit: true } : {}), steps: w.steps }, () => world(w));
 }
-record.case("watch ignores", "ignored", ["/a/node_modules/x", "/a/.git", ".git/x", "a\\bin\\b", "/a/bin.cs", "/a/Binding/x", "/a/obj", "obj", "/a/objects", "", "/node_modules"], () =>
-  ["/a/node_modules/x", "/a/.git", ".git/x", "a\\bin\\b", "/a/bin.cs", "/a/Binding/x", "/a/obj", "obj", "/a/objects", "", "/node_modules"].map(isFrameworkWatchIgnored));
 record.write();

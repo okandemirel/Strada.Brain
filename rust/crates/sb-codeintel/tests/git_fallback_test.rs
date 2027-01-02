@@ -25,7 +25,6 @@ use sb_config::config::strada_deps::StradaDepsStatus;
 #[cfg(unix)]
 use sb_replay::TempDir;
 #[cfg(unix)]
-use sb_rt::Task;
 
 /// A clone takes a while, then fails, or writes a Core-shaped tree when the folder above the
 /// cache says so. Each one that ends is noted there.
@@ -46,24 +45,6 @@ printf fresh > "$dest/MARKER"
 "#;
 
 #[cfg(unix)]
-struct NoWatch;
-
-#[cfg(unix)]
-impl WatchFactory for NoWatch {
-    fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
-        struct Closed;
-        impl PackageWatcher for Closed {
-            fn on(&self, _: &str, _: Rc<dyn Fn(&str)>) {}
-            fn close(&self) -> Task<()> {
-                let done = Task::pending();
-                done.settle(());
-                done
-            }
-        }
-        Rc::new(Closed)
-    }
-}
-
 #[cfg(unix)]
 struct Setup {
     _dir: TempDir,
@@ -95,8 +76,6 @@ impl Setup {
         let store = open_store(&format!("{}/framework-knowledge.db", self.root));
         let config = FrameworkSyncConfig {
             boot_sync: true,
-            watch_enabled: false,
-            watch_debounce_ms: 50.0,
             git_fallback_enabled: true,
             git_cache_dir: format!("{}/cache", self.root),
             // Every cache is stale: a re-clone is attempted.
@@ -109,7 +88,6 @@ impl Setup {
             config,
             StradaDepsStatus::default(),
             Some(&project),
-            Rc::new(NoWatch),
         );
         (pipeline, store)
     }

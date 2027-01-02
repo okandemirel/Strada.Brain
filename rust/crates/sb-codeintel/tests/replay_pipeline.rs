@@ -18,28 +18,10 @@ use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_js::json::Value;
 use sb_log::{create_logger, get_logger};
 use sb_replay::{Outcome, TempDir, object};
-use sb_rt::Task;
 use sb_sqlite::Db;
 use world::*;
 
 /// Nothing here starts a watcher.
-struct NoWatch;
-
-impl WatchFactory for NoWatch {
-    fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
-        struct Closed;
-        impl PackageWatcher for Closed {
-            fn on(&self, _: &str, _: Rc<dyn Fn(&str)>) {}
-            fn close(&self) -> Task<()> {
-                let done = Task::pending();
-                done.settle(());
-                done
-            }
-        }
-        Rc::new(Closed)
-    }
-}
-
 const DAY: f64 = 86_400_000.0;
 
 /// `"validatedAt"` and the times a run stamped, as the recorder masks them.
@@ -125,8 +107,6 @@ fn run_steps(input: &Value) -> Value {
     let setting = |k: &str| input.get("config").and_then(|c| c.get(k));
     let config = FrameworkSyncConfig {
         boot_sync: true,
-        watch_enabled: setting("watchEnabled") != Some(&b(false)),
-        watch_debounce_ms: setting("watchDebounceMs").map_or(100_000.0, sb_replay::to_number),
         git_fallback_enabled: setting("gitFallbackEnabled") == Some(&b(true)),
         git_cache_dir: format!("{root}/cache"),
         git_cache_max_age_ms: setting("gitCacheMaxAgeMs").map_or(DAY, sb_replay::to_number),
@@ -152,7 +132,6 @@ fn run_steps(input: &Value) -> Value {
                 config.clone(),
                 deps.clone(),
                 Some(&project),
-                Rc::new(NoWatch),
             )
         };
         let mut pipeline = make(&deps);
@@ -174,28 +153,8 @@ fn run_steps(input: &Value) -> Value {
                         Ok(result) => list(result.reports.iter().map(report)),
                         Err(e) => object([("err", s(&e.to_string()))]),
                     },
-                    "sync" => match pipeline.clone().sync_package(text(&arg(0))).await {
-                        Ok(found) => found.as_ref().map_or(Value::Null, report),
-                        Err(e) => object([("err", s(&e.to_string()))]),
-                    },
-                    "watch" => {
-                        pipeline.clone().start_watcher().await;
-                        Value::Null
-                    }
-                    "event" => {
-                        pipeline.handle_watch_event(&at(&arg(0)).unwrap());
-                        Value::Null
-                    }
-                    "flush" => {
-                        pipeline.clone().flush_pending_sync().await;
-                        Value::Null
-                    }
                     "stop" => {
                         pipeline.clone().stop().await;
-                        Value::Null
-                    }
-                    "sleep" => {
-                        sb_rt::sleep(sb_replay::to_number(&arg(0))).await;
                         Value::Null
                     }
                     "depend" => {
@@ -269,13 +228,6 @@ fn the_pipeline_replays() {
     create_logger("debug", &logs.join("w3ci2p.log")).unwrap();
     for file in ["pipeline.json", "check_pipeline.json"] {
         replay_worlds(&fixtures().join(file), |case| {
-            if case.op == "ignored" {
-                return Outcome::ok(list(
-                    array(&case.input)
-                        .iter()
-                        .map(|p| b(is_framework_watch_ignored(&text(p)))),
-                ));
-            }
             Outcome::ok(run_world(&case.input))
         });
     }

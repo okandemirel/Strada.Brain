@@ -2,17 +2,15 @@
 
 #![allow(clippy::unwrap_used, clippy::disallowed_methods, clippy::string_slice)]
 
-use std::cell::RefCell;
 use std::io::{Read as _, Write as _};
 use std::rc::Rc;
 
 use sb_app::core::bootstrap::compose::product::{
-    HostOptions, ProductRegistryFetch, ProductSignals, ProductWatchFactory, product_host,
+    HostOptions, ProductRegistryFetch, ProductSignals, product_host,
 };
 use sb_app::core::shutdown_handlers::ShutdownProcess as _;
 use sb_app::core::shutdown_handlers::system::SystemProcess;
 use sb_channels::channels::cli::repl::ProcessSignals as _;
-use sb_codeintel::intelligence::framework::framework_sync_pipeline::WatchFactory as _;
 use sb_extensions::skills::skill_registry_client::RegistryFetch as _;
 use sb_log::runtime_paths::Env;
 use sb_net::net::Client;
@@ -103,52 +101,6 @@ fn the_platform_objects_read_the_launchers_environment() {
     .unwrap();
 }
 
-#[test]
-fn the_package_watcher_reports_what_changes_and_stops_when_closed() {
-    let folder = sb_replay::TempDir::new().unwrap();
-    let root = std::path::PathBuf::from(folder.join(""))
-        .canonicalize()
-        .unwrap();
-    sb_rt::run(async move {
-        let watcher = ProductWatchFactory.watch(
-            &[root.to_str().unwrap().to_owned()],
-            |path| path.ends_with(".meta"),
-            true,
-            true,
-        );
-        let seen = Rc::new(RefCell::new(Vec::new()));
-        for event in ["add", "change", "unlink"] {
-            let seen = seen.clone();
-            watcher.on(
-                event,
-                Rc::new(move |path: &str| {
-                    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
-                    seen.borrow_mut().push(format!("{event} {name}"));
-                }),
-            );
-        }
-        sb_rt::sleep(500.0).await;
-        std::fs::write(root.join("A.meta"), "x").unwrap();
-        // A write before the watcher is ready belongs to its initial scan: write again until
-        // one is reported.
-        for round in 0..600 {
-            std::fs::write(root.join("B.cs"), "x".repeat(round + 1)).unwrap();
-            sb_rt::sleep(200.0).await;
-            if !seen.borrow().is_empty() {
-                break;
-            }
-        }
-        assert!(seen.borrow().iter().all(|s| s.ends_with(" B.cs")));
-        assert!(!seen.borrow().is_empty());
-        assert!(!seen.borrow().iter().any(|s| s.ends_with("A.meta")));
-        watcher.close().await;
-        Ok::<(), String>(())
-    })
-    .unwrap()
-    .unwrap();
-}
-
-/// The registry's fetch against a local sink.
 #[test]
 fn the_registry_fetch_gives_status_text_and_body() {
     let sink = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();

@@ -8,9 +8,7 @@ use sb_agent::agents::orchestrator::FrameworkKnowledge;
 use sb_codeintel::intelligence::framework::framework_prompt_generator::FrameworkPromptGenerator;
 use sb_codeintel::intelligence::framework::framework_schema_provider::initialize_framework_schema_provider;
 use sb_codeintel::intelligence::framework::framework_store::FrameworkKnowledgeStore;
-use sb_codeintel::intelligence::framework::framework_sync_pipeline::{
-    FrameworkSyncPipeline, WatchFactory,
-};
+use sb_codeintel::intelligence::framework::framework_sync_pipeline::FrameworkSyncPipeline;
 use sb_codeintel::intelligence::framework::framework_types::FrameworkSyncConfig;
 use sb_config::config::config_types::Config;
 use sb_config::config::strada_deps::StradaDepsStatus;
@@ -45,7 +43,6 @@ pub struct FrameworkSyncParams {
     pub db: Db,
     /// `resolveStradaHomeEntry("framework-cache")`.
     pub default_git_cache_dir: String,
-    pub watch: Rc<dyn WatchFactory>,
     pub disposables: Rc<BootstrapDisposables>,
     pub logger: &'static Logger,
 }
@@ -54,8 +51,6 @@ fn sync_config(config: &Config, default_git_cache_dir: String) -> FrameworkSyncC
     let set = config.strada.framework_sync.clone().unwrap_or_default();
     FrameworkSyncConfig {
         boot_sync: set.boot_sync.unwrap_or(true),
-        watch_enabled: set.watch_enabled.unwrap_or(false),
-        watch_debounce_ms: set.watch_debounce_ms.unwrap_or(2000.0),
         git_fallback_enabled: set.git_fallback_enabled.unwrap_or(true),
         git_cache_dir: set.git_cache_dir.unwrap_or(default_git_cache_dir),
         git_cache_max_age_ms: set
@@ -124,7 +119,6 @@ async fn run_sync(
         config,
         params.strada_deps.clone(),
         Some(params.config.unity_project_path.as_str()),
-        params.watch.clone(),
     );
     *sync.pipeline.borrow_mut() = Some(pipeline);
     let held = sync.pipeline.clone();

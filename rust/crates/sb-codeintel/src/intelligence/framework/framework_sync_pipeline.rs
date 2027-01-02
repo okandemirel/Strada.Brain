@@ -1,8 +1,6 @@
-//! `intelligence/framework/framework-sync-pipeline.ts`: the boot sync, the watcher and the git
-//! fallback.
+//! `intelligence/framework/framework-sync-pipeline.ts`: the boot sync and the git fallback.
 //!
-//! The file watcher of the original is chokidar, which has no port in these crates: the caller
-//! passes one in as [`WatchFactory`].
+//! The watcher of the original is behind a setting no configuration can set, and is not ported.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,13 +10,13 @@ use sb_config::config::strada_deps::StradaDepsStatus;
 use sb_js::{len16, slice16};
 use sb_log::get_logger_safe;
 use sb_proc::host::{ExecFileOptions, SystemHost, exec_file};
-use sb_rt::{Task, TimerHandle, date_now, set_timeout, start, yield_now};
+use sb_rt::{Task, date_now, start, yield_now};
 
 use super::framework_drift::{format_framework_drift_report, validate_framework_drift};
 use super::framework_extractor_csharp::shown;
 use super::framework_extractor_factory::create_extractor;
 use super::framework_files::{remove_dir, rename};
-use super::framework_package_configs::{framework_package_config, framework_package_configs};
+use super::framework_package_configs::framework_package_configs;
 use super::framework_schema_provider::get_framework_schema_provider;
 use super::framework_store::{FrameworkKnowledgeStore, StoreError, compute_snapshot_fingerprint};
 use super::framework_types::{
@@ -30,25 +28,6 @@ use crate::agents::tools::unity::meta_file_utils::cwd;
 
 /// What a listener for stored snapshots throws is its message.
 pub type SnapshotStoredListener = Rc<dyn Fn(&str) -> Result<(), String>>;
-
-/// A running watcher.
-pub trait PackageWatcher {
-    /// `watcher.on(event, listener)`; the listener is given the path.
-    fn on(&self, event: &str, listener: Rc<dyn Fn(&str)>);
-    /// `watcher.close()`.
-    fn close(&self) -> Task<()>;
-}
-
-/// `chokidar.watch(paths, { ignored, persistent, ignoreInitial })`.
-pub trait WatchFactory {
-    fn watch(
-        &self,
-        paths: &[String],
-        ignored: fn(&str) -> bool,
-        persistent: bool,
-        ignore_initial: bool,
-    ) -> Rc<dyn PackageWatcher>;
-}
 
 /// The source path a project has for a package, from its dependency scan.
 pub fn resolve_deps_source_path(deps: &StradaDepsStatus, package_id: &str) -> Option<String> {
@@ -67,12 +46,6 @@ pub fn framework_project_id(project_root: &str) -> String {
         Ok(real) => real,
         Err(_) => sb_js::path::resolve(&[project_root], cwd),
     }
-}
-
-/// Folders the watcher never goes into: whole segments only.
-pub fn is_framework_watch_ignored(path: &str) -> bool {
-    path.split(['/', '\\'])
-        .any(|segment| matches!(segment, "node_modules" | ".git" | "bin" | "obj"))
 }
 
 /// Git without blocking: rejects with the message of a failed run.
@@ -110,15 +83,10 @@ fn run_git(args: Vec<String>) -> Task<Result<(), String>> {
 }
 
 struct State {
-    watcher: Option<Rc<dyn PackageWatcher>>,
     listeners: Vec<(u64, SnapshotStoredListener)>,
     next_listener: u64,
-    /// The packages marked for the next flush, in the order they were marked.
-    pending: Vec<&'static str>,
-    debounce: Option<TimerHandle>,
     /// The path each package was last synced from in this process.
     synced: Vec<(String, String)>,
-    flush_chain: Option<Task<()>>,
 }
 
 struct Inner {
@@ -127,7 +95,6 @@ struct Inner {
     deps: StradaDepsStatus,
     /// Whose sync this is: every per-project row is keyed by it.
     project_id: String,
-    watch: Rc<dyn WatchFactory>,
     state: RefCell<State>,
 }
 
@@ -154,7 +121,6 @@ impl FrameworkSyncPipeline {
         config: FrameworkSyncConfig,
         deps: StradaDepsStatus,
         project_root: Option<&str>,
-        watch: Rc<dyn WatchFactory>,
     ) -> Self {
         let project_id = framework_project_id(&project_root.map_or_else(cwd, str::to_owned));
         Self(Rc::new(Inner {
@@ -162,15 +128,10 @@ impl FrameworkSyncPipeline {
             config,
             deps,
             project_id,
-            watch,
             state: RefCell::new(State {
-                watcher: None,
                 listeners: Vec::new(),
                 next_listener: 0,
-                pending: Vec::new(),
-                debounce: None,
                 synced: Vec::new(),
-                flush_chain: None,
             }),
         }))
     }
@@ -415,193 +376,13 @@ impl FrameworkSyncPipeline {
         Ok(())
     }
 
-    /// Starts the file watcher for incremental updates.
-    pub async fn start_watcher(self) {
-        if !self.0.config.watch_enabled {
-            return;
-        }
-        let watched: Vec<String> = framework_package_configs()
-            .iter()
-            .filter_map(|c| self.resolve_source_path(&c.package_id))
-            .filter(|p| !p.is_empty())
-            .collect();
-        if watched.is_empty() {
-            return;
-        }
-        let logger = get_logger_safe();
-        // `await import("chokidar")`.
-        yield_now().await;
-
-        let watcher = self
-            .0
-            .watch
-            .watch(&watched, is_framework_watch_ignored, true, true);
-        self.0.state.borrow_mut().watcher = Some(Rc::clone(&watcher));
-
-        let inner = Rc::downgrade(&self.0);
-        let on_event: Rc<dyn Fn(&str)> = Rc::new(move |path| {
-            if let Some(inner) = inner.upgrade() {
-                Self(inner).handle_watch_event(path);
-            }
-        });
-        for event in ["change", "add", "unlink"] {
-            watcher.on(event, Rc::clone(&on_event));
-        }
-
-        let _ = logger.debug(
-            format!("Framework watcher started for {} path(s)", watched.len()),
-            None,
-        );
-    }
-
-    /// Marks the package of a path and arms the debounce again.
-    pub fn handle_watch_event(&self, file_path: &str) {
-        let Some(package) = self.identify_package(file_path) else {
-            return;
-        };
-        {
-            let mut state = self.0.state.borrow_mut();
-            if !state.pending.contains(&package) {
-                state.pending.push(package);
-            }
-            if let Some(timer) = state.debounce.take() {
-                timer.clear();
-            }
-        }
-        let pipeline = self.clone();
-        let timer = set_timeout(self.0.config.watch_debounce_ms, move || {
-            let previous = {
-                let mut state = pipeline.0.state.borrow_mut();
-                state.debounce = None;
-                state.flush_chain.take()
-            };
-            // A flush queues behind the one still running.
-            let flushing = pipeline.clone();
-            let chain = start(async move {
-                match previous {
-                    Some(previous) => previous.await,
-                    None => yield_now().await,
-                }
-                start(flushing.flush_pending_sync()).await;
-            });
-            pipeline.0.state.borrow_mut().flush_chain = Some(chain);
-        });
-        self.0.state.borrow_mut().debounce = Some(timer);
-    }
-
-    /// Syncs every marked package once. The batch is taken before the first await, so what
-    /// lands meanwhile stays for the next flush.
-    pub async fn flush_pending_sync(self) {
-        let logger = get_logger_safe();
-        let batch = std::mem::take(&mut self.0.state.borrow_mut().pending);
-        for package in batch {
-            if let Err(error) = start(self.clone().sync_package(package.to_owned())).await {
-                let _ = logger.warn(
-                    format!("Incremental sync failed for {package}: {error}"),
-                    None,
-                );
-            }
-        }
-    }
-
-    /// Syncs one package. The drift report, or `None` when the package is not there.
-    ///
-    /// # Errors
-    ///
-    /// What the extraction or the store throws.
-    pub async fn sync_package(
-        self,
-        package_id: String,
-    ) -> Result<Option<FrameworkDriftReport>, StoreError> {
-        let Some(config) = framework_package_config(&package_id) else {
-            return Ok(None);
-        };
-        let Some(source_path) = self
-            .resolve_source_path(&package_id)
-            .filter(|p| !p.is_empty())
-        else {
-            return Ok(None);
-        };
-
-        // The whole package folder is gone: drop what was served from it.
-        if !exists(&source_path) {
-            self.drop_package(&package_id, &source_path)?;
-            return Ok(None);
-        }
-
-        // The watcher only sees the project's own trees.
-        self.set_synced(&package_id, &source_path);
-        let extractor = start(create_extractor(
-            source_path.clone(),
-            config,
-            "local".to_owned(),
-        ))
-        .await;
-        let snapshot = start(extractor.extract()).await?;
-        let previous = self
-            .0
-            .store
-            .get_latest_snapshot(&package_id, Some(&source_path))?;
-
-        self.store_and_notify(&snapshot)?;
-        Ok(Some(validate_framework_drift(
-            &package_id,
-            &snapshot,
-            previous.as_ref(),
-        )))
-    }
-
-    /// Forgets the source that no longer exists, and tells every reader.
-    fn drop_package(&self, package_id: &str, source_path: &str) -> Result<(), StoreError> {
-        let logger = get_logger_safe();
-        let removed = self.0.store.delete_source(package_id, source_path)?;
-        self.0
-            .state
-            .borrow_mut()
-            .synced
-            .retain(|(id, _)| id != package_id);
-        self.notify(package_id);
-        let line = format!(
-            "Framework package {package_id} is gone from {source_path}: {removed} stored snapshot(s) dropped and readers invalidated — its previous API is no longer served"
-        );
-        let _ = if removed > 0 {
-            logger.warn(line, None)
-        } else {
-            logger.debug(line, None)
-        };
-        Ok(())
-    }
-
-    /// Stops the watcher and waits for a flush in flight.
+    /// `stop()`: with no watcher and no flush there is only its await.
     pub async fn stop(self) {
-        let watcher = {
-            let mut state = self.0.state.borrow_mut();
-            if let Some(timer) = state.debounce.take() {
-                timer.clear();
-            }
-            state.watcher.clone()
-        };
-        if let Some(watcher) = watcher {
-            watcher.close().await;
-            self.0.state.borrow_mut().watcher = None;
-        }
-        // Let a flush in flight finish, so the store is not closed under it.
-        let chain = self.0.state.borrow().flush_chain.clone();
-        match chain {
-            Some(chain) => chain.await,
-            None => yield_now().await,
-        }
+        yield_now().await;
     }
 
     fn resolve_source_path(&self, package_id: &str) -> Option<String> {
         resolve_deps_source_path(&self.0.deps, package_id)
-    }
-
-    fn identify_package(&self, file_path: &str) -> Option<&'static str> {
-        ["core", "modules", "mcp"].into_iter().find(|id| {
-            self.resolve_source_path(id)
-                .is_some_and(|root| !root.is_empty() && file_path.starts_with(&root))
-        })
     }
 
     /// A shallow clone into the cache. The clone lands in a folder of its own, which replaces

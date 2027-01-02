@@ -1,7 +1,7 @@
 //! Storing, reading, pruning and dropping snapshots.
 
 use sb_js::json::{Object, Value};
-use sb_sqlite::{Connection, DbError, all, check, get, run};
+use sb_sqlite::{Connection, DbError, all, check, get};
 
 use super::super::framework_types::{
     FRAMEWORK_SCHEMA_VERSION, FrameworkApiSnapshot, FrameworkSourceBinding,
@@ -253,39 +253,6 @@ impl FrameworkKnowledgeStore {
             })
         })
     }
-
-    /// Drops one source of a package: its snapshots, its bookkeeping and its claim on the live
-    /// pointer. The number of snapshots removed.
-    ///
-    /// # Errors
-    ///
-    /// What SQLite refuses.
-    pub fn delete_source(&self, package_id: &str, source_path: &str) -> Result<usize, StoreError> {
-        let package = package_id.to_owned();
-        let path = source_path.to_owned();
-        let now = sb_rt::date_now();
-        self.with(move |c| {
-            let snapshots =
-                "DELETE FROM framework_snapshots WHERE package_id = ? AND source_path = ?";
-            let source_meta =
-                "DELETE FROM framework_source_metadata WHERE package_id = ? AND source_path = ?";
-            let project_sources =
-                "DELETE FROM framework_project_source WHERE package_id = ? AND source_path = ?";
-            for sql in [snapshots, source_meta, project_sources] {
-                check(c, sql)?;
-            }
-            let key = [Value::from(package.as_str()), Value::from(path.as_str())];
-            transaction(c, || {
-                let removed = run(c, snapshots, &key)?;
-                execute(c, source_meta, &key)?;
-                // The folder is gone: no project binds it any more.
-                execute(c, project_sources, &key)?;
-                rebind_live_source(c, &package, &path, now)?;
-                refresh_package_metadata(c, &package)?;
-                Ok(removed)
-            })
-        })
-    }
 }
 
 /// `getLiveSourcePath`: the column, or nothing without a row.
@@ -332,44 +299,5 @@ pub(super) fn rebind_live_source(
         c,
         "DELETE FROM framework_live_source WHERE package_id = ?",
         &[Value::from(package_id)],
-    )
-}
-
-/// Keeps the package-wide row describing a source that still exists.
-fn refresh_package_metadata(c: &Connection, package_id: &str) -> Result<(), DbError> {
-    let newest = get(
-        c,
-        "
-      SELECT source_path FROM framework_snapshots
-      WHERE package_id = ? ORDER BY extracted_at DESC LIMIT 1
-    ",
-        &[Value::from(package_id)],
-    )?;
-    let package = Value::from(package_id);
-    let Some(newest) = newest else {
-        return execute(
-            c,
-            "DELETE FROM framework_metadata WHERE package_id = ?",
-            &[package],
-        );
-    };
-    let path = column(&newest, "source_path");
-    let mut params = Vec::new();
-    for _ in 0..4 {
-        params.extend([package.clone(), path.clone()]);
-    }
-    params.extend([package.clone(), package, path]);
-    execute(
-        c,
-        "
-      UPDATE framework_metadata SET
-        last_sync_at = (SELECT last_sync_at FROM framework_source_metadata WHERE package_id = ? AND source_path = ?),
-        last_version = (SELECT last_version FROM framework_source_metadata WHERE package_id = ? AND source_path = ?),
-        last_git_hash = (SELECT last_git_hash FROM framework_source_metadata WHERE package_id = ? AND source_path = ?),
-        last_content_hash = (SELECT last_content_hash FROM framework_source_metadata WHERE package_id = ? AND source_path = ?)
-      WHERE package_id = ?
-        AND EXISTS (SELECT 1 FROM framework_source_metadata WHERE package_id = ? AND source_path = ?)
-    ",
-        &params,
     )
 }

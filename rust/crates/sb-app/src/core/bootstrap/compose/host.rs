@@ -2,7 +2,6 @@
 
 use std::rc::Rc;
 
-use sb_codeintel::intelligence::framework::framework_sync_pipeline::WatchFactory;
 use sb_config::config::strada_deps::DepsHost;
 use sb_extensions::skills::skill_manager::SkillManager;
 use sb_log::runtime_paths::Env;
@@ -38,7 +37,6 @@ pub struct BootHost {
     pub ops_servers: Rc<OpsServers>,
     pub tool_host: ToolHost,
     pub layout_fs: Rc<dyn LayoutFs>,
-    pub watch: Rc<dyn WatchFactory>,
     pub db: Db,
     pub obsidian_transport: Rc<dyn ObsidianTransport>,
     /// `new SkillManager()`.
