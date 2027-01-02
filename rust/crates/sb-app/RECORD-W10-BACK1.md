@@ -232,8 +232,11 @@ at c7d198c4 merged.
     of W10-ITG2 hold the day they were made, in the prompt and in a note's path. With that day changed to
     the day of the run, in a copy that was thrown away, all four pass.
   - `xtask --test fix_guarded_rewrite_test`: known, git is older than 2.44 here.
-- The default run of `w10_back1`, on the final code, beside four busy processes: passed. The recorded cases:
-  2 passed.
+- The default run of `w10_back1` and the recorded cases, beside four busy processes: passed. After the last
+  changes to the unit's test files, again: `w10_back1` passed, the recorded cases 2 passed, `cargo fmt --check`,
+  `clippy`, `wall_clock_assertions_test`, `w10_env1_reads` and the key check clean. The four parts were not
+  run again after those changes.
+- A 4-minute `switch` soak, debug build, a change of engine each 2 minutes: PASS, 85 messages, all answered.
 
 ## What waits
 
