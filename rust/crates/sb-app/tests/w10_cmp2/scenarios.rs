@@ -433,6 +433,8 @@ pub fn run(args: &[String]) {
             report.len(),
             report.join("\n")
         );
+        // `ci/shard.py` ends a program that says nothing for long.
+        println!("W10-CMP2 {name}: same");
     }
     if args.is_empty() || args.iter().any(|a| a == "told") {
         told();

@@ -25,17 +25,24 @@ The recorder is this test binary, not `record.mjs`: one script drives both sides
 
 ## The clock
 
-The clock starts at `SB_CLOCK_START` and runs at the real rate. The test jumps it forward through
-the file `SB_CLOCK_FILE` and waits for `<file>.ack`. A jump is what a machine that slept sees:
-wall clock and timers move, each due timer fires once. A held clock was not used: both daemons
-sleep on timers while they boot, and would not come up.
+The clock starts at `SB_CLOCK_START`. The test jumps it forward through the file `SB_CLOCK_FILE`
+and waits for `<file>.ack`. A jump moves the wall clock and the timers together: every due timer
+fires once. A held clock was not used: both daemons sleep on timers while they boot, and would not
+come up. A real suspend can move the wall clock alone (a monotonic clock stops while a machine
+sleeps); the scripts do not compare that.
+
+Between jumps the clock runs at the real rate. On a loaded machine `stage.rs` measures the share
+of time it is kept waiting and sets `SB_CLOCK_RATE` to one over it (at least 1/16) for both
+sides, so that a step that takes long does not use up the time to the next timer. It also waits
+again for a state that is late, and takes a daemon as settled after a longer quiet.
 
 - Original: `tests/w10_cmp2/clock.mjs`, preloaded with `--import`. It keeps Node's lists, so that
   late timers fire in Node's order, and moves `AbortSignal.timeout`. Not moved: the `timeout` of
   `child_process`, which Node arms inside itself.
-- Port: `tests/w10_cmp2/daemon.rs` calls `sb_rt::move_clock` (`test-hooks` only).
+- Port: `tests/w10_cmp2/daemon.rs` calls `sb_rt::move_clock` and `sb_js::test_clock::slow_to`
+  (`test-hooks` only).
 
-## Changes to lower crates (additive)
+## Changes to lower crates (additive, but for the two repairs below)
 
 | crate | change |
 |---|---|
@@ -67,8 +74,9 @@ them and the verifier ignored them. That is the reason for the last row above.
 | `resume` | rolling checkpoint, then the resume sweep after a restart and the resumed run | (is one) |
 | `held` | the limit of a provider request that is not answered | |
 
-All but the last two have a `_far` variant: one leap of nine days right after the arming. Each
-of the others has a step before the time, in which the original fires nothing, and one after it. `told`
+All but `held` have a `_far` variant: one leap of nine days right after the arming (for `resume`,
+after the restart). Each of the
+others has a step before the time, in which the original fires nothing, and one after it. `told`
 moves the port's gate by ten minutes and requires the difference to be reported, in what fired and
 in the stored time. `orders` compares the clocks themselves: the order of late timers in Node
 (its loop kept busy), in Node under `clock.mjs` and in the port under `move_clock`.
@@ -81,7 +89,10 @@ unit's record, and the launcher's lines (the original is started without it).
 
 ## What is compared less strictly (`measured()`, `sections()`)
 
-Every rule names its place. Those for values that differ between two runs of the original:
+Every rule names its place. In the `timers` scenarios the lines of the autonomous reasoning and
+those of the scheduled task that the same tick starts are compared each in their own order
+(`beside()`): the original against itself shows both orders when the reasoning's answer takes
+1.5 s longer, in the steps `cron trigger` and `two days at once`. Those for values that differ between two runs of the original:
 
 - what is left of a wait: `backoffMs`, `waitingOutProviderCooldownMs`, `waitMs` and the same in
   its message to 10 s; `storedInMs` to five minutes;
@@ -97,6 +108,37 @@ Every rule names its place. Those for values that differ between two runs of the
 Those that let a recording be replayed elsewhere: host name, the sink's port, the hash in a
 vault's id (it hashes the folder), a folder cut short by a summary, the folder names in `projectWorldFingerprint`, the character counts of a prompt that names the folder (`baseChars`, `contextLayersChars`, `totalChars`, `promptChars`, `turnContextChars`, two memory sections; the prompt itself is compared in the requests), `content-length` (the body is
 compared). And W4-RET1: `avgSimilarity` and one score to 5 places (double here, float there).
+
+## Independent check
+
+A second writer compared with inputs of its own and repaired in one round: the two porting errors
+above, the clock hook (Node's order of late timers, `AbortSignal.timeout`, warnings kept), the
+comparison of stored times, the `_far` scripts and `held`.
+
+## Files (lines)
+
+| file | lines |
+|---|---|
+| `sb-app/tests/w10_cmp2_shadow.rs` | 66 |
+| `tests/w10_cmp2/scenarios.rs` | 864 |
+| `tests/w10_cmp2/stage.rs` | 502 |
+| `tests/w10_cmp2/clock.mjs` | 261 |
+| `tests/w10_cmp2/times.rs`, `sink.rs` | 139, 138 |
+| `tests/w10_cmp2/orders.rs`, `orders.mjs` | 110, 57 |
+| `tests/w10_cmp2/recorded.rs`, `daemon.rs`, `home.rs` | 65, 55, 49 |
+| `sb-js/src/test_clock.rs` | 70 |
+| `sb-net/src/net/fast_timer.rs` | 58 |
+| `sb-app/src/core/bootstrap_stages/stage_runtime/status_provider.rs` | 51 |
+
+Fixtures: one per scenario and restart or `_far` variant in `fixtures/sb-app/W10-CMP2/`.
+`ported-tests.txt`: no original test file is ported.
+
+## Left out
+
+- The remaining scripts and the chat channels: unit W10-CMP3.
+- `timeout` of `child_process`: the port's moves with the clock, the original's under `clock.mjs`
+  does not. No script reaches a leap while a child runs.
+- A wall-clock jump alone (above).
 
 ## Await points
 
