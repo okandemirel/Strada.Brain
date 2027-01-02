@@ -147,8 +147,17 @@ pub fn input(bench: &Bench, web: u16, more: &[(&str, &str)]) -> Input {
 /// enough for its index to take longer than the sync of the framework on both sides: the prompt
 /// is then written anew at the first turn. A side that gives its loop no turn while it indexes
 /// has the index ready before the sync and writes it once.
+///
+/// The original lists the framework's files with an asynchronous `glob`, whose order across two
+/// sibling folders changes from run to run, and the snapshot it stores and hashes goes with it.
+/// On macOS, where the original runs beside the port, the framework therefore has one folder.
 pub fn strada_project() -> Vec<(String, Seed)> {
     const CORE: &str = "Packages/Submodules/Strada.Core";
+    const SYSTEMS: &str = if cfg!(target_os = "macos") {
+        "DI"
+    } else {
+        "ECS"
+    };
     let mut files: Vec<(String, Vec<u8>)> = [
         (
             "Packages/manifest.json".to_owned(),
@@ -166,7 +175,7 @@ pub fn strada_project() -> Vec<(String, Seed)> {
              public enum Lifetime { Singleton, Transient }\n}\n",
         ),
         (
-            format!("{CORE}/Runtime/ECS/SystemBase.cs"),
+            format!("{CORE}/Runtime/{SYSTEMS}/SystemBase.cs"),
             "using System;\r\nnamespace Strada.Core.ECS {\r\n public abstract class SystemBase { \
              protected abstract void OnUpdate(float dt); }\r\n}\r\n",
         ),

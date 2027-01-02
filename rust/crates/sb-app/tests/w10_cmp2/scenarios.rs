@@ -303,6 +303,18 @@ fn bench(plan: &Shared) -> Bench {
         .unwrap()
 }
 
+/// Fifty minutes after the start, when the idle time is said in whole minutes, rounded: it is
+/// counted from the last message, which came some seconds of real time after the start, and at
+/// fifty minutes to the second it reads 50 or 49 by how fast the machine is. On macOS, where the
+/// two daemons run one after the other on a slow runner, the step is half a minute later.
+fn under_an_hour() -> u64 {
+    if recorded::of_this_system() {
+        at(0, 50)
+    } else {
+        at(0, 50) + MINUTE / 2
+    }
+}
+
 /// The timers a fresh home has: consolidation after an idle time, the cron trigger, the digest,
 /// the update check, and a jump over two days.
 fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Record {
@@ -346,7 +358,7 @@ fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Reco
                 return leap(life);
             }
             for (name, time) in [
-                ("age under an hour", at(0, 50)),
+                ("age under an hour", under_an_hour()),
                 ("age over an hour", at(1, 20)),
                 ("before the cron trigger", at(1, 55)),
                 ("cron trigger", at(2, 1)),

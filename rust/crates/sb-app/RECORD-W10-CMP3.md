@@ -260,3 +260,42 @@ it. It is not shown to be repaired: the base of this unit was not measured again
 
 - End: Sat Jan  2 05:06:23 UTC 2027. Tested on the merged base `c7d198c45`; `origin/feat/rust-next` has since moved
   (W10-BACK1) and was not merged again. Merging it will conflict in `crates/sb-app/Cargo.toml`.
+
+## macOS
+
+The full macOS run of the merged unit failed `w10_cmp1_shadow`, `w10_cmp3_shadow` and `w10_back1`.
+Each was repaired in the tests. No product code was changed for macOS, and no line was masked or
+expected away.
+
+| what failed | cause | repair |
+|---|---|---|
+| `w10_cmp1_shadow`, `w10_cmp3_shadow`: Linux recordings | `/tmp` is a link, so both daemons spell the folder `/private/tmp/..`; vault ids, prompt lengths and the world's fingerprint go with it | on macOS the original runs beside the port; Linux is unchanged |
+| `w10_back1`, `rows`, step 1: 20 differences | this unit's numbered goal, campaign and history ids passed the old stripping of `compare.rs`; a number goes by the order of first sight in the whole run, the log included | the left-out lines are dropped first, then each id is named by the lines it stands in (`drawn_ids_are_told_apart_by_where_they_stand`: a row that points elsewhere is still found) |
+| `w10_cmp3_shadow`, `small-project`: the original logs the framework section's trim once more | the sync of the framework and the project's first index race in both daemons | on macOS the fake `git` clone of this script waits 5 s, so the index ends first |
+| `w10_cmp2_shadow` (added by a later merge) | its Linux recordings, for the reason of the first row | on macOS the original runs beside the port |
+| `w10_cmp3_shadow`, `small-project`, once: the stored framework snapshot and its hash | the original lists the framework's files with an asynchronous `glob`; across two sibling folders its order changes from run to run (six orders in 20000 calls here) | on macOS the invented framework has one folder |
+| `w10_cmp2_shadow`, `timers_restarted`, once: `User idle for 49 minutes` against 50 | the idle time is rounded to whole minutes, counted from a message some real seconds after the start, and asked at fifty minutes to the second | on macOS that step is half a minute later |
+
+**The 4 extra ids** are the entry ids of 4 `[AgentDB] Failed to re-embed entry` warnings. In step 1
+on macOS Node logged 7 before `Campaign resuming after restart` and the port 3, so the campaign was
+id 21 in one and 17 in the other. Neither daemon waits for that pass. It is not only macOS: on Linux
+the counts were 7 and 5, and `rows` failed there too once both units were merged. The dropped lines
+of left-out tables and of the vector index were not the cause.
+
+**The race of `small-project`,** shown on Linux with the clone made to wait: as it stands both
+daemons log the trim twice; with 3 s of wait both log it once. The Linux recording holds the twice,
+so on macOS that order is not compared.
+
+**After W10-CMP2 was merged,** `w10_cmp2_shadow` failed on Linux too: its recordings were made
+before this unit's rules `run-day`, `owner-host` and the body's length in `w10_cmp1/normal.rs`.
+They were made again from the original (each from two runs that agreed) and passed through
+`escape-keys.ts`: a vector blob read as a provider's key. A new recording needs that step again.
+The live original and the port agreed on every scenario before. None of these targets' scenarios
+showed a difference from CMP2's form of `status_provider`, and `revival_restarted` did not fail.
+
+**Seen on the way, not changed:** in a shadow run only the original is fenced off the network
+(`sb-replay/node/shadow.mjs`). With anything listening on `127.0.0.1:11434` the port's embedding
+requests reach it and the original's do not, and the stores differ.
+
+**How it was run:** a temporary workflow, removed before the end, ran the targets on `macos-26` at
+each push (Node 26.15.0).
