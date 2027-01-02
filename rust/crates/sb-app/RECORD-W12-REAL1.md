@@ -4,7 +4,9 @@
 
 The .NET SDK and the three public checkouts, on Linux (SDK 8.0.134, Node 26.15.0) and on a GitHub
 macOS runner. Checkouts, read only, at: Strada.Core 0e19ebf, Strada.Modules 9033fc7, Strada.MCP
-e68e89d. No product code of the port changed: no porting error was found.
+e68e89d. The unit's own runs found no porting error. The check found one, repaired: with an empty
+`LOG_LEVEL`, `strada sync` ends at the first line the extraction logs, as the original's does
+(`sb-app/tests/w12_real1_sync_level.rs`, `sb-log/tests/logger_empty_level.rs`).
 
 ## Items
 
@@ -29,6 +31,9 @@ e68e89d. No product code of the port changed: no porting error was found.
 - **Where the startup notices stand in the log** against the framework sync's lines is a race in the
   original between reading files and the provider's health check (with a provider answering after
   1.5 s the original logs them in the port's order). No change.
+
+- **After that line**, with an empty `LOG_LEVEL`, the original's stderr goes on with Node's own stack
+  traces; the port prints the message alone. Same stdout and status.
 
 ## Not possible here
 
