@@ -388,7 +388,7 @@ fn open(events: ReadlineEvents, module: Module) -> Rc<dyn Readline> {
         tty::raw();
         let mut editor = Editor::new("> ");
         editor.columns = tty::size().0;
-        editor.dumb = std::env::var_os("TERM").is_some_and(|term| term == "dumb");
+        editor.dumb = sb_log::runtime_paths::env_var_os("TERM").is_some_and(|term| term == "dumb");
         editor.plain = editor.dumb && module == Module::Readline;
         RefCell::new(editor)
     });

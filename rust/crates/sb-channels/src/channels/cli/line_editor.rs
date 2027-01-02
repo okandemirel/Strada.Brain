@@ -693,15 +693,18 @@ mod tests {
     /// `record-keys.mjs`. `SB_KEYS` names another recording.
     #[test]
     fn the_keys_of_the_recording_draw_what_readline_draws() {
-        let path = std::env::var("SB_KEYS").unwrap_or_else(|_| {
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../fixtures/sb-channels/W12-MAC1/keys.json"
-            )
-            .to_owned()
-        });
-        let cases: Vec<Value> =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let path = sb_log::runtime_paths::env_var_os("SB_KEYS").map_or_else(
+            || {
+                concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../fixtures/sb-channels/W12-MAC1/keys.json"
+                )
+                .into()
+            },
+            std::path::PathBuf::from,
+        );
+        let text = sb_replay::read_to_string(&path).unwrap();
+        let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
         assert!(!cases.is_empty());
         let mut wrong = Vec::new();
         for (at, case) in cases.iter().enumerate() {
