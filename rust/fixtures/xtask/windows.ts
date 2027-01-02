@@ -32,3 +32,14 @@ export function windowsGit(git: (...args: string[]) => unknown): void {
   git("config", "core.autocrlf", "false");
   git("config", "core.symlinks", "true");
 }
+
+/**
+ * Node's own text, which the port has none of: its deprecation warning for a shell given arguments
+ * (it names the process), and the CRLF its console writes an uncaught error's message with.
+ */
+export function windowsStderr(text: string): string {
+  if (!windows) return text;
+  return text
+    .replace(/\(node:\d+\) \[DEP0190\][^\n]*\r?\n(\(Use `node --trace-deprecation[^\n]*\r?\n)?/g, "")
+    .replace(/[^]*\n {4}at [^]*/, (traced) => traced.replaceAll("\r\n", "\n"));
+}

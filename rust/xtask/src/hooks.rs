@@ -1,7 +1,7 @@
 //! `scripts/install-git-hooks.mjs`: installs the versioned hooks of `rust/xtask/git-hooks/` into
 //! the directory git itself names.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use sb_js::path::resolve;
@@ -50,7 +50,11 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
     node_fs::make_dirs(Path::new(&hooks))
         .map_err(|e| fs_failure(&e, "mkdir", Path::new(&hooks)))?;
     for (name, always) in [("pre-commit", true), ("pre-push", false)] {
-        let source = ctx.root.join("rust/xtask/git-hooks").join(name);
+        let source = PathBuf::from(sb_js::path::join(&[
+            &ctx.root.to_string_lossy(),
+            "rust/xtask/git-hooks",
+            name,
+        ]));
         let shown = resolve(&[&hooks, name], String::new);
         let target = Path::new(&shown);
         if !source.exists() {
@@ -68,10 +72,13 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
         }
         let from = source.to_string_lossy();
         node_fs::copy_file(&from, &shown).map_err(|e| {
-            Failure(format!(
-                "{}, copyfile '{from}' -> '{shown}'",
+            // Windows' `copyfile` onto a folder is `EPERM`.
+            let reason = if cfg!(windows) && target.is_dir() {
+                "EPERM: operation not permitted".to_owned()
+            } else {
                 node_fs::reason(&e)
-            ))
+            };
+            Failure(format!("{reason}, copyfile '{from}' -> '{shown}'"))
         })?;
         make_executable(target).map_err(|e| fs_failure(&e, "chmod", target))?;
         ctx.log(&format!("[install-git-hooks] Installed {name} → {shown}"));

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { runnable, windowsEnv, windowsGit } from "../windows.ts";
+import { runnable, windowsEnv, windowsGit, windowsStderr } from "../windows.ts";
 
 const REPO = process.cwd();
 const load = async (file: string): Promise<any> => import(pathToFileURL(join(REPO, file)).href);
@@ -314,6 +314,7 @@ function play(steps: Step[]) {
       const [args, extra, dir] = rest as [string[], Record<string, string>?, string?];
       const script = join(root, SCRIPTS[args[0]!]!);
       const run = spawnSync(process.execPath, [script, ...args.slice(1)], { cwd: join(root, dir ?? "."), env: { ...env, ...extra }, encoding: "utf8" });
+      run.stderr = windowsStderr(run.stderr);
       const calls = existsSync(env.LOG) ? readFileSync(env.LOG, "utf8") : "";
       rmSync(env.LOG, { force: true });
       // A thrown error's trace is Node's own text: only that it failed is kept.

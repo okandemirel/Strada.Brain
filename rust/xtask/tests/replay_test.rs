@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use common::World;
 use sb_js::json::{Object, Value};
-use sb_replay::{Case, Outcome, assert_replay};
+use sb_replay::{Case, Outcome, assert_replay, load_here, replay};
 use xtask::batch_policy::{Failed, Log, Outcome as Batch};
 use xtask::dist_build::{Gate, State};
 use xtask::fix_guarded::{Change, Plan};
@@ -539,5 +539,9 @@ fn the_port_says_what_the_original_said() {
 #[test]
 fn the_port_says_what_the_original_said_to_the_checks_own_inputs() {
     let fixture = common::repository().join("rust/fixtures/xtask/W11-GATE1/heldout.json");
-    assert_replay(&fixture, run);
+    let mut cases = load_here(&fixture).unwrap();
+    // Unix only: a file of this case is named with `"`, which Windows refuses.
+    cases.retain(|c| !(cfg!(windows) && c.name == "integrity-odd-names"));
+    let report = replay(&cases, run);
+    assert!(report.failed == 0, "{report}");
 }

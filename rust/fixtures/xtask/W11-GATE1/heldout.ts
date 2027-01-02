@@ -10,7 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
-import { runnable, windowsEnv, windowsGit } from "../windows.ts";
+import { runnable, windowsEnv, windowsGit, windowsStderr } from "../windows.ts";
 
 const REPO = process.cwd();
 const record = recorder("xtask/W11-GATE1/heldout");
@@ -38,7 +38,7 @@ function play(steps: Step[]) {
   cpSync(join(REPO, "scripts"), join(root, "scripts"), { recursive: true });
   const env = { PATH: [bin, dirname(process.execPath), process.env["PATH"]].join(delimiter), HOME: base, TMPDIR: join(base, "tmp"), LOG: join(base, "calls.log"), ...GIT_ENV, ...windowsEnv(base) };
   // The hooks lie elsewhere in the port.
-  const mask = (s: string) => s.replaceAll(join(base, "tmp"), "<tmp>").replaceAll(root, "<root>").replaceAll("<root>/scripts/git-hooks", "<root>/rust/xtask/git-hooks").replaceAll(base, "<base>").replace(/(strada-vitest-batches-)\w+/g, "$1<fresh>").replace(/\b\d+s\b/g, "<n>s").replace(/ +<n>s/g, " <n>s");
+  const mask = (s: string) => s.replaceAll(join(base, "tmp"), "<tmp>").replaceAll(root, "<root>").replaceAll("<root>/scripts/git-hooks", "<root>/rust/xtask/git-hooks").replaceAll("<root>\\scripts\\git-hooks", "<root>\\rust\\xtask\\git-hooks").replaceAll(base, "<base>").replace(/(strada-vitest-batches-)\w+/g, "$1<fresh>").replace(/\b\d+s\b/g, "<n>s").replace(/ +<n>s/g, " <n>s");
   const git = (args: string[]) => {
     const r = spawnSync("git", args, { cwd: root, env, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
@@ -76,6 +76,7 @@ function play(steps: Step[]) {
       default: {
         const [, args, extra, dir] = step as ["run", string[], Record<string, string>?, string?];
         const run = spawnSync(process.execPath, [join(root, SCRIPTS[args[0]!]!), ...args.slice(1)], { cwd: join(root, dir ?? "."), env: { ...env, ...extra }, encoding: "utf8" });
+        run.stderr = windowsStderr(run.stderr);
         const calls = existsSync(env.LOG) ? readFileSync(env.LOG, "utf8") : "";
         rmSync(env.LOG, { force: true });
         // Of traces only the messages are kept, without the errors' classes.

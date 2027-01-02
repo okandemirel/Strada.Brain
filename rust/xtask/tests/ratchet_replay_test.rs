@@ -384,6 +384,8 @@ fn the_port_says_what_the_original_said() {
     let cases: Vec<Case> = recorded("cases.json")
         .into_iter()
         .filter(|c| c.op != "tree")
+        // Unix only: it reads `nul.zst`, which is a device's name on Windows.
+        .filter(|c| !(cfg!(windows) && c.name == "read_publishable_text-211"))
         .collect();
     assert!(cases.len() > 500, "{}", cases.len());
     let report = replay(&cases, run);
