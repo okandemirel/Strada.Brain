@@ -1,6 +1,6 @@
 //! The web portal in a headless Chromium: the `strada` program is driven through the same journey
 //! as the original daemon (rust/fixtures/sb-web/W12-PORT1/drive.mjs), and every step must show
-//! the same page, console errors, requests and socket frames. The original's side is recorded
+//! the same page, toasts, console errors, requests and socket frames. The original's side is recorded
 //! (`portal.json`, by record.ts); `SB_PORTAL_ORIGINAL=<file>` names one taken on this machine
 //! instead.
 //!
@@ -79,7 +79,7 @@ fn the_portal_shows_of_the_port_what_it_shows_of_the_original() {
     for (want, got) in want_steps.iter().zip(&got_steps) {
         let name = want.get("name").and_then(Value::as_str);
         assert_eq!(name, got.get("name").and_then(Value::as_str), "the steps");
-        for key in ["shows", "console", "requests", "sent", "received"] {
+        for key in ["shows", "toasts", "console", "requests", "sent", "received"] {
             let (a, b) = (lines(want.get(key)), lines(got.get(key)));
             if a != b {
                 differences.push_str(&format!(

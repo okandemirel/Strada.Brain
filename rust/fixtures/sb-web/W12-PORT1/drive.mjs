@@ -53,7 +53,8 @@ await context.route(`${origin}/api/setup`, async (route) => {
   await route.continue({ postData: request.postData().replace("https://opencode.ai/zen/v1", sink.url) });
 });
 
-let seen = { console: [], requests: [], sent: [], received: [] };
+const nothing = () => ({ toasts: [], console: [], requests: [], sent: [], received: [] });
+let seen = nothing();
 const pending = new Set();
 const sockets = [];
 const frameType = (data) => {
@@ -70,6 +71,16 @@ await context.routeWebSocket(/.*/, (ws) => {
   sockets.push({ ws, server });
 });
 
+// A toast leaves by itself, so each is kept as it comes.
+await context.exposeFunction("sbToast", (shown) => seen.toasts.push(...shown.split("\n")));
+await context.addInitScript(() =>
+  new MutationObserver((changes) => {
+    for (const added of changes.flatMap((change) => [...change.addedNodes])) {
+      if (!(added instanceof Element)) continue;
+      for (const toast of [added, ...added.querySelectorAll("*")]) if (toast.matches("[data-sonner-toast]")) window.sbToast(toast.innerText);
+    }
+  }).observe(document, { childList: true, subtree: true }));
+
 const page = await context.newPage();
 page.setDefaultTimeout(WAIT);
 page.on("console", (message) => message.type() === "error" && seen.console.push(message.text()));
@@ -77,11 +88,8 @@ page.on("pageerror", (error) => seen.console.push(`uncaught: ${error.message}`))
 page.on("request", (request) => pending.add(request));
 page.on("requestfailed", (request) => {
   pending.delete(request);
-  // While the daemon starts, and while the wizard hands its port to the app, how many requests
-  // are refused is a matter of time.
-  const path = request.url().slice(origin.length);
   // A request the next navigation cancels was or was not under way by then.
-  if (request.failure()?.errorText !== "net::ERR_ABORTED" && path !== "/" && path !== "/health") seen.requests.push(`${request.method()} ${request.url()} failed`);
+  if (request.failure()?.errorText !== "net::ERR_ABORTED") seen.requests.push(`${request.method()} ${request.url()} failed`);
 });
 // An answer ends the wait for a request: where the portal leaves a body unread, `requestfinished`
 // never comes.
@@ -99,10 +107,7 @@ const MASKS = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>"],
   [/\b(task|goal|ep|node|sub|tc|msg)([_-])[0-9a-z]*\d[0-9a-z_-]*/g, "$1$2<id>"],
   [/(\/assets\/[\w.-]+?)-[\w-]{8}\.(js|css)/g, "$1.$2"],
-  [/([?&](?:t|_|ts|timestamp|since)=)\d+/g, "$1<n>"],
   [/\d{1,2}:\d{2}:\d{2}( [AP]M)?/g, "<time>"],
-  [/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, "<date>"],
-  [/\b\d{4}-\d{2}-\d{2}[T ][\d:.]+Z?/g, "<stamp>"],
   [/\bjust now\b|\b\d+ ?(?:s|sec|seconds?|m|min|minutes?|h|hours?|d|days?)(?: \d+[mh])? ago\b/gi, "<ago>"],
   [/(UPTIME\n)[^\n]+/g, "$1<uptime>"],
   [/^\d+[smh]( \d+[smh])?$/gm, "<uptime>"],
@@ -112,18 +117,16 @@ const MASKS = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]\.\.\./g, "<id>..."],
   [/\bWeb [0-9a-f]{4}\b/g, "Web <id>"],
   [new RegExp(`\\b(${webPort}|${dashboardPort})\\b`, "g"), "<port>"],
-  [/p-[A-Za-z0-9]{6}(?![A-Za-z0-9])/g, "p-<x>"],
   [/((?:unity|knowledge):)[0-9a-f]{8}\b/g, "$1<hash>"],
   [/\b\d+ clients? connected\b/g, "<n> clients connected"],
   [/clone-\d+-\d+/g, "clone-<n>"],
-  [/\b17\d{11}\b/g, "<millis>"],
 ];
 const mask = (text) => MASKS.reduce((done, [from, to]) => done.replace(from, to), text);
 const unique = (list) => [...new Set(list.map(mask))].sort();
 
 const text = () => page.locator("body").innerText();
 /** The page without its toasts: they leave by themselves, so what is there is a matter of time.
- * The steps that expect one wait for it. */
+ * They are a list of their own. */
 const lasting = () =>
   page.evaluate(() => {
     const toasts = [...document.querySelectorAll("[data-sonner-toaster]")];
@@ -163,8 +166,6 @@ async function settle() {
   throw new Error(`the page did not settle within ${WAIT} ms (open: ${[...pending].map((r) => r.url())}; frames ${seen.received.slice(-8)}; requests ${seen.requests.slice(-8)}):\n${await text()}`);
 }
 
-// What the browser is refused while the wizard hands its port to the app is a matter of time.
-// A notice that leaves by itself is waited for where it is caused, and left out of the pages.
 // A turn that runs long says that it still works; whether one does is a matter of time. Its entry
 // in the activity feed is taken out, and out of the feed's count.
 function steady(shown) {
@@ -194,12 +195,15 @@ const retried = (name, taken) => {
   if (late.length === 0) return taken;
   return { ...taken, console: taken.console.filter((line) => !/status of 403/.test(line)), requests: taken.requests.filter((line) => !late.includes(line)) };
 };
+// How many requests are refused while the daemon starts, and while the wizard hands its port to
+// the app, is a matter of time.
 const handedOver = (name, taken) => {
+  if (name === "first start") return { ...taken, requests: taken.requests.filter((line) => !/\/ failed$/.test(line)) };
   if (name !== "setup: saved, the app is up") return taken;
   return {
     ...taken,
     console: taken.console.filter((line) => !/Failed to load resource/.test(line)),
-    requests: taken.requests.filter((line) => !/\/(health|api\/setup\/status)( |$)/.test(line)),
+    requests: taken.requests.filter((line) => !/\/(health|api\/setup\/status) |\/ failed$/.test(line)),
   };
 };
 
@@ -209,10 +213,11 @@ async function step(name, act) {
   await act();
   await settle();
   const taken = retried(name, refetched(name, progress(name, handedOver(name, seen))));
-  seen = { console: [], requests: [], sent: [], received: [] };
+  seen = nothing();
   steps.push({
     name,
     shows: lines(name, await lasting()),
+    toasts: unique(taken.toasts),
     console: unique(taken.console),
     requests: unique(taken.requests),
     sent: unique(taken.sent),

@@ -25,10 +25,10 @@ every settings section, autonomy switched on, a budget changed; every admin page
 configured, a page that is not there; the Canvas, Code and Vaults modes; the socket dropped, a new
 one, and a message after it.
 
-Each step keeps the page's text, its console errors, its requests (method, address, status), the
+Each step keeps the page's text, its toasts, its console errors, its requests (method, address, status), the
 kinds of socket frames sent and received, and the file keeps what the model was asked for what a
 person sent. Ids, times, durations, ports and folders are masked; what is a matter of time (the
-progress stream of a slow turn, notices that leave by themselves, what is refused while the wizard
+progress stream of a slow turn, what is refused while the wizard
 hands its port over, the order of the daemon's log page) is left out, each at its place in
 `drive.mjs` with the reason.
 
