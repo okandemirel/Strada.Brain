@@ -32,7 +32,8 @@ descriptor: sb-extensions `project_files.rs` and the file writer go through sb-s
 
 ## Tests that mean something on Unix only
 
-Each carries `#[cfg(unix)]` on itself.
+A test carries `#[cfg(unix)]` on itself; the other rows are cases a replay leaves out on Windows,
+and one file gated as a whole before this unit.
 
 | Test | Why | What checks the same on Windows |
 |---|---|---|
@@ -42,6 +43,11 @@ Each carries `#[cfg(unix)]` on itself.
 | xtask check_test: the empty `TMPDIR` case | its stand-in for `node` is a script | the Windows temporary folder test in `xtask/src/support.rs` |
 | xtask replay_test: `integrity-odd-names` (left out on Windows) | a file named with `"` | the other `test-integrity` cases |
 | xtask ratchet_replay_test: `read_publishable_text-211` (left out on Windows) | reads `nul.zst`, a device's name | cases 207 to 210 |
+
+Besides these, some helpers come in two forms, one for each system, and the tests run on both:
+the stand-ins of sb-agent `ported_ag2_main_plans` and `ported_ag2_turns_messages`, sb-browser
+`driver_environment`, sb-toolset `batch_resolver_test` (`kill`), sb-tools `w6t2_shell_support`,
+and the links of xtask `replay_test` and `ratchet_replay_test`.
 
 The two `w10_win2_replay.rs` (sb-tools, sb-web) are gated as whole files on `not(macos)`: they
 are checks of Windows answers with no macOS recording.
@@ -103,6 +109,8 @@ Its limits:
 - In the library's tests the program runs in the test's own process, whose folder is not the
   world's; only the gates, test-integrity and verify-installed-shrinkwrap are the built program.
 - `windows_check_test` is not run on macOS.
+- Where Node's path holds no space but another mark of `cmd` (`&`), only repo map follows the
+  original; the two checks of commits still run.
 - A temporary folder that cannot be made is named `…XXXXXX` by Node on Linux too, where the port
   still gives the name it tried. Linux was not to change.
 
@@ -127,7 +135,7 @@ A second agent, which did not write the port, compared it with the original on i
 ## The base branch
 
 `origin/feat/rust-next` at c910b38a1 (W10-CMP3, with W10-BACK1) is merged, and is the base of the
-last gates. `ci/windows-crates.txt` is its list with sb-agent, sb-browser, sb-tools, sb-toolset,
+last gates. It has since moved (71ef97b10 and on), which is not merged. `ci/windows-crates.txt` is its list with sb-agent, sb-browser, sb-tools, sb-toolset,
 sb-web and xtask added.
 
 One thing on the base, not changed here: the base moved `ws` to 8.23.4 after W10-WEB1 was
