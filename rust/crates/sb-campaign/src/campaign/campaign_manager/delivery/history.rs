@@ -119,6 +119,12 @@ impl CampaignManager {
                 note: None,
             },
             Err(error) => {
+                // Windows says "access denied" of a folder; Node says what it is.
+                let error = if cfg!(windows) && std::path::Path::new(&path).is_dir() {
+                    sb_log::node_fs::node_error("EISDIR")
+                } else {
+                    error
+                };
                 // A README that was not written must never be linked as if it were.
                 let why = format!("{}, open '{path}'", sb_log::node_fs::reason(&error));
                 HowToRun {
