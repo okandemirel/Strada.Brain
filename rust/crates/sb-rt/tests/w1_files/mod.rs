@@ -673,9 +673,15 @@ pub fn project_lock(spec: &Value) -> Vec<String> {
                 }
                 "marker" => {
                     fs::create_dir_all(&marker).unwrap();
-                    if *a != Value::Undefined {
-                        age(&marker, number(a));
-                    }
+                    // Always an age, by the virtual clock: one left to the file system is the
+                    // time of a real clock that has run on since the case began, and the
+                    // marker is then the younger the longer the run has taken.
+                    let old = if *a == Value::Undefined {
+                        sb_rt::date_now() - world.from
+                    } else {
+                        number(a)
+                    };
+                    age(&marker, old);
                 }
                 "unmarker" => {
                     let _ = fs::remove_dir_all(&marker);
