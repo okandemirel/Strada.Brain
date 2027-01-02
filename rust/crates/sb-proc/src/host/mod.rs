@@ -15,7 +15,9 @@ use std::rc::Rc;
 use sb_js::JsString;
 
 pub use decoder::Utf8Decoder;
-pub use exec_file::{ErrorCode, ExecError, ExecFileOptions, exec_file, exec_file_shell};
+pub use exec_file::{
+    ErrorCode, ExecError, ExecFileOptions, exec_file, exec_file_buffered, exec_file_shell,
+};
 #[cfg(windows)]
 pub use sb_log::win_program::std_command;
 pub use system::SystemHost;
