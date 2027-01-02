@@ -185,6 +185,42 @@ async fn connect_external_servers(
     connections
 }
 
+/// The skill ecosystem of `bootstrap.ts`, over the registry the tool stage filled. A function of
+/// its own so that its awaits can be counted.
+pub async fn load_skills(
+    phase: &ProvidersPhase,
+    host: &Rc<BootHost>,
+    logger: &'static Logger,
+) -> SkillManager {
+    let config = &phase.config;
+    yield_now().await;
+    let skill_manager = (host.create_skill_manager)();
+    let registry = (*phase.tool_registry).clone();
+    let removing = registry.clone();
+    skill_manager.set_tool_registrar(
+        Rc::new(move |tools| Ok(Some(register_skill_tools(&registry, tools, logger)))),
+        Rc::new(move |names| {
+            for name in names {
+                removing.unregister(name);
+            }
+            Ok(())
+        }),
+    );
+    if let Some(members) = config.to_value().as_object() {
+        skill_manager.set_app_config(Some(members.clone()));
+    }
+    // `load_all` is already under way when it answers: awaited itself, it costs the one turn
+    // of the original's `await`.
+    let root = config.unity_project_path.clone();
+    if let Err(error) = skill_manager.load_all(Some(root), None).await {
+        let _ = logger.warn(
+            "Skill loading failed (non-fatal)",
+            meta([("error", text(&error.to_string()))]),
+        );
+    }
+    skill_manager
+}
+
 /// Runs from the tool registry to the goal context.
 pub async fn compose_tools(
     phase: &ProvidersPhase,
@@ -220,31 +256,7 @@ pub async fn compose_tools(
     ))
     .await?;
 
-    yield_now().await;
-    let skill_manager = (host.create_skill_manager)();
-    let registry = (*phase.tool_registry).clone();
-    let removing = registry.clone();
-    skill_manager.set_tool_registrar(
-        Rc::new(move |tools| Ok(Some(register_skill_tools(&registry, tools, logger)))),
-        Rc::new(move |names| {
-            for name in names {
-                removing.unregister(name);
-            }
-            Ok(())
-        }),
-    );
-    if let Some(members) = config.to_value().as_object() {
-        skill_manager.set_app_config(Some(members.clone()));
-    }
-    // `load_all` is already under way when it answers: awaited itself, it costs the one turn
-    // of the original's `await`.
-    let root = config.unity_project_path.clone();
-    if let Err(error) = skill_manager.load_all(Some(root), None).await {
-        let _ = logger.warn(
-            "Skill loading failed (non-fatal)",
-            meta([("error", text(&error.to_string()))]),
-        );
-    }
+    let skill_manager = load_skills(phase, host, logger).await;
 
     let mcp_connections = connect_external_servers(phase, disposables, logger).await;
 

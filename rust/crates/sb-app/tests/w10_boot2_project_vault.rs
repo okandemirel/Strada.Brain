@@ -16,7 +16,7 @@ use sb_app::core::bootstrap::compose::host::BootHost;
 use sb_app::core::bootstrap::compose::intelligence::compose_run_dependencies;
 use sb_app::core::bootstrap::compose::product::{HostOptions, product_host};
 use sb_app::core::bootstrap::compose::providers::{ProvidersPhase, compose_providers};
-use sb_app::core::bootstrap::compose::tools::compose_tools;
+use sb_app::core::bootstrap::compose::tools::{compose_tools, load_skills};
 use sb_app::core::bootstrap::compose::vaults::{VaultsPhase, compose_vaults};
 use sb_app::core::bootstrap_stages::bootstrap_stages_types::RuntimeIntelligenceStageDeps;
 use sb_app::core::bootstrap_stages::stage_finalization::{
@@ -27,10 +27,19 @@ use sb_app::core::bootstrap_stages::stage_runtime::runtime_state::{
 };
 use sb_app::core::bootstrap_wiring::BootstrapDisposables;
 use sb_app::core::shutdown_handlers::system::SystemProcess;
+use sb_contracts::agents::tools::tool_interface::ITool;
+use sb_contracts::skills::types::SkillConfig;
 use sb_contracts::traits::VaultDirectory;
 use sb_contracts::vault::vault_interface::{IVault, VaultKind};
 use sb_contracts::vault::vault_registry::VaultInitStatus;
+use sb_extensions::env::{EnvHost, ProcessEnv};
+use sb_extensions::error::SkillError;
+use sb_extensions::skills::World;
+use sb_extensions::skills::skill_gating::GateResult;
+use sb_extensions::skills::skill_loader::DiscoveredSkill;
+use sb_extensions::skills::skill_manager::{SkillCollaborators, SkillManager};
 use sb_js::JsString;
+use sb_js::json::{Object, Value};
 use sb_learning::learning::seeds::strada_core_seeds::STRADA_SEEDS;
 use sb_learning::learning::seeds::strada_mcp_seeds::STRADA_MCP_SEEDS;
 use sb_learning::learning::seeds::strada_modules_seeds::STRADA_MODULES_SEEDS;
@@ -148,6 +157,37 @@ async fn counting_turns<T>(future: impl Future<Output = T>) -> (T, u32) {
     let answer = future.await;
     over.set(true);
     (answer, turns.get())
+}
+
+/// A skill manager's collaborators with nothing to find, each answering at once.
+struct NoSkills;
+
+fn answered<T: Clone + 'static>(value: T) -> Task<T> {
+    let task = Task::pending();
+    task.settle(value);
+    task
+}
+
+impl SkillCollaborators for NoSkills {
+    fn read_config(&self) -> Task<SkillConfig> {
+        answered(SkillConfig::default())
+    }
+
+    fn discover(&self, _: Option<String>, _: Option<Vec<String>>) -> Task<Vec<DiscoveredSkill>> {
+        answered(Vec::new())
+    }
+
+    fn check_gates(
+        &self,
+        _: Option<Value>,
+        _: Option<Object>,
+    ) -> Task<Result<GateResult, SkillError>> {
+        unreachable!("no skill to gate")
+    }
+
+    fn load_tools(&self, _: DiscoveredSkill) -> Task<Result<Vec<Rc<dyn ITool>>, SkillError>> {
+        unreachable!("no skill to load")
+    }
 }
 
 /// The boot through its vault range, where the dashboard is handed the registry.
@@ -323,6 +363,32 @@ async fn case(case: &str, dirs: &Dirs) {
             // `bootstrap.ts` 1411 and 1425 await an async function each: the end of each is
             // heard one turn after it.
             assert_eq!(of_range, of_session + of_intelligence + 2);
+        }
+        "skill_turns" => {
+            let (phase, mut host, _) = providers(dirs, |config| {
+                config.vault.enabled = false;
+                config.vault.self_vault.enabled = false;
+                config.unity_project_path = String::new();
+            })
+            .await;
+            // The manager's own file reads end with the loop's I/O, which a loop of yields
+            // holds back: collaborators that have their answer at once stand in.
+            let env = ProcessEnv::from_entries(Vec::new());
+            let world = World {
+                host: EnvHost::system(env.clone()),
+                env,
+                db: host.db.clone(),
+            };
+            Rc::get_mut(&mut host).unwrap().create_skill_manager =
+                Rc::new(move || SkillManager::with_collaborators(world.clone(), Rc::new(NoSkills)));
+            let logger = sb_log::logger::get_logger().unwrap();
+            let alone = (host.create_skill_manager)();
+            let (loaded, of_load) =
+                counting_turns(async { alone.load_all(Some(String::new()), None).await }).await;
+            assert!(loaded.is_ok());
+            let (_, of_skills) = counting_turns(load_skills(&phase, &host, logger)).await;
+            // `bootstrap.ts` 1313 and 1355: the import of the manager and `loadAll`.
+            assert_eq!(of_skills, of_load + 1);
         }
         "learning_seeds" => {
             let (phase, ..) = providers(dirs, |_| {}).await;
@@ -540,6 +606,11 @@ fn the_vault_range_gives_up_one_turn_for_each_await_of_the_original() {
 #[test]
 fn the_session_and_intelligence_stages_are_each_awaited() {
     child("stage_turns", |_| {});
+}
+
+#[test]
+fn the_skill_load_gives_up_one_turn_for_each_await_of_the_original() {
+    child("skill_turns", |_| {});
 }
 
 #[test]
