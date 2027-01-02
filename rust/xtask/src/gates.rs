@@ -8,7 +8,7 @@ use std::time::Instant;
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
 use crate::support::{
-    Ctx, Env, Result, arg_value, command, matches, node_shell, npm_tool, re, without_git,
+    Ctx, Env, Result, arg_value, command_in, matches, node_shell, npm_tool, re, without_git,
 };
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
@@ -139,9 +139,8 @@ pub fn gates(base: &str, changed_src: &[String], dist: DistGate, xtask: &str) ->
 
 /// `git(args)` of the gates: the trimmed output, or "" when it fails.
 fn git(cwd: &Path, env: &Env, args: &[&str]) -> String {
-    command("git", &without_git(env))
+    command_in("git", &without_git(env), cwd)
         .args(args)
-        .current_dir(cwd)
         .stdin(Stdio::null())
         .output()
         .ok()
@@ -236,8 +235,7 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
                     program.clone()
                 };
                 let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
-                node_shell(&program, &rest, &ctx.env)
-                    .current_dir(&cwd)
+                node_shell(&program, &rest, &ctx.env, &cwd)
                     .status()
                     .is_ok_and(|s| s.success())
             }),

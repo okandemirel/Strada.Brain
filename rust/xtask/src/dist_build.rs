@@ -10,7 +10,8 @@ use sb_js::json::{self, Value};
 
 use crate::fix_guarded::rounded_seconds;
 use crate::support::{
-    Ctx, Env, Result, command, matches, node_shell, re, read_text, signal_name, spawn_failure,
+    Ctx, Env, Result, command, exit_code, matches, node_shell, node_shell_name, re, read_text,
+    set_env_var, signal_name, spawn_failure,
 };
 
 pub const NAME: &str = "build dist/";
@@ -214,10 +215,7 @@ pub fn vitest_related(
         if let Some([name, value]) = change.as_array()
             && let Some(name) = text(name)
         {
-            match text(value) {
-                Some(value) => env.insert(name.into(), value.into()),
-                None => env.remove(&std::ffi::OsString::from(name)),
-            };
+            set_env_var(env, &name, text(value).as_deref());
         }
     }
     if let Some(error) = answer.get("error").and_then(text) {
@@ -237,8 +235,7 @@ pub fn build(ctx: &mut Ctx<'_>, root: &Path, npm: &str) -> bool {
     let started = Instant::now();
     let mut env = ctx.env.clone();
     env.insert("STRADA_ALLOW_PORTAL_BUILD_FAILURE".into(), "1".into());
-    let result = node_shell(npm, &["run", "build"], &env)
-        .current_dir(root)
+    let result = node_shell(npm, &["run", "build"], &env, root)
         .stdin(Stdio::null())
         .output();
     let seconds = rounded_seconds(started);
@@ -247,12 +244,15 @@ pub fn build(ctx: &mut Ctx<'_>, root: &Path, npm: &str) -> bool {
             let mut output = String::from_utf8_lossy(&r.stdout).into_owned();
             output.push_str(&String::from_utf8_lossy(&r.stderr));
             let cause = (!r.status.success()).then(|| match r.status.code() {
-                Some(code) => format!("exit {code}"),
+                Some(code) => format!("exit {}", exit_code(code)),
                 None => format!("exit {}", signal_name(r.status).unwrap_or_default()),
             });
             (output, cause)
         }
-        Err(e) => (String::new(), Some(spawn_failure(&e, "spawnSync", npm))),
+        Err(e) => (
+            String::new(),
+            Some(spawn_failure(&e, "spawnSync", &node_shell_name(npm, &env))),
+        ),
     };
     if let Some(cause) = cause {
         let _ = ctx.out.write_all(output.as_bytes());

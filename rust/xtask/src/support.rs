@@ -25,11 +25,8 @@ impl From<std::io::Error> for Failure {
 
 /// Node's error of a file call: `ENOENT: no such file or directory, open '/x'`.
 pub fn fs_failure(e: &std::io::Error, call: &str, path: &Path) -> Failure {
-    Failure(format!(
-        "{}, {call} '{}'",
-        node_fs::reason(e),
-        path.display()
-    ))
+    let call = format!("{call} '{}'", path.display());
+    Failure(format!("{}, {}", node_fs::reason(e), node_fs::call(&call)))
 }
 
 /// Node's error of a program that could not be started: `spawnSync git ENOENT`.
@@ -118,9 +115,7 @@ impl Ctx<'_> {
     }
 
     pub fn var(&self, name: &str) -> Option<String> {
-        self.env
-            .get(&OsString::from(name))
-            .map(|v| v.to_string_lossy().into_owned())
+        env_var(&self.env, name).map(|v| v.to_string_lossy().into_owned())
     }
 }
 
@@ -395,12 +390,13 @@ pub fn entries(value: &Value) -> Vec<(String, Value)> {
 /// A file read as `readFileSync(file, "utf8")` reads it.
 pub fn read_text(file: &Path) -> Result<String> {
     // Node opens a folder on Windows too, and fails at the read.
-    if cfg!(windows) && file.is_dir() {
+    let asked = sb_js::path::named(file);
+    if cfg!(windows) && asked.is_dir() {
         return Err(Failure(
             "EISDIR: illegal operation on a directory, read".to_owned(),
         ));
     }
-    let mut open = std::fs::File::open(file).map_err(|e| fs_failure(&e, "open", file))?;
+    let mut open = std::fs::File::open(asked).map_err(|e| fs_failure(&e, "open", file))?;
     let mut bytes = Vec::new();
     open.read_to_end(&mut bytes)
         .map_err(|e| Failure(format!("{}, read", node_fs::reason(&e))))?;
@@ -425,35 +421,51 @@ pub fn npm_tool(name: &str) -> String {
 #[must_use]
 pub fn command(program: &str, env: &Env) -> Command {
     #[cfg(windows)]
-    let mut command = Command::new(on_path(program, env));
+    let mut command = crate::windows::command(program, None, env);
     #[cfg(not(windows))]
     let mut command = Command::new(program);
-    command.env_clear().envs(env);
+    command.env_clear().envs(handed_on(env));
     command
 }
 
-/// A bare program name as libuv finds it on Windows: in the given environment's `PATH`, with
-/// `.com` or `.exe` unless it has an extension. Rust would go on to search the parent's `PATH`.
-#[cfg(windows)]
-fn on_path(program: &str, env: &Env) -> PathBuf {
-    if program.contains(['\\', '/']) {
-        return PathBuf::from(program);
-    }
-    let path = env
-        .iter()
-        .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("PATH"))
-        .map(|(_, v)| v.clone())
-        .unwrap_or_default();
-    let names: Vec<String> = if program.contains('.') {
-        vec![program.to_owned()]
-    } else {
-        vec![format!("{program}.com"), format!("{program}.exe")]
+/// `command` started in `cwd`, where Windows looks for the program before it looks in `PATH`.
+#[must_use]
+pub fn command_in(program: &str, env: &Env, cwd: &Path) -> Command {
+    #[cfg(windows)]
+    let mut command = crate::windows::command(program, Some(cwd), env);
+    #[cfg(not(windows))]
+    let mut command = Command::new(program);
+    command.env_clear().envs(handed_on(env)).current_dir(cwd);
+    command
+}
+
+/// What Node gives a child of `env`: on Windows, of names that differ in their case alone, the
+/// first in the order of the names.
+fn handed_on(env: &Env) -> impl Iterator<Item = (&OsString, &OsString)> {
+    let mut seen = std::collections::HashSet::new();
+    env.iter().filter(move |(k, _)| {
+        !cfg!(windows) || seen.insert(sb_js::to_upper_case(&k.to_string_lossy()))
+    })
+}
+
+/// Whether two names are one variable: on Windows their case does not count.
+fn same_name(held: &std::ffi::OsStr, name: &str) -> bool {
+    held == name || cfg!(windows) && held.to_string_lossy().eq_ignore_ascii_case(name)
+}
+
+/// `process.env[name]`.
+#[must_use]
+pub fn env_var<'a>(env: &'a Env, name: &str) -> Option<&'a OsString> {
+    env.iter().find(|(k, _)| same_name(k, name)).map(|(_, v)| v)
+}
+
+/// `process.env[name] = value`, or `delete process.env[name]`.
+pub fn set_env_var(env: &mut Env, name: &str, value: Option<&str>) {
+    let held = env.keys().find(|k| same_name(k, name)).cloned();
+    match value {
+        Some(value) => env.insert(held.unwrap_or_else(|| name.into()), value.into()),
+        None => held.and_then(|held| env.remove(&held)),
     };
-    std::env::split_paths(&path)
-        .flat_map(|folder| names.iter().map(move |name| folder.join(name)))
-        .find(|file| file.is_file())
-        // A file that is not there, so that starting it says `ENOENT`.
-        .unwrap_or_else(|| PathBuf::from(format!(r".\not-on-path\{program}.exe")))
 }
 
 /// The environment without `GIT_*`, for reading history.
@@ -467,9 +479,8 @@ pub fn without_git(env: &Env) -> Env {
 
 /// `execFileSync("git", args)` without `GIT_*`: stdout, or the error it throws.
 pub fn git(cwd: &Path, env: &Env, args: &[&str]) -> Result<String> {
-    let output = command("git", &without_git(env))
+    let output = command_in("git", &without_git(env), cwd)
         .args(args)
-        .current_dir(cwd)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| Failure(spawn_failure(&e, "spawnSync", "git")))?;
@@ -503,37 +514,42 @@ pub fn utc_date(now: std::time::SystemTime) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// `spawn(program, args, { shell: process.platform === "win32" })`: on Windows Node joins the words
-/// with spaces, quoting none, and hands the line to `cmd.exe`.
+/// `spawn(program, args, { shell: process.platform === "win32" })` in `cwd`: on Windows Node joins
+/// the words with spaces, quoting none, and hands the line to the shell.
 #[cfg(windows)]
 #[must_use]
-pub fn node_shell(program: &str, args: &[&str], env: &Env) -> Command {
-    use std::os::windows::process::CommandExt;
-    let mut line = program.to_owned();
-    for arg in args {
-        line.push(' ');
-        line.push_str(arg);
-    }
-    let shell = std::env::var("ComSpec").unwrap_or_else(|_| "cmd.exe".to_owned());
-    let mut command = command(&shell, env);
-    command.raw_arg(format!("/d /s /c \"{line}\""));
-    command
+pub fn node_shell(program: &str, args: &[&str], env: &Env, cwd: &Path) -> Command {
+    crate::windows::shell(program, args, env, cwd)
 }
 
 #[cfg(not(windows))]
 #[must_use]
-pub fn node_shell(program: &str, args: &[&str], env: &Env) -> Command {
-    let mut command = command(program, env);
+pub fn node_shell(program: &str, args: &[&str], env: &Env, cwd: &Path) -> Command {
+    let mut command = command_in(program, env, cwd);
     command.args(args);
     command
 }
 
-/// `realpathSync`: `canonicalize` without the `\\?\` it puts on Windows.
-pub fn real_path(path: &Path) -> std::io::Result<PathBuf> {
-    let real = std::fs::canonicalize(path)?;
-    match real.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
-        Some(plain) => Ok(PathBuf::from(plain)),
-        None => Ok(real),
+/// The program `node_shell` starts, which a failure to start it names.
+#[must_use]
+pub fn node_shell_name(program: &str, env: &Env) -> String {
+    if cfg!(windows) {
+        env_var(env, "ComSpec")
+            .map(|v| v.to_string_lossy().into_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "cmd.exe".to_owned())
+    } else {
+        program.to_owned()
+    }
+}
+
+/// An exit code as Node gives it: Windows' have no sign.
+#[must_use]
+pub fn exit_code(code: i32) -> i64 {
+    if cfg!(windows) {
+        i64::from(code.cast_unsigned())
+    } else {
+        i64::from(code)
     }
 }
 
@@ -602,7 +618,15 @@ pub fn mkdtemp(cwd: &Path, env: &Env, prefix: &str) -> Result<String> {
         match create_private(&cwd.join(&dir)) {
             Ok(()) => return Ok(dir),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n = n.wrapping_add(1),
-            Err(e) => return Err(fs_failure(&e, "mkdtemp", Path::new(&dir))),
+            Err(e) => {
+                // libuv on Windows names the folder by its template.
+                let shown = if cfg!(windows) {
+                    sb_js::path::join(&[&base, &format!("{prefix}XXXXXX")])
+                } else {
+                    dir
+                };
+                return Err(fs_failure(&e, "mkdtemp", Path::new(&shown)));
+            }
         }
     }
     Err(Failure("mkdtemp: no free name".to_owned()))

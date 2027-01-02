@@ -297,14 +297,9 @@ fn is_key(set: &[(String, String)], key: &str) -> bool {
     set.iter().any(|(k, _)| k == key) || inherited(key)
 }
 
-/// `statSync(file).isFile()`: on Windows libuv drops a trailing separator before it asks.
+/// `statSync(file).isFile()`, the file named as Node names it to the system.
 fn stats_as_file(file: &Path) -> bool {
-    if cfg!(windows) {
-        let text = file.to_string_lossy();
-        Path::new(text.trim_end_matches('\\')).is_file()
-    } else {
-        file.is_file()
-    }
+    sb_js::path::named(file).is_file()
 }
 
 /// Every way the cards disagree with the code, one sentence each.
@@ -373,11 +368,10 @@ pub fn check_map(
             }
         }
         for c in list_of(field(card, "contracts")) {
-            let there = matches!(c, Value::String(s) if under(
+            let there = matches!(c, Value::String(s) if sb_log::node_fs::exists(under(
                 root,
                 &["docs", "contracts", &format!("{}.md", s.to_string_lossy())],
-            )
-            .exists());
+            )));
             if !there {
                 problems.push(format!(
                     "{at}: contract \"{}\" is not a file in docs/contracts/",
@@ -887,7 +881,7 @@ pub fn main(
         return Ok(0);
     }
     let map_file = root.join(layout.map_path);
-    let source = if map_file.exists() {
+    let source = if sb_log::node_fs::exists(&map_file) {
         crate::support::read_text(&map_file)?
     } else {
         String::new()

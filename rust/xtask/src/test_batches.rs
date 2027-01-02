@@ -7,7 +7,8 @@ use sb_js::json;
 
 use crate::batch_policy::{Outcome, failures_from_json_report, run_all_batches};
 use crate::support::{
-    Ctx, Env, Failure, Result, command, fs_failure, mkdtemp, read_text, signal_name, spawn_failure,
+    Ctx, Env, Failure, Result, command, fs_failure, mkdtemp, read_text, set_env_var, signal_name,
+    spawn_failure,
 };
 
 const TARGET_FILES_PER_BATCH: usize = 40;
@@ -119,7 +120,7 @@ fn batches(ctx: &mut Ctx<'_>, forwarded: &[String]) -> Result<i32> {
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join(" ");
-        ctx.env.insert("NODE_OPTIONS".into(), joined.into());
+        set_env_var(&mut ctx.env, "NODE_OPTIONS", Some(&joined));
     }
     if !forwarded.is_empty() {
         let mut args: Vec<String> = BASE_ARGS.iter().map(|s| (*s).to_owned()).collect();

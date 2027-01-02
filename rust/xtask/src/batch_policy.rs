@@ -86,8 +86,9 @@ pub fn run_all_batches<L: Log + ?Sized>(
     ));
     for (number, files, exit_code, reason) in &failed {
         log.error(&format!(
-            "  batch {number}/{} ({files} files) exited {exit_code}{reason}",
-            batches.len()
+            "  batch {number}/{} ({files} files) exited {}{reason}",
+            batches.len(),
+            crate::support::exit_code(*exit_code)
         ));
     }
     if failures.is_empty() {

@@ -54,7 +54,7 @@ pub fn check_publish_lock(package: &Value, shrinkwrap: Option<&Value>) -> Result
 pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
     let package = read_json(&ctx.root.join("package.json"))?;
     let lock = ctx.root.join("npm-shrinkwrap.json");
-    let shrinkwrap = if lock.exists() {
+    let shrinkwrap = if sb_log::node_fs::exists(&lock) {
         Some(read_json(&lock)?)
     } else {
         None

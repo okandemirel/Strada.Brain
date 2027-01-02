@@ -27,7 +27,7 @@ fn failed(root: &Path, error: &std::io::Error) -> Failure {
 pub fn watch(roots: &[&Path]) -> Result<Watch> {
     let mut watched: Vec<(PathBuf, std::collections::BTreeSet<String>)> = Vec::new();
     for root in roots {
-        let real = crate::support::real_path(root).map_err(|e| failed(root, &e))?;
+        let real = sb_log::node_fs::canonicalize(root).map_err(|e| failed(root, &e))?;
         if watched.iter().all(|(r, _)| *r != real) {
             let before = runtime_entries_in(&real).map_err(|e| failed(&real, &e))?;
             watched.push((real, before));

@@ -6,8 +6,9 @@ use std::process::Stdio;
 use sb_js::json::{self, Value};
 
 use crate::support::{
-    Ctx, Failure, Result, command_failure, entries, iterate, join, matches, node_shell, npm_tool,
-    present, property, re, read_json, spawn_failure, string_of, utc_date,
+    Ctx, Failure, Result, command_failure, entries, iterate, join, matches, node_shell,
+    node_shell_name, npm_tool, present, property, re, read_json, spawn_failure, string_of,
+    utc_date,
 };
 
 fn rank(severity: &str) -> f64 {
@@ -201,11 +202,10 @@ fn covers(e: &Value, node: &Value) -> bool {
 /// and the report is still on stdout.
 fn npm_audit(ctx: &Ctx<'_>) -> std::result::Result<String, String> {
     let (npm, args) = (npm_tool("npm"), ["audit", "--json"]);
-    let output = node_shell(&npm, &args, &ctx.env)
-        .current_dir(&ctx.cwd)
+    let output = node_shell(&npm, &args, &ctx.env, &ctx.cwd)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| spawn_failure(&e, "spawnSync", &npm))?;
+        .map_err(|e| spawn_failure(&e, "spawnSync", &node_shell_name(&npm, &ctx.env)))?;
     let raw = String::from_utf8_lossy(&output.stdout).into_owned();
     if output.status.success() || !raw.is_empty() {
         Ok(raw)
@@ -216,14 +216,18 @@ fn npm_audit(ctx: &Ctx<'_>) -> std::result::Result<String, String> {
 
 /// The command. The exceptions file is the repository's; the project is the current directory.
 pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
-    let real =
-        |p: &std::path::Path| crate::support::real_path(p).unwrap_or_else(|_| p.to_path_buf());
-    let mut project = sb_js::path::relative(
-        &real(&ctx.root).to_string_lossy(),
-        &real(&ctx.cwd).to_string_lossy(),
-        || "/".to_owned(),
-    )
-    .replace(std::path::MAIN_SEPARATOR, "/");
+    let real = |p: &std::path::Path| {
+        let given = p.to_string_lossy().into_owned();
+        sb_log::node_fs::realpath_js(&given).unwrap_or(given)
+    };
+    // `process.cwd()` is a real path, except on Windows, where it is the folder as it was named.
+    let cwd = if cfg!(windows) {
+        ctx.cwd.to_string_lossy().into_owned()
+    } else {
+        real(&ctx.cwd)
+    };
+    let mut project = sb_js::path::relative(&real(&ctx.root), &cwd, || "/".to_owned())
+        .replace(std::path::MAIN_SEPARATOR, "/");
     if project.is_empty() {
         ".".clone_into(&mut project);
     }

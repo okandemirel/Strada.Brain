@@ -4389,6 +4389,7 @@ dependencies = [
  "sb-replay",
  "sb-testkit",
  "thiserror",
+ "windows-sys 0.61.2",
  "zstd",
 ]
 

@@ -479,7 +479,7 @@ fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
 
 #[cfg(windows)]
 fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(target, link)
+    crate::windows::junction(target, link)
 }
 
 #[derive(Debug)]

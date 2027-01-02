@@ -4,18 +4,17 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use sb_js::path::resolve;
+use sb_js::path::{is_absolute, resolve};
 use sb_log::node_fs;
 
-use crate::support::{Ctx, Failure, Result, command, fs_failure, read_text};
+use crate::support::{Ctx, Failure, Result, command_in, fs_failure, read_text};
 
 const MARKER: &str = "strada-brain:managed-hook";
 
 /// `None` outside a git checkout, or with no git: nothing to install into.
 fn hooks_directory(ctx: &Ctx<'_>) -> Option<String> {
-    let output = command("git", &ctx.env)
+    let output = command_in("git", &ctx.env, &ctx.root)
         .args(["rev-parse", "--git-path", "hooks"])
-        .current_dir(&ctx.root)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -23,21 +22,10 @@ fn hooks_directory(ctx: &Ctx<'_>) -> Option<String> {
         .filter(|o| o.status.success())?;
     let out = String::from_utf8_lossy(&output.stdout);
     let out = sb_js::trim(&out);
-    if Path::new(out).is_absolute() {
+    if is_absolute(out) {
         return Some(out.to_owned());
     }
     Some(resolve(&[&ctx.root.to_string_lossy(), out], String::new))
-}
-
-#[cfg(unix)]
-fn make_executable(file: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))
-}
-
-#[cfg(not(unix))]
-fn make_executable(_: &Path) -> std::io::Result<()> {
-    Ok(())
 }
 
 pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
@@ -57,14 +45,14 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
         ]));
         let shown = resolve(&[&hooks, name], String::new);
         let target = Path::new(&shown);
-        if !source.exists() {
+        if !node_fs::exists(&source) {
             ctx.error(&format!(
                 "[install-git-hooks] Source not found: {}",
                 source.display()
             ));
             return Ok(1);
         }
-        if !always && target.exists() && !read_text(target)?.contains(MARKER) {
+        if !always && node_fs::exists(target) && !read_text(target)?.contains(MARKER) {
             ctx.log(&format!(
                 "[install-git-hooks] Kept your own {name} hook at {shown}; not installing ours over it."
             ));
@@ -78,9 +66,10 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
             } else {
                 node_fs::reason(&e)
             };
-            Failure(format!("{reason}, copyfile '{from}' -> '{shown}'"))
+            let call = format!("copyfile '{from}' -> '{shown}'");
+            Failure(format!("{reason}, {}", node_fs::call(&call)))
         })?;
-        make_executable(target).map_err(|e| fs_failure(&e, "chmod", target))?;
+        node_fs::set_mode(target, 0o755).map_err(|e| fs_failure(&e, "chmod", target))?;
         ctx.log(&format!("[install-git-hooks] Installed {name} → {shown}"));
     }
     Ok(0)

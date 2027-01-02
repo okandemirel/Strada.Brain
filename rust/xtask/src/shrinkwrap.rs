@@ -64,7 +64,7 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
     };
     let shown = join(&[dir, "npm-shrinkwrap.json"]);
     let cwd = ctx.cwd.clone();
-    if !cwd.join(&shown).exists() {
+    if !sb_log::node_fs::exists(cwd.join(&shown)) {
         ctx.error(&format!(
             "{shown} does not exist: the published package carries no shrinkwrap, so its overrides were dropped."
         ));

@@ -13,3 +13,5 @@ pub mod shrinkwrap;
 pub mod support;
 pub mod test_batches;
 pub mod test_integrity;
+#[cfg(windows)]
+mod windows;
