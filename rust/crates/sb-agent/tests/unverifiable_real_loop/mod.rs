@@ -20,7 +20,10 @@ fn write(root: &str, input: Object) -> (sb_js::JsString, bool) {
     (answered.content, answered.is_error == Some(true))
 }
 
-pub fn steps(calls: &[(&str, &str, Option<(&str, bool)>, &str)], root: &str) -> Vec<StepResult> {
+/// A call as the cases hand it over: tool, path, what it reported, what `file_write` writes.
+type Made<'a> = (&'a str, &'a str, Option<(&'a str, bool)>, &'a str);
+
+pub fn steps(calls: &[Made], root: &str) -> Vec<StepResult> {
     let mut state = create_initial_state("task".into());
     for (index, &(tool, path, reported, file_content)) in calls.iter().enumerate() {
         let mut input = Object::new();

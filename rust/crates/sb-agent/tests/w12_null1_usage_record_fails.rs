@@ -47,8 +47,7 @@ fn planned(record: Result<(), &'static str>) -> Option<String> {
         opts.goal_decomposer = Some(decomposer);
         let orchestrator = Orchestrator::new(opts).unwrap();
         let shell = EngineShell(orchestrator.clone());
-        let on_usage: UsageHandler =
-            Rc::new(move |_| record.map_err(|message| AppError::new(message)));
+        let on_usage: UsageHandler = Rc::new(move |_| record.map_err(AppError::new));
         let session = orchestrator
             .session_manager_for_tests()
             .get_or_create_session("chat-1")
