@@ -79,7 +79,9 @@ caller of the last one resumes (`runner_inference::the_next_inference_starts_bef
 
 `sb_security`'s `validate_path` gives up a loop turn after each of its disk calls, as the
 original's `await` of `fs/promises` does. The `overlap` cases of `cases.json` and `heldout.json`
-start several calls together and compare the order of what reaches their runners.
+start several calls together and compare the order of what reaches their runners. `record.ts`
+runs the original with one disk thread, so that the order is the one the checks were asked in and
+is the same on a loaded machine; with Node's four, a busy disk may order them otherwise.
 
 ## Proof
 

@@ -2,6 +2,7 @@
 // for its folder. A case keeps what was returned or thrown, what reached the runner, the spawn or
 // the console, and every file of the world afterwards. A GUID no input file held is written as
 // `<guid>`. SB_SEED draws held-out inputs.
+import { spawnSync } from "node:child_process";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,12 @@ import { runAssetsLocalSetup } from "../../../../src/core/assets-local-setup.js"
 import { pin, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 
 pin({ now: 1_790_000_000_000 });
+// One disk thread: the calls of a path check come back in the order they were asked, also on a
+// loaded machine. The pool is sized when Node starts, so the recording runs again in a child.
+if (process.env.UV_THREADPOOL_SIZE !== "1") {
+  const child = spawnSync(process.execPath, [...process.execArgv, process.argv[1]!], { stdio: "inherit", env: { ...process.env, UV_THREADPOOL_SIZE: "1" } });
+  process.exit(child.status ?? 1);
+}
 const record = recorder("sb-unity/W7-UNI2");
 const heldOut = process.env.SB_SEED !== undefined;
 const seed = Number(process.env.SB_SEED ?? 8282);
