@@ -18,6 +18,14 @@ fn fixture(name: &str) -> PathBuf {
     .join(format!("{name}.json"))
 }
 
+/// Whether the recordings are of this system. They were made on Linux, where the scratch folder is
+/// what it is named. On macOS `/tmp` is a link: both daemons spell the folder `/private/tmp/..`,
+/// and vault ids (hashes of the path), prompt lengths and the world's fingerprint go with it. There
+/// the original runs beside the port.
+pub fn of_this_system() -> bool {
+    !cfg!(target_os = "macos")
+}
+
 /// The file `record.ts` asked for, when it asked for this script.
 pub fn recording(name: &str) -> Option<PathBuf> {
     let out = PathBuf::from(std::env::var_os("SB_CMP3_RECORD")?);

@@ -338,7 +338,7 @@ mod run {
         }
         let mut left = super::normal::against(report, expected);
         // W10-CMP3: both also against what was recorded of the original.
-        if super::anchor::recorded(name).is_some() {
+        if super::anchor::of_this_system() && super::anchor::recorded(name).is_some() {
             left.extend(super::anchor::against(name, "original", &original, &[]));
             left.extend(super::anchor::against(name, "port", &port, expected));
         }

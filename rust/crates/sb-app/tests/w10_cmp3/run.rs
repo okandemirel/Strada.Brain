@@ -103,7 +103,7 @@ fn held(
         anchor::record(&out, name, &original);
         return;
     }
-    if live {
+    if live || !anchor::of_this_system() {
         let original = sections(world::original());
         keep(name, "original", &original);
         let port = sections(world::port_side());

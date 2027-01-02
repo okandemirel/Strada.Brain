@@ -1,0 +1,47 @@
+# Temporary: W10-CMP3's three targets on macOS. Removed before the unit ends.
+name: tmp W10-CMP3 macOS
+
+on:
+  push:
+    branches:
+      - claude/w10-cmp3-daemon-comparison-3etswm
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [w10_cmp1_shadow, w10_cmp3_shadow, w10_back1]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+      - name: ${{ matrix.target }}
+        working-directory: rust
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          mkdir -p "$RUNNER_TEMP/reports"
+          export SB_CMP1_REPORT="$RUNNER_TEMP/reports/cmp1" SB_CMP3_REPORT="$RUNNER_TEMP/reports/cmp3"
+          cargo test -p sb-app --test ${{ matrix.target }} 2>&1 | tee "$RUNNER_TEMP/reports/run.log" | cut -c1-600
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.target }}
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
