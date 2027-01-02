@@ -131,6 +131,8 @@ async function waitFor(what, test) {
 }
 const shows = (wanted) => waitFor(JSON.stringify(String(wanted)), async () => (wanted instanceof RegExp ? wanted.test(await text()) : (await text()).includes(wanted)));
 const showsNot = (gone) => waitFor(`end of ${JSON.stringify(gone)}`, async () => !(await text()).includes(gone));
+/** A frame of this kind has arrived since the last step: a quiet page is not yet a finished one. */
+const got = (type) => waitFor(`a ${type} frame`, async () => seen.received.includes(type));
 const times = (needle, count) => waitFor(`${count} × ${JSON.stringify(needle)}`, async () => (await text()).split(needle).length > count);
 
 /** Until no request is open and neither the page nor what arrives has changed for a while. */
@@ -143,7 +145,7 @@ async function settle() {
     if (now !== last || pending.size > 0) {
       last = now;
       since = Date.now();
-    } else if (Date.now() - since >= 2_000) return;
+    } else if (Date.now() - since >= 3_000) return;
     await sleep(200);
   }
   throw new Error(`the page did not settle within ${WAIT} ms (open: ${[...pending].map((r) => r.url())}; frames ${seen.received.slice(-8)}; requests ${seen.requests.slice(-8)}):\n${await text()}`);
@@ -245,6 +247,7 @@ try {
     await send("Say hello");
     await shows("It streams in pieces.");
     await showsNot("Stop\n");
+    await got("markdown");
   });
   // The portal gets the answer whole; while the model's stream is held it shows the progress line.
   await step("chat: an answer held back", async () => {
@@ -260,6 +263,7 @@ try {
   await step("chat: asked again", async () => {
     await send("Say hello again");
     await times("It streams in pieces.", 2);
+    await got("markdown");
   });
   await step("upload: files chosen", async () => {
     await page.locator("input[type=file]").first().setInputFiles([
@@ -272,6 +276,9 @@ try {
   await step("upload: sent", async () => {
     await send("Read the attached files");
     await times("It streams in pieces.", 3);
+    await got("supervisor:complete");
+    await got("markdown");
+    await shows("100%");
   });
   await step("goal: submitted", async () => {
     sink.arm();
@@ -289,6 +296,7 @@ try {
   await step("monitor: the goal is done", async () => {
     sink.release();
     await shows("100%");
+    await got("markdown");
   });
   await step("monitor: a second goal running", async () => {
     sink.arm();
@@ -307,6 +315,7 @@ try {
   await step("monitor: what stopping left", async () => {
     sink.release();
     await shows("100%");
+    await got("markdown");
   });
   await step("campaign card", async () => {
     await page.goto(`${origin}/admin/dashboard`);
@@ -366,6 +375,7 @@ try {
     await send("Say hello after the drop");
     await shows("Say hello after the drop");
     await waitFor("an answer after it", async () => /after the drop[\s\S]*It streams in pieces\./.test(await text()));
+    await got("markdown");
   });
 } catch (error) {
   if (!(error instanceof Enough)) failure = error;

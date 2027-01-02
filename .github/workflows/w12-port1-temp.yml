@@ -85,6 +85,25 @@ jobs:
         run: |
           node rust/fixtures/sb-web/W12-PORT1/drive.mjs original "$RUNNER_TEMP/original.json"
           node rust/fixtures/sb-web/W12-PORT1/drive.mjs original "$RUNNER_TEMP/original-again.json"
+      - name: What differs
+        if: always()
+        run: |
+          cat > "$RUNNER_TEMP/differs.mjs" <<'JS'
+          import { readFileSync, existsSync } from "node:fs";
+          import { zstdDecompressSync } from "node:zlib";
+          const read = (p) => JSON.parse(existsSync(p) ? readFileSync(p) : zstdDecompressSync(readFileSync(p + ".zst")));
+          const [a, b] = process.argv.slice(2).map(read);
+          console.log("steps", a.steps.length, b.steps.length);
+          a.steps.forEach((x, i) => {
+            for (const key of ["shows", "console", "requests", "sent", "received"]) {
+              const y = b.steps[i]?.[key] ?? [];
+              const only = (p, q) => p.filter((line) => !q.includes(line)).slice(0, 6).map((line) => line.slice(0, 160));
+              if (JSON.stringify(x[key]) !== JSON.stringify(y)) console.log("##", x.name, key, JSON.stringify([only(x[key], y), only(y, x[key])]));
+            }
+          });
+          JS
+          echo "== the two runs here"; node "$RUNNER_TEMP/differs.mjs" "$RUNNER_TEMP/original.json" "$RUNNER_TEMP/original-again.json"
+          echo "== the Linux recording and here"; node "$RUNNER_TEMP/differs.mjs" rust/fixtures/sb-web/W12-PORT1/portal.json "$RUNNER_TEMP/original.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
