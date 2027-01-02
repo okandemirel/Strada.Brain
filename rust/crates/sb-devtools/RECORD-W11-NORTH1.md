@@ -111,3 +111,5 @@ unit's files and `git merge-tree` reports no conflict, so it was not merged.
 
 - Nothing was run on macOS or Windows.
 - `src/tests/fix-guarded.test.ts` was not run; it is known to fail here for the same git reason.
+
+- End: Sat Jan  2 12:26:00 UTC 2027
