@@ -15,7 +15,7 @@ use crate::campaign::campaign_budget_wait::BudgetTasks;
 use crate::units::{js, sl};
 
 /// Change the milestone `id`; a key it gains is stored in the order of `keys`, which lists
-/// every key `work` assigns, `undefined` included.
+/// every key `work` assigns, `undefined` included, and no other: what a listed key held is gone.
 pub(super) fn set<T>(
     campaign: &CampaignCell,
     id: &str,

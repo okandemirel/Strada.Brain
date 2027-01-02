@@ -261,24 +261,26 @@ impl CampaignManager {
                     ("detail", detail.clone().into()),
                 ],
             );
-            set(
-                campaign,
-                milestone_id,
-                &[
-                    "testVerdict",
-                    "testVerdictUnfiltered",
-                    "testRunSource",
-                    "testFailures",
-                ],
-                |m| {
-                    m.evidence.test_verdict = None;
-                    m.evidence.test_verdict_unfiltered = None;
-                    m.evidence.test_run_source = Some(TestRunSource::Nunit);
-                    if let Some(names) = run.failed_names.as_ref().filter(|n| !n.is_empty()) {
-                        m.evidence.test_failures = Some(names.iter().take(5).cloned().collect());
-                    }
-                },
-            );
+            let names = run.failed_names.as_ref().filter(|n| !n.is_empty());
+            // Without names the key is assigned what it holds: it only takes its place.
+            let held = milestone.stored.0.as_deref();
+            let names_kept =
+                names.is_none() && held.is_some_and(|m| m.get("testFailures").is_some());
+            let keys = [
+                "testVerdict",
+                "testVerdictUnfiltered",
+                "testRunSource",
+                "testFailures",
+            ];
+            let keys = &keys[..if names_kept { 3 } else { 4 }];
+            set(campaign, milestone_id, keys, |m| {
+                m.evidence.test_verdict = None;
+                m.evidence.test_verdict_unfiltered = None;
+                m.evidence.test_run_source = Some(TestRunSource::Nunit);
+                if let Some(names) = names {
+                    m.evidence.test_failures = Some(names.iter().take(5).cloned().collect());
+                }
+            });
             *status = TaskStatus::Failed;
             let text = joined(&[
                 "Tests were RED at completion (NUnit record): ".into(),

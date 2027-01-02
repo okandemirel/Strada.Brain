@@ -4,6 +4,7 @@
 //! `reconcileDeferred`, `acceptanceFile` and `timeBoxSplitFrom`, which nothing here reads.
 
 use sb_js::JsString;
+use sb_js::json::Value;
 
 use super::device_run::DeviceRunEvidence;
 use super::scope_types::{
@@ -223,7 +224,7 @@ pub struct GateBudgets {
 /// writes what changed over it, whatever values of another type it holds and wherever the ladder
 /// has moved it. It says nothing of what the milestone is, so all of them compare equal.
 #[derive(Clone, Debug, Default)]
-pub struct StoredEntry(pub Option<std::sync::Arc<sb_js::json::Value>>);
+pub struct StoredEntry(pub Option<std::sync::Arc<Value>>);
 
 impl PartialEq for StoredEntry {
     fn eq(&self, _: &Self) -> bool {
@@ -238,6 +239,19 @@ pub struct CampaignMilestone {
     pub evidence: AttemptEvidence,
     pub budgets: GateBudgets,
     pub stored: StoredEntry,
+}
+
+impl CampaignMilestone {
+    /// `milestone.title ?? undefined`: the title, unless the stored entry has none.
+    pub fn held_title(&self) -> Option<JsString> {
+        let held = self
+            .stored
+            .0
+            .as_deref()
+            .and_then(|entry| entry.get("title"));
+        let absent = matches!(held, None | Some(Value::Null | Value::Undefined));
+        (self.stored.0.is_none() || !absent).then(|| self.spec.title.clone())
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

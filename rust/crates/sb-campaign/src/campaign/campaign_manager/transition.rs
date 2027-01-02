@@ -131,11 +131,11 @@ impl CampaignManager {
     /// A person's recorded stop, carried out. Nothing is announced when the save is refused.
     pub(crate) async fn land_recorded_stop(&self, campaign: &CampaignCell) -> Result<(), Error> {
         let title = campaign.with(|c| {
-            let title = current_milestone_mut(c).map(|milestone| {
+            let title = current_milestone_mut(c).and_then(|milestone| {
                 if milestone.status != MilestoneStatus::Green {
                     milestone.status = MilestoneStatus::Failed;
                 }
-                milestone.spec.title.clone()
+                milestone.held_title()
             });
             let title = title.unwrap_or_else(|| "The campaign's current work".into());
             c.state = CampaignState::Failed;

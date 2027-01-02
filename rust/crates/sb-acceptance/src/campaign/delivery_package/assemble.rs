@@ -64,10 +64,9 @@ pub fn assemble_delivery_package(
     };
     let task_id = id(m.and_then(|m| m.evidence.task_id.as_deref()));
     let milestone_id = id(m.map(|m| m.spec.id.as_str()));
-    let title = m.map_or_else(
-        || JsString::from(format!("Campaign {}", facts.campaign.id)),
-        |m| m.spec.title.clone(),
-    );
+    let title = m
+        .and_then(|m| m.held_title())
+        .unwrap_or_else(|| format!("Campaign {}", facts.campaign.id).into());
     let receipts_note = if receipts.is_empty() {
         facts
             .receipts_note

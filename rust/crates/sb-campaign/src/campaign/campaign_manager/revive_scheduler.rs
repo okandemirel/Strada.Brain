@@ -1,5 +1,6 @@
 //! Retiring lineages, self-revival, its timers and the resume after a restart.
 
+use crate::campaign::campaign_manager::assign::assign_milestone;
 use crate::campaign::campaign_manager::transition::{held, held_index, held_mut};
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus};
 use sb_contracts::AppError;
@@ -285,11 +286,13 @@ impl CampaignManager {
         let delay_ms = self.implementation_revive_delay_ms;
         let (title, prompt) = campaign.with(|c| {
             c.delivery.implementation_revives = Some(revives);
-            let Some(m) = held_mut(c, milestone_id) else {
+            let reset = assign_milestone(c, milestone_id, &["status", "attempts"], |m| {
+                m.status = MilestoneStatus::Pending;
+                m.budgets.attempts = 0.0;
+            });
+            let Some(m) = reset.and_then(|()| held_mut(c, milestone_id)) else {
                 return Ok((JsString::new(), None));
             };
-            m.status = MilestoneStatus::Pending;
-            m.budgets.attempts = 0.0;
             // EXACTLY ONE such tail survives.
             let prompt = REVIVE_TAIL_RE.sub(m.spec.prompt.units(), "")?;
             Ok::<_, Error>((m.spec.title.clone(), Some(prompt)))
@@ -571,15 +574,15 @@ or a different implementation), and keep whatever already works.",
         let (parked, parked_task) = fresh.with(|c| {
             let parked = current_milestone(c);
             (
-                parked.map(|m| (m.spec.id.clone(), m.spec.title.clone())),
+                parked.map(|m| (m.spec.id.clone(), m.held_title())),
                 parked
                     .and_then(|m| m.evidence.task_id.clone())
                     .or_else(|| c.draft_task_id.clone()),
             )
         });
         if parked_task.is_some_and(|t| !t.is_empty() && self.lineage_was_cancelled_on_purpose(&t)) {
-            let (milestone, title) =
-                parked.unwrap_or_else(|| ("draft".to_owned(), "the GDD draft".into()));
+            let (milestone, title) = parked.unwrap_or_else(|| ("draft".to_owned(), None));
+            let title = title.unwrap_or_else(|| "the GDD draft".into());
             fresh.with(|c| {
                 c.auto_revive_at = None;
                 c.last_error = Some(joined(&[

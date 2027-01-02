@@ -67,17 +67,26 @@ const oneWrite = [
   ["sql", "CREATE TRIGGER die BEFORE UPDATE ON campaigns WHEN (SELECT n FROM crash)<=0 BEGIN SELECT RAISE(ABORT,'killed'); END"],
   ["sql", "CREATE TRIGGER counted AFTER UPDATE ON campaigns BEGIN UPDATE crash SET n=n-1; END"],
 ];
-const PLACED: [string, string, string, number, unknown[][]][] = [
+const noTitle = (k: number) => DAMAGE["title is gone"]!(k);
+// The steps of the base that follow are three unless the last number says otherwise.
+const PLACED: [string, string, string, number, unknown[][], number?][] = [
   ["a pending final proof sprint is run", "an older sprint has its id", older(2, [0, 1, 2]), 8, []],
   ["queued gaps are drained before the final proofs", "an older sprint has its id", older(1, [0, 1]), -3, []],
   ["failed until the attempts are spent, then revived, then stopped", "attempts and status are wrong at a revival that dies after one write", spent(0), 10, oneWrite],
   ["provider outage waits and resubmits", "status is a number at a retry", DAMAGE["status is a number"]!(0), 7, []],
+  ["sprint green, the next one starts, then nothing proves the last", "the last sprint has no title", noTitle(1), 4, [], 99],
+  ["failed until the attempts are spent, then revived, then stopped", "no title, and a stop is recorded before a restart", noTitle(0), 4, [["sql", "UPDATE campaigns SET stop_requested_at=1 WHERE id='{id1}'"], ["restart"], ["advance", 1000]], 0],
+  ["failed until the attempts are spent, then revived, then stopped", "no title, and the sprint is cancelled before its retry", noTitle(0), 10, [["task", "t2", { status: "cancelled", cancelReason: "user", deliberate: true }], ["advance", 3_600_000]], 0],
+  ["a queued gap goes before a green final, which runs again", "the final's attempts and flag are text", "json_set(M,'$[2].attempts','9','$[2].deliveryVerificationBounced','yes')", -13, []],
+  ["the time box is narrowed, then ends it", "status is a number at the last overrun", DAMAGE["status is a number"]!(0), -4, [], 4],
+  ["completed over a red run record", "the red names are text and the record has none", "json_set(M,'$[0].testFailures','bad')", 5, []],
+  ["an old final: a repair is owed for good", "the repair's closed revision is a number", "json_set(M,'$[2].coverageClosedRevision',5)", 20, [], 99],
 ];
-for (const [name, damage, sql, place, extra] of PLACED) {
+for (const [name, damage, sql, place, extra, rest = 3] of PLACED) {
   const base = all.find((s) => s.name === name);
   const step = ["sql", `UPDATE campaigns SET milestones_json=${sql.split("M,").join("milestones_json,")} WHERE id='{id1}'`];
   const before = base.steps.slice(0, place);
-  scenarios.push({ name: `${name}: ${damage}`, options: base.options, steps: [...before, step, ...extra, ...base.steps.slice(before.length, before.length + 3)] });
+  scenarios.push({ name: `${name}: ${damage}`, options: base.options, steps: [...before, step, ...extra, ...base.steps.slice(before.length, before.length + rest)] });
 }
 const at = join(mkdtempSync(join(tmpdir(), "w12-damaged-")), "scenarios.json");
 writeFileSync(at, JSON.stringify(scenarios));

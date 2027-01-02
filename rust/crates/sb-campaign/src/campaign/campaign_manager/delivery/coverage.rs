@@ -319,7 +319,11 @@ impl CampaignManager {
         match last_final {
             Some(at) => {
                 campaign.milestones.splice(at..at, sprints);
-                for m in &mut campaign.milestones {
+                campaign.freeze_milestone_order();
+                for at in 0..campaign.milestones.len() {
+                    let Some(m) = campaign.milestones.get_mut(at) else {
+                        continue;
+                    };
                     if !m.spec.id.starts_with("mfinal") || m.status != MilestoneStatus::Green {
                         continue;
                     }
@@ -327,6 +331,8 @@ impl CampaignManager {
                     m.budgets.attempts = 0.0;
                     m.evidence.task_id = None;
                     m.budgets.delivery_verification_bounced = None;
+                    campaign.order_milestone_keys(at, &["status"]);
+                    campaign.order_milestone_keys(at, &REPROVEN_KEYS);
                 }
             }
             None => campaign.milestones.extend(sprints),
