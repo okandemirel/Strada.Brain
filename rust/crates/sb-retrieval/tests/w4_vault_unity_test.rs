@@ -7,9 +7,7 @@ mod w4;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use sb_contracts::vault::vault_interface::{
-    IVault, VaultEdge, VaultFileLang, VaultQuery, VaultQueryResult,
-};
+use sb_contracts::vault::vault_interface::{IVault, VaultEdge, VaultQuery, VaultQueryResult};
 use sb_js::JsString;
 use sb_retrieval::vault::unity_project_vault::UnityProjectVault;
 use sb_rt::{Task, all, run, sleep, start};
@@ -381,7 +379,7 @@ fn filtered(q: VaultQuery) -> (Vec<f64>, Vec<String>) {
 fn fetches_more_candidates_than_top_k_when_a_lang_filter_is_active() {
     let (limits, paths) = filtered(VaultQuery {
         top_k: Some(10.0),
-        lang_filter: Some(vec![VaultFileLang::from("csharp")]),
+        lang_filter: Some(vec!["csharp".into()]),
         ..query("inventory damping")
     });
     assert!(limits.iter().any(|k| *k > 10.0), "{limits:?}");
@@ -807,7 +805,7 @@ fn deleted_caller(remove: impl AsyncFnOnce(UnityProjectVault) + 'static) {
         );
         vault.init().await.unwrap();
         let q = VaultQuery {
-            focus_files: Some(vec![CALLER.to_owned()]),
+            focus_files: Some(vec![CALLER.into()]),
             ..query("helper")
         };
         vault.query(q).await.unwrap();
@@ -906,7 +904,7 @@ fn focus_files_lift_the_callee_above_a_lexically_stronger_unrelated_file() {
         let plain = hit_paths(&vault.query(q.clone()).await.unwrap());
         assert!(at(&plain, C) < at(&plain, B));
         let q = VaultQuery {
-            focus_files: Some(vec![A.to_owned()]),
+            focus_files: Some(vec![A.into()]),
             ..q
         };
         let focused = hit_paths(&vault.query(q).await.unwrap());

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use sb_contracts::vault::vault_interface::{IVault, VaultFile, VaultFileLang, VaultId, VaultQuery};
+use sb_contracts::vault::vault_interface::{IVault, VaultFile, VaultId, VaultQuery};
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
 use sb_js::json::{Object, Value, parse, stringify};
@@ -389,11 +389,10 @@ fn query_of(value: &Value) -> VaultQuery {
     VaultQuery {
         text: value.get("text").and_then(Value::as_str).cloned().unwrap(),
         top_k: w4::num_of(value, "topK"),
-        lang_filter: strings("langFilter")
-            .map(|l| l.iter().map(|s| VaultFileLang::from(s.as_str())).collect()),
+        lang_filter: strings("langFilter").map(|l| l.into_iter().map(Into::into).collect()),
         path_glob: value.get("pathGlob").and_then(Value::as_str).cloned(),
         budget_tokens: w4::num_of(value, "budgetTokens"),
-        focus_files: strings("focusFiles"),
+        focus_files: strings("focusFiles").map(|l| l.into_iter().map(Into::into).collect()),
     }
 }
 

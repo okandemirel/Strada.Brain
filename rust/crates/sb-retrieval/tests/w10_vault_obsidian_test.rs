@@ -448,7 +448,7 @@ fn a_deleted_caller_is_no_longer_reported() {
         let from_caller = |e: &VaultEdge| e.from_symbol.starts_with("typescript::src/caller.ts::");
         let q = VaultQuery {
             text: JsString::from("helper"),
-            focus_files: Some(vec!["src/caller.ts".to_owned()]),
+            focus_files: Some(vec!["src/caller.ts".into()]),
             ..VaultQuery::default()
         };
         vault.query(q).await.unwrap();

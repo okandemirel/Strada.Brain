@@ -792,7 +792,7 @@ impl DaemonConsolidation for FakeEngine {
     fn run_cycle(&self) -> sb_contracts::LocalFuture<'static, Result<Value, AppError>> {
         Box::pin(std::future::ready(Ok(Value::Null)))
     }
-    fn undo(&self, _: String) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
+    fn undo(&self, _: sb_js::JsString) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
         Box::pin(std::future::ready(Ok(())))
     }
 }

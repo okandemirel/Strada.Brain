@@ -36,7 +36,7 @@ pub use js_string::{JsString, js_concat, js_join};
 pub use log10::log10;
 pub use regex::{Captures, Regex};
 pub use sort::sort_by;
-pub use template::template_string;
+pub use template::{template_string, template_units};
 pub use text::{
     is_js_space, to_locale_lower_case_tr, to_lower_case, to_upper_case, trim, trim_end, trim_start,
     trim_units,

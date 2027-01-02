@@ -229,7 +229,8 @@ pub async fn build_vault_project_context(
                 text: input.user_message.clone(),
                 top_k: Some(8.0),
                 budget_tokens: Some(per_vault),
-                focus_files: (!focus.is_empty()).then(|| focus.clone()),
+                focus_files:
+                    (!focus.is_empty()).then(|| focus.iter().map(|p| p.as_str().into()).collect()),
                 ..VaultQuery::default()
             }))
         })

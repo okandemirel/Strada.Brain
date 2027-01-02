@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
-use sb_contracts::vault::vault_interface::{IVault, VaultFileLang, VaultQuery};
+use sb_contracts::vault::vault_interface::{IVault, VaultQuery};
 use sb_contracts::vault::vault_registry::VaultInitStatus;
 use sb_contracts::{AppError, LocalFuture};
 use sb_js::JsString;
@@ -181,15 +181,9 @@ fn build_search_query(body: &Object, text: &JsString) -> VaultQuery {
         text: text.slice(0, Some(MAX_QUERY_TEXT_CHARS)),
         top_k: Some(coerce_top_k(body.get("topK"))),
         budget_tokens: coerce_positive_integer(body.get("budgetTokens")),
-        lang_filter: string_array(body.get("langFilter")).map(|langs| {
-            langs
-                .iter()
-                .map(|lang| VaultFileLang::from(lang.to_string_lossy().as_str()))
-                .collect()
-        }),
+        lang_filter: string_array(body.get("langFilter")),
         path_glob,
-        focus_files: string_array(body.get("focusFiles"))
-            .map(|files| files.iter().map(JsString::to_string_lossy).collect()),
+        focus_files: string_array(body.get("focusFiles")),
     }
 }
 

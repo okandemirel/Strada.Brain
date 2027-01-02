@@ -73,11 +73,12 @@ pub struct VaultHit {
 pub struct VaultQuery {
     pub text: JsString,
     pub top_k: Option<f64>,
-    pub lang_filter: Option<Vec<VaultFileLang>>,
+    /// `VaultFile["lang"][]` by type, whatever strings arrived in fact.
+    pub lang_filter: Option<Vec<JsString>>,
     pub path_glob: Option<JsString>,
     pub budget_tokens: Option<f64>,
     /// Vault-relative paths whose symbols seed the re-ranking.
-    pub focus_files: Option<Vec<String>>,
+    pub focus_files: Option<Vec<JsString>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

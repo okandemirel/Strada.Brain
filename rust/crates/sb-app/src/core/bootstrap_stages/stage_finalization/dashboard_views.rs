@@ -398,9 +398,9 @@ impl DashboardProviderManager for Providers {
 
     fn set_preference(
         &self,
-        chat_id: String,
+        chat_id: Value,
         provider: String,
-        model: Option<String>,
+        model: Value,
         selection_mode: Option<String>,
     ) -> LocalFuture<'static, Result<(), AppError>> {
         let mode = selection_mode
@@ -408,7 +408,7 @@ impl DashboardProviderManager for Providers {
             .and_then(ProviderSelectionMode::parse);
         let set = self
             .0
-            .set_preference(&chat_id, &provider, model.as_deref(), mode);
+            .set_preference_values(&chat_id, &provider, &model, mode);
         Box::pin(std::future::ready(set))
     }
 }

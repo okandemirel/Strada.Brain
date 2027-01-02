@@ -10,7 +10,7 @@ use sb_daemon::daemon::triggers::webhook_trigger::{
     RateLimit, WebhookAuth, WebhookRateLimiter, WebhookTrigger, parse_rate_limit,
     validate_webhook_auth,
 };
-use sb_js::json::Object;
+use sb_js::json::{Object, Value};
 use sb_rt::date_now;
 use triggers_b::world;
 
@@ -99,7 +99,11 @@ fn webhook_trigger_push_event_with_action_source_and_context() {
         let t = trigger();
         let mut context = Object::new();
         context.insert("branch", "main");
-        t.push_event("build".into(), Some("ci".into()), Some(context));
+        t.push_event(
+            "build".into(),
+            Some("ci".into()),
+            Some(Value::Object(context)),
+        );
         assert!(fires(&t));
     });
 }

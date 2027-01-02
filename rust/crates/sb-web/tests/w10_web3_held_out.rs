@@ -516,6 +516,17 @@ fn job_id(answer: &Value) -> Option<String> {
 
 #[test]
 fn the_server_answers_and_calls_its_services_as_the_original_does() {
+    replay(sb_replay::fixture_str!("sb-web/W10-WEB3/held-out.json"));
+}
+
+/// Values that are not text, and text holding half of a character, as they are handed on
+/// (`fixtures/sb-web/W12-WEB1/web3-cases.ts`).
+#[test]
+fn odd_values_are_handed_on_as_the_original_hands_them() {
+    replay(sb_replay::fixture_str!("sb-web/W12-WEB1/web3.json"));
+}
+
+fn replay(fixture: &'static str) {
     // What nobody catches, among the calls it follows.
     let unhandled = Rc::new(RefCell::new(None::<Rc<Table>>));
     let heard = unhandled.clone();
@@ -533,7 +544,6 @@ fn the_server_answers_and_calls_its_services_as_the_original_does() {
             "/dev/null",
             Box::new(std::io::sink()),
         );
-        let fixture = sb_replay::fixture_str!("sb-web/W10-WEB3/held-out.json");
         let fixture = json::parse(fixture).unwrap();
         let root = TempDir::new("sb-web3-");
         let mut clock = number(&fixture, "clock").unwrap();

@@ -259,10 +259,10 @@ fn active(url: &str, res: &Response, ctx: &RouteContext) {
 // (server-provider-routes.ts lines 164-307). Removable with their three arms in the handler.
 
 /// `<name>?.trim()` of a parsed body: only a string, or nothing, has it.
-fn trimmable(name: &str, value: Option<&Value>) -> Result<Option<String>, Thrown> {
+fn trimmable(name: &str, value: Option<&Value>) -> Result<Option<JsString>, Thrown> {
     match value {
         None | Some(Value::Null | Value::Undefined) => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text.to_string_lossy())),
+        Some(Value::String(text)) => Ok(Some(text.clone())),
         Some(_) => Err(Thrown(format!("{name}?.trim is not a function"))),
     }
 }
@@ -328,30 +328,27 @@ fn switch(ex: &Exchange, ctx: &Rc<RouteContext>) {
         };
         let user_id = trimmable("userId", field("userId"))?;
         let conversation_id = if user_id
-            .as_deref()
-            .is_some_and(|u| !sb_js::trim(u).is_empty())
+            .as_ref()
+            .is_some_and(|u| !sb_js::trim_units(u.units()).is_empty())
         {
             None
         } else {
             trimmable("conversationId", field("conversationId"))?
         };
-        let identity_key = resolve_dashboard_identity_key(
-            &template(chat_id).map_err(thrown)?.to_string_lossy(),
-            user_id.as_deref(),
-            conversation_id.as_deref(),
-        );
-        let provider = template(provider).map_err(thrown)?;
+        // `userId?.trim() || conversationId?.trim() || chatId`.
+        let identity_key = [user_id, conversation_id]
+            .into_iter()
+            .flatten()
+            .map(|part| JsString::from_units(sb_js::trim_units(part.units()).to_vec()))
+            .find(|part| !part.is_empty())
+            .map_or_else(|| chat_id.clone(), Value::String);
         let set = manager.set_preference(
             identity_key,
-            provider.to_string_lossy(),
-            field("model")
-                .filter(|m| !matches!(m, Value::Null | Value::Undefined))
-                .map(template)
-                .transpose()
-                .map_err(thrown)?
-                .map(|m| m.to_string_lossy()),
+            template(provider).map_err(thrown)?.to_string_lossy(),
+            field("model").cloned().unwrap_or(Value::Undefined),
             Some(selection_mode.to_owned()),
         );
+        let provider = template(provider).map_err(thrown)?;
         match set.await {
             Ok(()) => {
                 let body = object([

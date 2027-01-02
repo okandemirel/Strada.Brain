@@ -568,8 +568,11 @@ impl DaemonConsolidation for Engine {
     fn run_cycle(&self) -> sb_contracts::LocalFuture<'static, Result<Value, AppError>> {
         Box::pin(std::future::ready(Ok(Value::Null)))
     }
-    fn undo(&self, id: String) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
-        self.undone.borrow_mut().push(id);
+    fn undo(
+        &self,
+        id: sb_js::JsString,
+    ) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
+        self.undone.borrow_mut().push(id.to_string_lossy());
         Box::pin(std::future::ready(Ok(())))
     }
 }
@@ -587,7 +590,10 @@ impl DaemonConsolidation for Built {
     fn run_cycle(&self) -> sb_contracts::LocalFuture<'static, Result<Value, AppError>> {
         DaemonConsolidation::run_cycle(self.0.as_ref())
     }
-    fn undo(&self, id: String) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
+    fn undo(
+        &self,
+        id: sb_js::JsString,
+    ) -> sb_contracts::LocalFuture<'static, Result<(), AppError>> {
         self.0.undo(id)
     }
 }

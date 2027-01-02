@@ -14,7 +14,7 @@ use sb_contracts::agents::tools::tool_core_interface::{
 use sb_contracts::agents::tools::tool_interface::ITool;
 use sb_contracts::traits::VaultDirectory;
 use sb_contracts::vault::vault_interface::{
-    IVault, VaultFileLang, VaultHit, VaultKind, VaultQuery, VaultQueryResult,
+    IVault, VaultHit, VaultKind, VaultQuery, VaultQueryResult,
 };
 use sb_contracts::vault::vault_registry::VaultInitStatus;
 use sb_js::json::{Object, Value};
@@ -129,17 +129,11 @@ fn search_query(input: &Object, query: &JsString) -> Result<VaultQuery, AppError
         text: query.clone(),
         top_k: Some(top_k(input)?),
         budget_tokens,
-        lang_filter: string_array(input.get("langFilter")).map(|langs| {
-            langs
-                .iter()
-                .map(|lang| VaultFileLang::from(lang.to_string_lossy().as_str()))
-                .collect()
-        }),
+        lang_filter: string_array(input.get("langFilter")),
         path_glob: text_of(input, "pathGlob")
             .map(trimmed)
             .filter(|glob| !glob.is_empty()),
-        focus_files: string_array(input.get("focusFiles"))
-            .map(|files| files.iter().map(JsString::to_string_lossy).collect()),
+        focus_files: string_array(input.get("focusFiles")),
     })
 }
 

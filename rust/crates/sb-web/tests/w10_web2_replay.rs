@@ -142,14 +142,14 @@ fn described(q: &VaultQuery) -> String {
         out.insert("budgetTokens", Value::Number(budget));
     }
     if let Some(langs) = &q.lang_filter {
-        let langs = langs.iter().map(|l| Value::from(l.as_str())).collect();
+        let langs = langs.iter().map(|l| Value::from(l.clone())).collect();
         out.insert("langFilter", Value::Array(langs));
     }
     if let Some(glob) = &q.path_glob {
         out.insert("pathGlob", Value::from(glob.clone()));
     }
     if let Some(files) = &q.focus_files {
-        let files = files.iter().map(|f| Value::from(f.as_str())).collect();
+        let files = files.iter().map(|f| Value::from(f.clone())).collect();
         out.insert("focusFiles", Value::Array(files));
     }
     json::stringify(&Value::Object(out)).unwrap()

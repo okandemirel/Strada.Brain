@@ -107,10 +107,12 @@ impl DaemonHeartbeat for Heartbeat {
             },
         })
     }
-    fn get_circuit_breaker(&self, name: &str) -> Option<Rc<CircuitBreaker>> {
+    fn get_circuit_breaker(&self, name: &sb_js::JsString) -> Option<Rc<CircuitBreaker>> {
+        let name = name.to_string_lossy();
         (name == "nightly").then(|| self.breaker.clone())
     }
-    fn fire_now(&self, name: &str) -> Result<TriggerFireOutcome, AppError> {
+    fn fire_now(&self, name: &sb_js::JsString) -> Result<TriggerFireOutcome, AppError> {
+        let name = name.to_string_lossy();
         self.calls.note(format!("fire_now {name}"));
         if let Some(reason) = self.calls.refuse_next.borrow_mut().take() {
             return Ok(TriggerFireOutcome::Refused {
@@ -118,7 +120,7 @@ impl DaemonHeartbeat for Heartbeat {
                 reason,
             });
         }
-        Ok(match name {
+        Ok(match name.as_str() {
             "nightly" => TriggerFireOutcome::Submitted {
                 task_id: "task_1".into(),
             },
@@ -137,7 +139,7 @@ impl DaemonHeartbeat for Heartbeat {
         let name = name.unwrap_or_default();
         self.calls
             .note(format!("propose {name} ready={}", readiness.ready));
-        Ok(match self.fire_now(&name)? {
+        Ok(match self.fire_now(&name.as_str().into())? {
             TriggerFireOutcome::Refused { reason, .. } => DeployProposalOutcome::NotProposed {
                 reason: reason.to_string(),
             },
@@ -258,7 +260,8 @@ impl DaemonConsolidation for Other {
         let next = self.0.next_cycle.borrow_mut().take();
         next.unwrap_or_else(|| done(Ok(completed_cycle())))
     }
-    fn undo(&self, log_id: String) -> LocalFuture<'static, Result<(), AppError>> {
+    fn undo(&self, log_id: sb_js::JsString) -> LocalFuture<'static, Result<(), AppError>> {
+        let log_id = log_id.to_string_lossy();
         self.0.note(format!("undo {log_id}"));
         done(if log_id == "log-1" {
             Ok(())

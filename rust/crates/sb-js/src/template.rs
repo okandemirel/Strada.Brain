@@ -2,7 +2,7 @@
 
 use crate::json::Value;
 use crate::number::number_to_string;
-use crate::{DepthGuard, ErrorKind, JsError};
+use crate::{DepthGuard, ErrorKind, JsError, JsString, js_join};
 
 /// It throws as Node does for an object with a `toString` of its own, which parsed JSON cannot
 /// make callable, and for arrays nested deeper than `depth` allows.
@@ -31,4 +31,19 @@ pub fn template_string(value: &Value, depth: &mut DepthGuard) -> Result<String, 
         }
         Value::Object(_) => "[object Object]".to_owned(),
     })
+}
+
+/// [`template_string`] keeping the units: a string, alone or in an array, is as it was.
+pub fn template_units(value: &Value, depth: &mut DepthGuard) -> Result<JsString, JsError> {
+    match value {
+        Value::String(text) => Ok(text.clone()),
+        Value::Array(items) => depth.enter(|depth| {
+            let parts = items.iter().map(|item| match item {
+                Value::Undefined | Value::Null => Ok(JsString::new()),
+                other => template_units(other, depth),
+            });
+            Ok(js_join(&parts.collect::<Result<Vec<_>, _>>()?, ","))
+        })?,
+        other => template_string(other, depth).map(JsString::from),
+    }
 }

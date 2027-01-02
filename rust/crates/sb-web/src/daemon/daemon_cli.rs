@@ -38,8 +38,8 @@ pub trait DaemonHeartbeat {
     fn start(&self) -> Result<(), AppError>;
     fn stop(&self) -> Result<(), AppError>;
     fn get_daemon_status(&self) -> Result<DaemonStatus, AppError>;
-    fn get_circuit_breaker(&self, name: &str) -> Option<Rc<CircuitBreaker>>;
-    fn fire_now(&self, name: &str) -> Result<TriggerFireOutcome, AppError>;
+    fn get_circuit_breaker(&self, name: &JsString) -> Option<Rc<CircuitBreaker>>;
+    fn fire_now(&self, name: &JsString) -> Result<TriggerFireOutcome, AppError>;
     /// `proposeDeployment(daemon, readiness)`.
     fn propose_deployment(
         &self,
@@ -65,11 +65,15 @@ impl DaemonHeartbeat for HeartbeatLoop {
     fn get_daemon_status(&self) -> Result<DaemonStatus, AppError> {
         HeartbeatLoop::get_daemon_status(self).map_err(failed)
     }
-    fn get_circuit_breaker(&self, name: &str) -> Option<Rc<CircuitBreaker>> {
-        HeartbeatLoop::get_circuit_breaker(self, name)
+    // Trigger names are read from a file, so none holds half of a character.
+    fn get_circuit_breaker(&self, name: &JsString) -> Option<Rc<CircuitBreaker>> {
+        HeartbeatLoop::get_circuit_breaker(self, &name.to_utf8()?)
     }
-    fn fire_now(&self, name: &str) -> Result<TriggerFireOutcome, AppError> {
-        HeartbeatLoop::fire_now(self, name, None).map_err(failed)
+    fn fire_now(&self, name: &JsString) -> Result<TriggerFireOutcome, AppError> {
+        let Some(name) = name.to_utf8() else {
+            return Ok(TriggerFireOutcome::NotFound);
+        };
+        HeartbeatLoop::fire_now(self, &name, None).map_err(failed)
     }
     fn propose_deployment(
         &self,
@@ -159,7 +163,7 @@ pub trait DaemonConsolidation {
     fn preview(&self) -> LocalFuture<'static, Result<Object, AppError>>;
     /// `runCycle(new AbortController().signal)`.
     fn run_cycle(&self) -> LocalFuture<'static, Result<Value, AppError>>;
-    fn undo(&self, log_id: String) -> LocalFuture<'static, Result<(), AppError>>;
+    fn undo(&self, log_id: JsString) -> LocalFuture<'static, Result<(), AppError>>;
 }
 
 /// `DaemonContext.deployTrigger` and the readiness it takes.

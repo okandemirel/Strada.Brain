@@ -140,14 +140,17 @@ impl DashboardProviderManager for Providers {
     }
     fn set_preference(
         &self,
-        chat_id: String,
+        chat_id: sb_js::json::Value,
         provider: String,
-        model: Option<String>,
+        model: sb_js::json::Value,
         selection_mode: Option<String>,
     ) -> LocalFuture<'static, Result<(), AppError>> {
-        self.preferences
-            .borrow_mut()
-            .push((chat_id, provider, model, selection_mode));
+        self.preferences.borrow_mut().push((
+            chat_id.as_str().expect("a chat id").to_string_lossy(),
+            provider,
+            model.as_str().map(sb_js::JsString::to_string_lossy),
+            selection_mode,
+        ));
         ready(Ok(()))
     }
 }

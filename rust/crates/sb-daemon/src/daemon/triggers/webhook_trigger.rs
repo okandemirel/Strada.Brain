@@ -6,16 +6,17 @@ use std::collections::HashMap;
 
 use sb_contracts::daemon::daemon_types::{ITrigger, TriggerMetadata, TriggerState, TriggerType};
 use sb_contracts::{AppError, LocalFuture};
-use sb_js::JsString;
-use sb_js::json::Object;
+use sb_js::json::Value;
 use sb_js::number::parse_int;
+use sb_js::{DepthGuard, JsString, template_units};
 use sb_rt::date_now;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WebhookEvent {
-    pub action: JsString,
+    /// Whatever the request held; turned into text when it is described.
+    pub action: Value,
     pub source: Option<JsString>,
-    pub context: Option<Object>,
+    pub context: Option<Value>,
     pub timestamp: f64,
 }
 
@@ -42,7 +43,7 @@ impl WebhookTrigger {
         }
     }
 
-    pub fn push_event(&self, action: JsString, source: Option<JsString>, context: Option<Object>) {
+    pub fn push_event(&self, action: Value, source: Option<JsString>, context: Option<Value>) {
         let mut pending = self.pending_events.borrow_mut();
         if pending.len() >= MAX_PENDING {
             return;
@@ -55,18 +56,28 @@ impl WebhookTrigger {
         });
     }
 
-    fn summary(&self) -> Option<JsString> {
+    /// `None` with nothing pending; an error where `${action}` throws.
+    fn summary(&self) -> Option<Result<JsString, AppError>> {
         let pending = self.pending_events.borrow();
         let first = pending.first()?;
+        let action = match template_units(&first.action, &mut DepthGuard::new(1000)) {
+            Ok(action) => action,
+            Err(error) => {
+                return Some(Err(AppError {
+                    name: format!("{:?}", error.kind),
+                    ..AppError::new(error.message)
+                }));
+            }
+        };
         let mut out = JsString::from("Webhook received: ");
-        out.push(&first.action);
+        out.push(&action);
         if let Some(source) = first.source.as_ref().filter(|s| !s.is_empty()) {
             out.push_str(" from ");
             out.push(source);
         }
         out.push_str(&format!(". {} event(s). Action: ", pending.len()));
         out.push(&self.default_action);
-        Some(out)
+        Some(Ok(out))
     }
 }
 
@@ -81,16 +92,17 @@ impl ITrigger for WebhookTrigger {
 
     fn on_fired(&self, _now: f64) -> Result<(), AppError> {
         if let Some(summary) = self.summary() {
-            self.metadata.borrow_mut().description = summary;
+            self.metadata.borrow_mut().description = summary?;
             self.pending_events.borrow_mut().clear();
         }
         Ok(())
     }
 
     fn preview_fire_description(&self, _now: f64) -> Option<Result<JsString, AppError>> {
-        Some(Ok(self.summary().unwrap_or_else(|| {
-            self.metadata.borrow().description.clone()
-        })))
+        Some(
+            self.summary()
+                .unwrap_or_else(|| Ok(self.metadata.borrow().description.clone())),
+        )
     }
 
     fn get_next_run(&self) -> Result<Option<f64>, AppError> {

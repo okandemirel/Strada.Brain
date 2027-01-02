@@ -235,7 +235,7 @@ fn daemon_status(res: &Response, ctx: &RouteContext) -> Result<(), AppError> {
 
     let mut trigger_list = Vec::new();
     for trigger in &triggers {
-        let breaker = heartbeat.get_circuit_breaker(&trigger.metadata().name);
+        let breaker = heartbeat.get_circuit_breaker(&trigger.metadata().name.as_str().into());
         let next_run = trigger.get_next_run()?;
         let metadata = trigger.metadata();
         trigger_list.push(object([
@@ -468,12 +468,11 @@ fn webhook(ex: &Exchange, ctx: &Rc<RouteContext>) {
             return Ok(());
         };
         let source = ex.req.header("x-webhook-source").map(JsString::from);
-        // The trigger keeps the context and reads nothing of it.
-        let context = match field("context") {
-            Some(Value::Object(context)) => Some(context.clone()),
+        let context = match &parsed {
+            Value::Object(body) => body.get("context").cloned(),
             _ => None,
         };
-        target.push_event(template(action).map_err(thrown)?, source, context);
+        target.push_event(action.clone(), source, context);
         let body = object([
             ("status", "accepted".into()),
             ("triggerId", target.metadata().name.into()),

@@ -251,9 +251,9 @@ fn post_search_caps_top_k_at_100_and_forwards_documented_filters() {
         assert_eq!(query.text.to_string_lossy(), "needle");
         assert_eq!(query.top_k, Some(5.0));
         assert_eq!(query.budget_tokens, Some(1000.0));
-        assert_eq!(query.lang_filter, Some(vec![VaultFileLang::Typescript]));
+        assert_eq!(query.lang_filter, Some(vec!["typescript".into()]));
         assert_eq!(query.path_glob, Some("src/**/*.ts".into()));
-        assert_eq!(query.focus_files, Some(vec!["src/a.ts".to_owned()]));
+        assert_eq!(query.focus_files, Some(vec!["src/a.ts".into()]));
     })
     .unwrap();
 }

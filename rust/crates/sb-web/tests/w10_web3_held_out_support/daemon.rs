@@ -52,11 +52,11 @@ impl DaemonHeartbeat for Told {
             },
         })
     }
-    fn get_circuit_breaker(&self, name: &str) -> Option<Rc<CircuitBreaker>> {
-        self.0.breakers.get(name).cloned()
+    fn get_circuit_breaker(&self, name: &sb_js::JsString) -> Option<Rc<CircuitBreaker>> {
+        self.0.breakers.get(&name.to_utf8()?).cloned()
     }
-    fn fire_now(&self, name: &str) -> Answer<TriggerFireOutcome> {
-        let outcome = self.0.ask("heartbeat.fireNow", vec![name.into()])?;
+    fn fire_now(&self, name: &sb_js::JsString) -> Answer<TriggerFireOutcome> {
+        let outcome = self.0.ask("heartbeat.fireNow", vec![name.clone().into()])?;
         Ok(match text(&outcome, "status").unwrap().as_str() {
             "submitted" => TriggerFireOutcome::Submitted {
                 task_id: text(&outcome, "taskId").unwrap(),
@@ -160,7 +160,7 @@ impl DaemonConsolidation for Told {
     fn run_cycle(&self) -> Later<Value> {
         self.0.later("engine.runCycle", Vec::new(), Value::clone)
     }
-    fn undo(&self, log_id: String) -> Later<()> {
+    fn undo(&self, log_id: sb_js::JsString) -> Later<()> {
         self.0.later("engine.undo", vec![log_id.into()], |_| ())
     }
 }

@@ -1,0 +1,68 @@
+{
+ "locked": [
+  {
+   "url": "/api/workspace/files?path=locked",
+   "answer": [
+    403,
+    "{\"error\":\"Access denied\"}"
+   ]
+  },
+  {
+   "url": "/api/workspace/file?path=locked.txt",
+   "answer": [
+    403,
+    "{\"error\":\"Access denied\"}"
+   ]
+  },
+  {
+   "url": "/api/workspace/file?path=open.txt",
+   "answer": [
+    200,
+    "{\"content\":\"y\\n\",\"language\":\"plaintext\",\"path\":\"open.txt\",\"size\":2}"
+   ]
+  }
+ ],
+ "linux": [
+  {
+   "root": "ended",
+   "url": "/api/workspace/files?path=net",
+   "answer": [
+    500,
+    "{\"error\":\"Failed to list directory\"}"
+   ]
+  },
+  {
+   "root": "self",
+   "url": "/api/workspace/file?path=mem",
+   "answer": [
+    500,
+    "{\"error\":\"Failed to read file\"}"
+   ]
+  },
+  {
+   "root": "sys",
+   "url": "/api/workspace/file?path=drop_caches",
+   "answer": [
+    403,
+    "{\"error\":\"Access denied\"}"
+   ]
+  }
+ ],
+ "vault": [
+  {
+   "body": "{\"text\":\"q\",\"langFilter\":[\"typescript\",\"\\ud800\",\"a\\udfffb\"],\"focusFiles\":[\"\\udc00.ts\",\" \\ud83d \",\"ok.ts\"]}",
+   "status": 200,
+   "asked": "{\"text\":\"q\",\"topK\":20,\"langFilter\":[\"typescript\",\"\\ud800\",\"a\\udfffb\"],\"focusFiles\":[\"\\udc00.ts\",\"\\ud83d\",\"ok.ts\"]}"
+  },
+  {
+   "body": "{\"text\":\"q\",\"langFilter\":[\"\\ud800\"],\"focusFiles\":[\"\\ud83d\\ude00.ts\",\"\\ude00\\ud83d\"]}",
+   "status": 200,
+   "asked": "{\"text\":\"q\",\"topK\":20,\"langFilter\":[\"\\ud800\"],\"focusFiles\":[\"😀.ts\",\"\\ude00\\ud83d\"]}"
+  },
+  {
+   "body": "{\"text\":\"\\ud800 q\",\"pathGlob\":\" src/\\udc00** \",\"focusFiles\":[\"\",5,\"\\ufffd\"]}",
+   "status": 200,
+   "asked": "{\"text\":\"\\ud800 q\",\"topK\":20,\"pathGlob\":\"src/\\udc00**\",\"focusFiles\":[\"�\"]}"
+  }
+ ]
+}

@@ -87,7 +87,8 @@ pub(crate) async fn query(
     if let Some(focus) = q.focus_files.as_ref().filter(|f| !f.is_empty()) {
         let mut seeds = Vec::new();
         for path in focus {
-            for symbol in core.store.list_symbols_for_path(path)? {
+            // SQLite text is UTF-8: a lone surrogate is bound as U+FFFD.
+            for symbol in core.store.list_symbols_for_path(&path.to_string_lossy())? {
                 seeds.push(symbol.symbol_id);
             }
         }
@@ -132,7 +133,7 @@ pub(crate) async fn query(
         let mut kept = Vec::new();
         for chunk in chunks {
             if let Some(file) = core.store.get_file(&chunk.path)?
-                && langs.contains(&file.lang)
+                && langs.iter().any(|lang| lang == file.lang.as_str())
             {
                 kept.push(chunk);
             }

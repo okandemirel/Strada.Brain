@@ -583,7 +583,10 @@ mod build_vault_project_context_seeds_the_graph_re_rank {
             &self,
             q: VaultQuery,
         ) -> LocalFuture<'static, Result<Vec<sk::RenderHit>, PromptError>> {
-            self.0.borrow_mut().push(q.focus_files);
+            let files = q
+                .focus_files
+                .map(|f| f.iter().map(ToString::to_string).collect());
+            self.0.borrow_mut().push(files);
             Box::pin(std::future::ready(Ok(Vec::new())))
         }
     }

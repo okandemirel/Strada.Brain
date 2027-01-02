@@ -162,13 +162,13 @@ fn design_among_attached<'a>(
 ) -> Result<Option<Chosen<'a>>, JsError> {
     let mut holding = Vec::new();
     for &doc in docs {
-        if !is_never_the_design(&doc.0.name.units())? {
+        if !is_never_the_design(doc.0.name.units())? {
             holding.push(doc);
         }
     }
     let mut plain = Vec::new();
     for &doc in &holding {
-        if !is_support_document(&doc.0.name.units())? {
+        if !is_support_document(doc.0.name.units())? {
             plain.push(doc);
         }
     }
@@ -181,14 +181,14 @@ fn design_among_attached<'a>(
     };
     let mut gdds = Vec::new();
     for &doc in pool {
-        if speaks_of_the_gdd(&doc.0.name.units())? {
+        if speaks_of_the_gdd(doc.0.name.units())? {
             gdds.push(doc);
         }
     }
     let named = if gdds.is_empty() {
         let mut named = Vec::new();
         for &doc in pool {
-            if name_says_design(&doc.0.name.units())? {
+            if name_says_design(doc.0.name.units())? {
                 named.push(doc);
             }
         }
@@ -241,9 +241,9 @@ pub(crate) fn attached_design_intent(
     };
     // A design that arrived and could not be read is not replaced by the document beside it.
     let mut unread = None;
-    if !name_says_design(&chosen.design.name.units())? {
+    if !name_says_design(chosen.design.name.units())? {
         for doc in &attached {
-            if doc.gdd_text.is_none() && name_says_design(&doc.name.units())? {
+            if doc.gdd_text.is_none() && name_says_design(doc.name.units())? {
                 unread = Some(&doc.name);
                 break;
             }

@@ -160,10 +160,29 @@ impl ProviderPreferenceStore {
         model: Option<&str>,
         selection_mode: ProviderSelectionMode,
     ) -> Result<(), AppError> {
+        self.set_values(
+            &Value::from(chat_id),
+            provider_name,
+            &model.map_or(Value::Null, Value::from),
+            selection_mode,
+        )
+    }
+
+    /// [`ProviderPreferenceStore::set`] with the values a request body held, bound as they are.
+    pub(crate) fn set_values(
+        &self,
+        chat_id: &Value,
+        provider_name: &str,
+        model: &Value,
+        selection_mode: ProviderSelectionMode,
+    ) -> Result<(), AppError> {
         let row = [
-            Value::from(chat_id),
+            chat_id.clone(),
             Value::from(provider_name),
-            model.map_or(Value::Null, Value::from),
+            match model {
+                Value::Undefined => Value::Null,
+                model => model.clone(),
+            },
             Value::from(selection_mode.as_str()),
             Value::Number(sb_rt::date_now()),
         ];

@@ -406,7 +406,7 @@ fn handle_daemon_changes(url: &str, method: &str, ex: &Exchange, ctx: &Rc<RouteC
             with_body(ex, trigger_body(), move |body| async move {
                 // The path a scheduled fire takes, every gate included.
                 let name = member(&body, "name");
-                let outcome = daemon.heartbeat_loop.fire_now(&name.to_string_lossy())?;
+                let outcome = daemon.heartbeat_loop.fire_now(&name)?;
                 let (answer, status) = fire_answer(&name, &outcome);
                 send_json(&res, &Value::Object(answer), status);
                 Ok(())
@@ -418,8 +418,7 @@ fn handle_daemon_changes(url: &str, method: &str, ex: &Exchange, ctx: &Rc<RouteC
             };
             with_body(ex, trigger_body(), move |body| async move {
                 let name = member(&body, "name");
-                let key = name.to_string_lossy();
-                let Some(breaker) = daemon.heartbeat_loop.get_circuit_breaker(&key) else {
+                let Some(breaker) = daemon.heartbeat_loop.get_circuit_breaker(&name) else {
                     let mut error = JsString::from("No circuit breaker found for trigger '");
                     error.push(&name);
                     error.push_str("'");
@@ -427,6 +426,7 @@ fn handle_daemon_changes(url: &str, method: &str, ex: &Exchange, ctx: &Rc<RouteC
                     return Ok(());
                 };
                 breaker.reset();
+                let key = name.to_string_lossy();
                 let snap = breaker.serialize();
                 daemon
                     .storage
@@ -589,6 +589,23 @@ fn handle_agent_changes(url: &str, method: &str, ex: &Exchange, ctx: &Rc<RouteCo
 const CONSOLIDATION_OFF: &str =
     "Memory consolidation is not active in the running Strada (MEMORY_CONSOLIDATION_ENABLED=false)";
 
+/// `Failed to undo: ${error.message}`. The id is looked up as UTF-8, and the "not found"
+/// that quotes it quotes it as it was asked.
+fn undo_failed(log_id: &JsString, error: &AppError) -> Value {
+    let quoted = format!(
+        "Consolidation log entry not found: {}",
+        log_id.to_string_lossy()
+    );
+    let mut text = JsString::from("Failed to undo: ");
+    if error.message == quoted {
+        text.push_str("Consolidation log entry not found: ");
+        text.push(log_id);
+    } else {
+        text.push_str(&error.message);
+    }
+    text.into()
+}
+
 fn handle_memory_and_delegation_changes(
     url: &str,
     method: &str,
@@ -652,9 +669,12 @@ fn handle_memory_and_delegation_changes(
     } else {
         with_body(ex, undo_body(), move |body| async move {
             let log_id = member(&body, "logId");
-            if let Err(error) = engine.undo(log_id.to_string_lossy()).await {
-                let error = format!("Failed to undo: {}", error.message);
-                send_json_error(&res, 409, &error);
+            if let Err(error) = engine.undo(log_id.clone()).await {
+                send_json(
+                    &res,
+                    &object([("error", undo_failed(&log_id, &error))]),
+                    409,
+                );
                 return Ok(());
             }
             let answer = [("status", "undone".into()), ("logId", log_id.into())];

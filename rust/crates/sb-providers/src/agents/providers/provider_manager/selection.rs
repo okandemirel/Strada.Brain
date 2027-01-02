@@ -6,10 +6,12 @@ use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_health::ProviderHealthStatus;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::providers::provider_types::ProviderActiveInfo;
-use sb_js::{to_lower_case, trim};
+use sb_js::json::Value;
+use sb_js::{DepthGuard, template_string, to_lower_case, trim};
 use sb_log::{Meta, get_logger, get_logger_safe};
 
 use super::{GLOBAL_PREFERENCE_KEY, ProviderManager};
+use crate::agents::providers::jsv::type_error;
 use crate::agents::providers::provider_identity::{
     canonicalize_provider_name, provider_record_key, to_bare_model_id,
 };
@@ -29,6 +31,12 @@ pub(super) fn canonical_or_lower(name: &str) -> String {
 fn with_model(meta: &mut Meta, model: Option<&str>) {
     if let Some(model) = model {
         meta.insert("model", model);
+    }
+}
+
+fn with_model_value(meta: &mut Meta, model: &Value) {
+    if *model != Value::Undefined {
+        meta.insert("model", model.clone());
     }
 }
 
@@ -193,17 +201,32 @@ impl ProviderManager {
     }
 
     /// Whether the live catalog confirms `provider` serves `model`; an unknown catalog cannot
-    /// disprove it.
-    fn is_model_known_to_catalog(&self, provider_name: &str, model: &str) -> bool {
+    /// disprove it. A model that is no string matches as JavaScript compares it.
+    fn is_model_known_to_catalog(
+        &self,
+        provider_name: &str,
+        model: &Value,
+    ) -> Result<bool, AppError> {
         let known = self.catalog_model_ids(provider_name).unwrap_or_default();
         if known.is_empty() {
-            return true;
+            return Ok(true);
         }
-        let bare = to_bare_model_id(Some(model));
-        let namespaced = format!("{provider_name}/{model}");
-        known
+        let text = match model {
+            Value::String(text) => text.to_string_lossy(),
+            // Only `${provider}/${model}` can equal an id.
+            Value::Array(_) => {
+                let text = template_string(model, &mut DepthGuard::new(1000))
+                    .map_err(|e| AppError::new(e.message))?;
+                let namespaced = format!("{provider_name}/{text}");
+                return Ok(known.contains(&namespaced));
+            }
+            _ => return Err(type_error("model.indexOf is not a function")),
+        };
+        let bare = to_bare_model_id(Some(&text));
+        let namespaced = format!("{provider_name}/{text}");
+        Ok(known
             .iter()
-            .any(|id| id == model || to_bare_model_id(Some(id)) == bare || *id == namespaced)
+            .any(|id| *id == text || to_bare_model_id(Some(id)) == bare || *id == namespaced))
     }
 
     pub fn set_preference(
@@ -213,22 +236,46 @@ impl ProviderManager {
         model: Option<&str>,
         selection_mode: Option<ProviderSelectionMode>,
     ) -> Result<(), AppError> {
+        self.set_preference_values(
+            &Value::from(chat_id),
+            provider_name,
+            &model.map_or(Value::Undefined, Value::from),
+            selection_mode,
+        )
+    }
+
+    /// [`ProviderManager::set_preference`] as the dashboard reaches it: the chat and the model
+    /// are whatever its request body held.
+    pub fn set_preference_values(
+        &self,
+        chat_id: &Value,
+        provider_name: &str,
+        model: &Value,
+        selection_mode: Option<ProviderSelectionMode>,
+    ) -> Result<(), AppError> {
         let selection_mode = selection_mode.unwrap_or(ProviderSelectionMode::StradaPreferenceBias);
         let canonical = canonical_or_lower(provider_name);
         self.preferences
-            .set(chat_id, &canonical, model, selection_mode)?;
+            .set_values(chat_id, &canonical, model, selection_mode)?;
         // Mirrored to the stable key, unless the catalog says the model is no longer served.
-        if chat_id != GLOBAL_PREFERENCE_KEY {
-            if model
-                .filter(|m| !m.is_empty())
-                .is_none_or(|m| self.is_model_known_to_catalog(&canonical, m))
-            {
-                self.preferences
-                    .set(GLOBAL_PREFERENCE_KEY, &canonical, model, selection_mode)?;
+        if *chat_id != Value::from(GLOBAL_PREFERENCE_KEY) {
+            let falsy = match model {
+                Value::Undefined | Value::Null | Value::Bool(false) => true,
+                Value::String(text) => text.is_empty(),
+                Value::Number(n) => *n == 0.0 || n.is_nan(),
+                _ => false,
+            };
+            if falsy || self.is_model_known_to_catalog(&canonical, model)? {
+                self.preferences.set_values(
+                    &Value::from(GLOBAL_PREFERENCE_KEY),
+                    &canonical,
+                    model,
+                    selection_mode,
+                )?;
             } else if let Ok(logger) = get_logger() {
                 let mut meta = Meta::new();
                 meta.insert("providerName", canonical.as_str());
-                with_model(&mut meta, model);
+                with_model_value(&mut meta, model);
                 meta.insert(
                     "hint",
                     "The live catalog does not list this model; the per-chat preference still applies but the brain-wide default is left unchanged so other chats are unaffected.",
@@ -241,10 +288,10 @@ impl ProviderManager {
         }
         if let Ok(logger) = get_logger() {
             let mut meta = Meta::new();
-            meta.insert("chatId", chat_id);
+            meta.insert("chatId", chat_id.clone());
             meta.insert("providerName", canonical.as_str());
             meta.insert("originalProviderName", provider_name);
-            with_model(&mut meta, model);
+            with_model_value(&mut meta, model);
             meta.insert("selectionMode", selection_mode.as_str());
             let _ = logger.info("Provider preference set", Some(meta));
         }

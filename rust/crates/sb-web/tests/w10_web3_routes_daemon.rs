@@ -130,10 +130,10 @@ impl DaemonHeartbeat for Loop {
             },
         })
     }
-    fn get_circuit_breaker(&self, _: &str) -> Option<Rc<CircuitBreaker>> {
+    fn get_circuit_breaker(&self, _: &sb_js::JsString) -> Option<Rc<CircuitBreaker>> {
         None
     }
-    fn fire_now(&self, _: &str) -> Result<TriggerFireOutcome, AppError> {
+    fn fire_now(&self, _: &sb_js::JsString) -> Result<TriggerFireOutcome, AppError> {
         Err(AppError::new("not asked"))
     }
     fn propose_deployment(

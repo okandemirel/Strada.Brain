@@ -457,17 +457,16 @@ impl DashboardProviderManager for Told {
     }
     fn set_preference(
         &self,
-        chat_id: String,
+        chat_id: Value,
         provider: String,
-        model: Option<String>,
+        model: Value,
         mode: Option<String>,
     ) -> Later<()> {
-        let args = vec![
-            chat_id.into(),
-            provider.into(),
-            or_null(model),
-            or_null(mode),
-        ];
+        let model = match model {
+            Value::Undefined => Value::Null,
+            model => model,
+        };
+        let args = vec![chat_id, provider.into(), model, or_null(mode)];
         self.0.later("providers.setPreference", args, |_| ())
     }
 }

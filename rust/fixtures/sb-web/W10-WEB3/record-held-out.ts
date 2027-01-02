@@ -18,7 +18,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { fence } from "../../../crates/sb-replay/node/fence.mjs";
-import { servers } from "./held-out-cases.ts";
 
 const childProcess = createRequire(import.meta.url)("node:child_process");
 for (const name of ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]) {
@@ -78,9 +77,7 @@ let table: Record<string, Json> = {};
 let calls: string[] = [];
 const note = (name: string, given: unknown[]) => {
   // The port's `force` is a plain boolean: one left out is the same as `false`.
-  // A trigger's name is well formed there, whatever was asked.
-  const args = name === "control.stopAgent" ? given.map((a) => a || undefined)
-    : name === "heartbeat.fireNow" ? given.map((a) => (a as Json).toWellFormed()) : given;
+  const args = name === "control.stopAgent" ? given.map((a) => a || undefined) : given;
   const plain = JSON.parse(JSON.stringify(args.filter((a) => !(a instanceof AbortSignal)), (_, v) =>
     v instanceof Map ? Object.fromEntries([...v].sort()) : v instanceof Set ? [...v] : v)) as unknown[];
   while (plain.length > 0 && plain.at(-1) === null) plain.pop();
@@ -152,6 +149,9 @@ function parse(raw: Buffer) {
     .replaceAll(root, "<root>");
   return [Number(head.split(" ")[1]), /^content-type: (.*)$/im.exec(head)?.[1]?.trim() ?? null, text];
 }
+
+// Another unit records its own servers with this script.
+const { servers } = await import(process.argv[3] ?? "./held-out-cases.ts");
 
 const recorded = [];
 for (const [index, { name, setup, steps }] of servers.entries()) {

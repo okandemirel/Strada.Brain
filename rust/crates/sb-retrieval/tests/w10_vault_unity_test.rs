@@ -11,8 +11,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use sb_contracts::vault::vault_interface::{
-    EdgeKind, IVault, SymbolKind, VaultEdge, VaultFileLang, VaultQuery, VaultQueryResult,
-    VaultSymbol,
+    EdgeKind, IVault, SymbolKind, VaultEdge, VaultQuery, VaultQueryResult, VaultSymbol,
 };
 use sb_js::JsString;
 use sb_js::json::{Value, parse};
@@ -176,7 +175,7 @@ fn query_respects_the_language_filter() {
         let vault = native(&folder);
         vault.init().await.unwrap();
         let q = VaultQuery {
-            lang_filter: Some(vec![VaultFileLang::Markdown]),
+            lang_filter: Some(vec!["markdown".into()]),
             ..query("Attack", 10.0)
         };
         assert!(vault.query(q).await.unwrap().hits.is_empty());
@@ -459,7 +458,7 @@ fn focus_files_boost_chunks_of_the_seeded_file() {
         let vault = native(&folder);
         vault.init().await.unwrap();
         let q = VaultQuery {
-            focus_files: Some(vec!["Assets/Scripts/Controller.cs".to_owned()]),
+            focus_files: Some(vec!["Assets/Scripts/Controller.cs".into()]),
             ..query("move player", 10.0)
         };
         let found = hit_paths(&vault.query(q).await.unwrap());

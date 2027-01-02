@@ -276,11 +276,12 @@ pub trait DashboardProviderManager {
         None
     }
     fn get_active_info(&self, chat_id: &str) -> Result<Option<Value>, sb_contracts::AppError>;
+    /// `chat_id` and `model` are what the request body held; `Value::Undefined` is no model.
     fn set_preference(
         &self,
-        chat_id: String,
+        chat_id: Value,
         provider: String,
-        model: Option<String>,
+        model: Value,
         selection_mode: Option<String>,
     ) -> LocalFuture<'static, Result<(), sb_contracts::AppError>>;
 }

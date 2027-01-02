@@ -174,7 +174,7 @@ fn query_value(q: &VaultQuery) -> Value {
         (
             "langFilter",
             q.lang_filter.as_ref().map_or(Value::Undefined, |all| {
-                array(all.iter().map(|l| text(l.as_str())).collect())
+                array(all.iter().map(|l| Value::String(l.clone())).collect())
             }),
         ),
         (
@@ -184,7 +184,7 @@ fn query_value(q: &VaultQuery) -> Value {
         (
             "focusFiles",
             q.focus_files.as_ref().map_or(Value::Undefined, |all| {
-                array(all.iter().map(text).collect())
+                array(all.iter().map(|f| Value::String(f.clone())).collect())
             }),
         ),
     ])

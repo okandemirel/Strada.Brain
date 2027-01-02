@@ -181,7 +181,7 @@ impl sk::ProjectVault for Vault {
         if let Some(focus) = &q.focus_files {
             query.insert(
                 "focusFiles",
-                list(focus.iter().map(|p| p.as_str().into()).collect()),
+                list(focus.iter().map(|p| p.clone().into()).collect()),
             );
         }
         note(&self.calls, vec![self.id().into(), Value::Object(query)]);

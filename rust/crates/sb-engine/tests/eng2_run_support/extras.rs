@@ -339,8 +339,9 @@ impl ProjectVault for Vault {
                 js(&q.text),
                 q.top_k.map_or(Value::Null, num),
                 q.budget_tokens.map_or(Value::Null, num),
-                q.focus_files
-                    .map_or(Value::Null, |f| array(f.iter().map(|p| s(p)).collect())),
+                q.focus_files.map_or(Value::Null, |f| {
+                    array(f.iter().map(|p| s(&p.to_string_lossy())).collect())
+                }),
             ]),
         );
         let found = if flag(&self.spec, "throws") {

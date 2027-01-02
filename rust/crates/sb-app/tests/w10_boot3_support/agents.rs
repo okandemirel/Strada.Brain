@@ -94,13 +94,13 @@ impl DaemonHeartbeat for Idle {
     }
     fn get_circuit_breaker(
         &self,
-        _: &str,
+        _: &sb_js::JsString,
     ) -> Option<Rc<sb_daemon::daemon::resilience::circuit_breaker::CircuitBreaker>> {
         None
     }
     fn fire_now(
         &self,
-        _: &str,
+        _: &sb_js::JsString,
     ) -> Result<sb_daemon::daemon::heartbeat_loop::TriggerFireOutcome, AppError> {
         Err(AppError::new("no daemon here"))
     }
