@@ -20,6 +20,8 @@ use super::binary_paths::is_binary_path;
 use super::gate::Gate;
 use super::{EventSink, Ignored, WatchBackend, WatchEvent, WatchHandle, WatchOptions};
 
+mod linked;
+
 /// `fs.watchFile`'s interval when none is given.
 const DEFAULT_POLL_MS: f64 = 5007.0;
 
@@ -294,6 +296,8 @@ struct Source {
     /// `_symlinkPaths`: the links already followed once.
     seen_links: RefCell<HashSet<String>>,
     holds: RefCell<Holds>,
+    /// Outside macOS: the tracked paths whose file has other names too.
+    linked_files: RefCell<linked::Linked>,
     watcher: RefCell<Option<SystemWatcher>>,
     inbox: SharedInbox,
     /// Directory to entries.
@@ -377,6 +381,7 @@ impl Source {
 
     /// The watch a file has of its own, on whatever its name leads to now.
     fn watch_file(&self, path: &str) {
+        self.watch_linked(path, path);
         if PER_FILE && !self.polling {
             self.watch(path, RecursiveMode::NonRecursive);
         }
@@ -393,6 +398,7 @@ impl Source {
         if PER_FILE || self.polling {
             return self.watch_file(path);
         }
+        self.watch_linked(path, target);
         let dir = node::dirname(target);
         self.holds
             .borrow_mut()
@@ -411,6 +417,7 @@ impl Source {
 
     /// Ends what a tracked file is watched by.
     fn release_file(&self, path: &str) {
+        self.release_linked(path);
         self.unwatch_file(path);
         if self.follow && !PER_FILE && !self.polling {
             self.unwatch(path);
@@ -849,10 +856,14 @@ impl Source {
             },
             // Its return shows in the folder the link is in.
             None if before.is_some() && self.follow && !self.polling => {
+                self.release_linked(&root);
                 self.unwatch(&root);
                 self.watch(&node::dirname(&root), RecursiveMode::NonRecursive);
             }
-            None if before.is_some() => self.unwatch_file(&root),
+            None if before.is_some() => {
+                self.release_linked(&root);
+                self.unwatch_file(&root);
+            }
             None => {}
         }
         match (before, now) {
@@ -1156,6 +1167,7 @@ async fn listen(source: Weak<Source>, inbox: SharedInbox) {
                 Err(error) => source.failed(&error, &source.root),
             }
         }
+        source.linked_files.borrow().add_siblings(&mut paths);
         source.notice(&paths);
     }
 }
@@ -1203,6 +1215,7 @@ impl WatchBackend for NativeBackend {
             shallow: self.shallow,
             seen_links: RefCell::default(),
             holds: RefCell::default(),
+            linked_files: RefCell::default(),
             watcher: RefCell::new(None),
             inbox: inbox.clone(),
             dirs: RefCell::default(),

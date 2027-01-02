@@ -1,0 +1,4 @@
+{"unit":"sb-goals W12-DATA1 hard link","cases":[
+{"name":"linked before the watch","op":"write-through","in":{"linkedAtStart":true},"ok":{"before":[],"after":["change inner.cs"]}},
+{"name":"linked and renamed into place while watched","op":"write-through","in":{"linkedAtStart":false},"ok":{"before":["add inner.cs"],"after":["change inner.cs"]}}
+]}
