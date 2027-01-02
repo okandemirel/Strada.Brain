@@ -1,7 +1,7 @@
 // The throwaway world a recorded scenario runs in: a config root and an install root, locks
 // written from templates, and the original's calls made in them. `$T`, `$PID`, `$HOST`, `$NS`,
 // `$LIVE` and `$DEAD` stand for what differs from machine to machine.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawnSync, spawn, type ChildProcess } from "node:child_process";
 import {
   lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs";
@@ -29,6 +29,14 @@ const logger = {
 
 // The Windows recorder's narrowed PATH leaves out the PowerShell that tells when a process started.
 if (process.platform === "win32") process.env.PATH += `;${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
+
+if (process.platform === "win32") {
+  for (let i = 0; i < 3; i += 1) {
+    const began = Date.now();
+    const p = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().ToString('o')`], { encoding: "utf-8", timeout: 60_000 });
+    console.error("PROBE", i, Date.now() - began, p.status, (p.error as { code?: string } | undefined)?.code, String(p.stderr).slice(0, 300), /\d{4}-\d\d/.test(String(p.stdout)));
+  }
+}
 
 export function world() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sbi-")));
