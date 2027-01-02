@@ -730,6 +730,28 @@ fn apart(sections: Vec<(String, Vec<String>)>) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
+/// A scheduled task the clock starts runs beside the autonomous reasoning the same tick asks
+/// for. Which line comes first hangs on how long the provider takes to answer: the original
+/// against itself shows both orders when that one answer takes longer. The lines of the
+/// reasoning are compared among themselves, and all others among themselves.
+fn beside(sections: Vec<(String, Vec<String>)>) -> Vec<(String, Vec<String>)> {
+    let reasoning = |line: &String| {
+        line.contains("AgentCore")
+            || line.contains("agent-core-reasoning")
+            || (line.contains("Provider call") && line.contains(r#""label":"chat""#))
+    };
+    sections
+        .into_iter()
+        .flat_map(|(name, lines)| {
+            if !name.ends_with("strada-brain.log") && name != "log" {
+                return vec![(name, lines)];
+            }
+            let (theirs, own): (Vec<_>, Vec<_>) = lines.into_iter().partition(reasoning);
+            vec![(format!("{name} (reasoning)"), theirs), (name, own)]
+        })
+        .collect()
+}
+
 /// The steps in which a life of the scenario starts, for the launcher's lines.
 fn lives(name: &str, restart: bool) -> (&'static [&'static str], &'static [&'static str]) {
     let three = name.starts_with("gate") || name.starts_with("revival");
@@ -817,6 +839,9 @@ fn compare(name: &str, scenario: Scenario, way: Way) -> Vec<String> {
         all
     };
     let recording = record.then(|| first.clone());
+    if name.starts_with("timers") {
+        (first, second) = (beside(first), beside(second));
+    }
     let (a, b) = (times::take(&mut first), times::take(&mut second));
     let mut report = normal::against(normal::report(&first, &second), &expected);
     report.extend(times::report(&a, &b));
