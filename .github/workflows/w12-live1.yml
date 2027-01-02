@@ -102,6 +102,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/report"
           set -o pipefail
           cargo test -p sb-app --test w12_live1_shadow 2>&1 | tee "$RUNNER_TEMP/report/test.log"
+      - name: The port against the recordings, as the standing workflow runs it
+        if: always()
+        working-directory: rust
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+          fi
+          cargo test -p sb-app --test w12_live1_shadow
       - name: The two logs beside each other, where they differ
         if: failure()
         run: |
