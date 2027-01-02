@@ -52,7 +52,8 @@ fn split(content: &str) -> (String, String) {
         Some((head, raw)) => {
             let closing = raw
                 .rfind("\nBuild ")
-                .map_or("", |at| &raw[at..])
+                .and_then(|at| raw.get(at..))
+                .unwrap_or_default()
                 .to_owned();
             (format!("{head}{RAW}"), closing)
         }
@@ -92,7 +93,8 @@ fn dotnet_build_and_dotnet_test_say_what_the_original_says() {
     let original = sb_js::json::parse(&std::fs::read_to_string(&answers).unwrap()).unwrap();
     let original = original.as_array().unwrap().to_vec();
 
-    let recorded = sb_replay::read_to_string(&repository.join("rust/fixtures/sb-app/W12-REAL1/dotnet.json"));
+    let recorded =
+        sb_replay::read_to_string(repository.join("rust/fixtures/sb-app/W12-REAL1/dotnet.json"));
     let recorded = sb_js::json::parse(&recorded.unwrap()).unwrap();
     let recorded = recorded.as_array().unwrap().to_vec();
     assert_eq!(recorded.len(), original.len());
@@ -132,8 +134,10 @@ fn dotnet_build_and_dotnet_test_say_what_the_original_says() {
 
             let content = mask(&done.content.to_string_lossy(), &project);
             let (head, closing) = split(&content);
-            let (original_head, original_closing) =
-                split(&mask(&text(expected, "content"), original_dir.to_str().unwrap()));
+            let (original_head, original_closing) = split(&mask(
+                &text(expected, "content"),
+                original_dir.to_str().unwrap(),
+            ));
             assert_eq!(head, original_head, "{name}");
             assert_eq!(closing, original_closing, "{name}");
 

@@ -56,7 +56,7 @@ fn the_port_reads_the_real_neighbours_as_the_original_does() {
     // Over one database the section is the same to the byte, whatever order the files came in.
     let original = std::fs::read_to_string(keep.join("prompt.txt")).unwrap();
     assert!(
-        original.len() > 1000,
+        sb_js::len16(&original) > 1000,
         "the original's section is empty: {original}"
     );
     let db = keep.join("framework-knowledge.db");
