@@ -179,8 +179,8 @@ gap #1: the run establishes v1's task-execution ALS scope (identity + taskRunId)
 gap #3: a worker run builds a FRESH session — the shared persistent session is untouched	left (W7-ENG2): worker session in the prologue
 gap #6: the worker prologue runs personalization — instinct retrieval is invoked (v1 parity)	left (W7-ENG2): personalization in the prologue
 GAP1: v2 attributes the retrieved instincts — tool:result carries appliedInstinctIds, cleared after	left (W7-ENG2): instinct attribution in emitToolResult
-LRN-20b: a background run stages its final response with the run's instincts, run id and requester	left (W5-LRN3): response attribution staging
-r12 #9: the exposure is dated from the prologue's prompt, not from the tool event or its processing	left (W5-LRN3): guidance exposure ledger
+LRN-20b: a background run stages its final response with the run's instincts, run id and requester	sb-orchestrate ported_run_learning_stage::a_background_run_stages_its_final_response_with_the_runs_instincts_run_id_and_requester
+r12 #9: the exposure is dated from the prologue's prompt, not from the tool event or its processing	sb-orchestrate ported_run_learning_stage::the_exposure_is_dated_from_the_prologues_prompt_not_from_the_tool_event_or_its_processing
 two concurrent runs on ONE chatId each keep their OWN retrieved instincts	left (W7-ENG2): per-run instinct sets
 PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	sb-app w12_eng1_step_graph::a_plain_run_emits_a_step_graph_with_aligned_ids
 DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	sb-app w12_eng1_step_graph::a_decomposed_run_emits_no_step_cards
