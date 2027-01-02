@@ -14,6 +14,7 @@ use sb_js::{JsString, path};
 use sb_log::get_logger_safe;
 use sb_rt::{Task, start};
 
+use super::bundled::shipped_name;
 use super::frontmatter_parser::parse_frontmatter;
 use super::manifest::manifest_from;
 use super::skill_entry_point::{entry_points, find_skill_entry_point};
@@ -217,15 +218,16 @@ thread_local! {
     static IMPORT_NONCE: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Imports the skill's `index.ts`/`index.js` and returns its tools, each named
-/// `skill_{skill}_{tool}`.
+/// Imports the skill's `index.ts`/`index.js`, or for a shipped skill its folder, and returns its
+/// tools, each named `skill_{skill}_{tool}`.
 pub async fn load_skill_tools(
     loader: LoaderWorld,
     skill: DiscoveredSkill,
 ) -> Result<Vec<Rc<dyn ITool>>, SkillError> {
     let logger = get_logger_safe();
     let name = skill.manifest.name.clone();
-    let Some(entry_path) = start(resolve_entry_point(skill.path.clone())).await? else {
+    let shipped = shipped_name(&loader.bundled_dir, &skill.path).is_some();
+    let Some(entry_path) = start(resolve_entry_point(skill.path.clone(), shipped)).await? else {
         let _ = logger.warn(
             format!("Skill \"{name}\" has no entry point (index.ts/index.js)").as_str(),
             None,
@@ -280,8 +282,11 @@ pub async fn load_skill_tools(
 }
 
 /// The entry point, decided from the directory listing by the trust scan's rule: a name that
-/// differs only in case is refused, never resolved through `stat`.
-async fn resolve_entry_point(skill_dir: String) -> Result<Option<String>, SkillError> {
+/// differs only in case is refused, never resolved through `stat`. A shipped skill is its folder.
+async fn resolve_entry_point(
+    skill_dir: String,
+    shipped: bool,
+) -> Result<Option<String>, SkillError> {
     let Ok(entries) = ready(sb_js::dir::read_dir_sorted(&skill_dir)).await else {
         return Ok(None);
     };
@@ -290,6 +295,10 @@ async fn resolve_entry_point(skill_dir: String) -> Result<Option<String>, SkillE
         .filter(|e| !matches!(e.kind, sb_js::dir::Kind::Directory))
         .map(|e| e.name)
         .collect();
+    if shipped {
+        let found = ready(std::fs::metadata(&skill_dir)).await;
+        return Ok(found.is_ok_and(|s| s.is_dir()).then_some(skill_dir));
+    }
     let Some(entry) = find_skill_entry_point(&names) else {
         return Ok(None);
     };

@@ -1,5 +1,5 @@
-//! [`NodeToolModuleImporter`]: the skills that ship with Strada are the Rust ones, every other
-//! entry is imported in the helper.
+//! [`NodeToolModuleImporter`]: the skills that ship with Strada are the Rust ones, asked for by
+//! their folder; every other entry is imported in the helper.
 
 use std::rc::Rc;
 
@@ -8,10 +8,11 @@ use sb_extensions::error::SkillError;
 use sb_extensions::skills::bundled::system_info::{Machine, SystemMachine};
 use sb_extensions::skills::bundled::web_search::WebWorld;
 use sb_extensions::skills::bundled::{
-    file_utils, github_utils, hello_world, json_utils, system_info, unity_helpers, web_search,
+    file_utils, github_utils, hello_world, json_utils, shipped_name, system_info, unity_helpers,
+    web_search,
 };
 use sb_extensions::skills::skill_loader::{ToolModule, ToolModuleImporter};
-use sb_js::path::{basename, dirname, join};
+use sb_js::path::join;
 use sb_proc::host::Host;
 use sb_rt::{Task, start};
 
@@ -30,7 +31,7 @@ pub struct NodeToolModuleImporter {
 impl NodeToolModuleImporter {
     /// `bundled_dir` is the `LoaderWorld`'s; `host` runs the programs the shipped skills run, and
     /// its environment is the `process.env` of every other skill.
-    /// The helper starts with the first entry that is not one of the shipped skills'.
+    /// The helper starts with the first entry that is not a shipped skill's folder.
     pub fn new(helper: Helper, bundled_dir: &str, host: Rc<dyn Host>) -> Self {
         NodeToolModuleImporter {
             helper,
@@ -40,14 +41,11 @@ impl NodeToolModuleImporter {
         }
     }
 
-    /// The tools of the shipped skill that `entry_path` is the entry of.
+    /// The tools of the shipped skill whose folder `entry_path` is.
     fn shipped(&self, entry_path: &str) -> Option<Vec<Rc<dyn ITool>>> {
-        let folder = dirname(entry_path);
-        if dirname(&folder) != self.bundled_dir {
-            return None;
-        }
+        let name = shipped_name(&self.bundled_dir, entry_path)?;
         let exec = || github_utils::exec_on(self.host.clone());
-        Some(match basename(&folder) {
+        Some(match name {
             "file-utils" => file_utils::tools(),
             "github-utils" => github_utils::tools(&exec()),
             "hello-world" => hello_world::tools(),

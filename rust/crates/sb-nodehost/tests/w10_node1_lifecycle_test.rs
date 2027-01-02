@@ -73,7 +73,7 @@ fn the_shipped_skills_need_no_helper() {
             .and_then(Value::as_array)
             .unwrap();
         for (name, expected) in names.iter().zip(expected) {
-            let found = tools(&importer, &format!("{}/{name}/index.ts", shipped_dir())).await;
+            let found = tools(&importer, &format!("{}/{name}", shipped_dir())).await;
             let actual: Vec<String> = found
                 .iter()
                 .map(|t| {
@@ -103,15 +103,6 @@ fn the_shipped_skills_need_no_helper() {
         assert_eq!(helper.pid(), None);
     })
     .unwrap();
-}
-
-/// A loader that asks for a shipped skill finds its entry file in the shipped folder.
-#[test]
-fn a_shipped_folder_has_its_entry_files() {
-    for name in ["file-utils", "hello-world", "web-search"] {
-        let entry = format!("{}/{name}/index.ts", shipped_dir());
-        assert!(std::path::Path::new(&entry).is_file(), "{entry}");
-    }
 }
 
 #[test]
