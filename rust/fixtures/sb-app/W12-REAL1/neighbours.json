@@ -1,0 +1,86 @@
+{
+ "commits": {
+  "Strada.Core": "0e19ebfb232a10bc9049edd43600e472f492c8c7",
+  "Strada.Modules": "9033fc784d2b1b6d13a92ad0ab34b964753a3122",
+  "Strada.MCP": "e68e89d766040048790078d9bbb2d11586e19d90"
+ },
+ "syncs": {
+  "core, json": {
+   "status": 0,
+   "stdout": "Extracting API from: Strada.Core\n\nExtracted: 245 files, 400 classes, 82 interfaces\nNamespaces: 52\n\n{\n  \"totalIssues\": 0,\n  \"errors\": [],\n  \"warnings\": [],\n  \"infos\": [],\n  \"driftScore\": 0,\n  \"validatedAt\": \"<time>\"\n}\n"
+  },
+  "core, text": {
+   "status": 0,
+   "stdout": "Extracting API from: Strada.Core\n\nExtracted: 245 files, 400 classes, 82 interfaces\nNamespaces: 52\n\nFramework Drift Report: core\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nVersion: none → unknown\nDrift Score: 0/100 (GOOD)\nTotal Issues: 0 (0E / 0W / 0I)\n"
+  },
+  "core, strict": {
+   "status": 0,
+   "stdout": "Extracting API from: Strada.Core\n\nExtracted: 245 files, 400 classes, 82 interfaces\nNamespaces: 52\n\nFramework Drift Report: core\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nVersion: none → unknown\nDrift Score: 0/100 (GOOD)\nTotal Issues: 0 (0E / 0W / 0I)\n\nAuto-apply is not yet implemented.\nReview the drift report above and manually update strada-api-reference.ts.\n"
+  },
+  "modules as core": {
+   "status": 1,
+   "stdout": "sha256 e33e72e34edda443ded0f90f9720c8627f75cf984249e6462ce2d97f02aacc97"
+  },
+  "mcp as core": {
+   "status": 1,
+   "stdout": "sha256 b72220e9b4160cdf8393e921ff0acfa4cd8ea303a8a3f360e8535c45be9c553b"
+  }
+ },
+ "packages": [
+  {
+   "package": "core",
+   "version": "2.0.0-alpha.1",
+   "files": 245,
+   "counts": {
+    "attributes": 80,
+    "baseClasses": 65,
+    "classes": 400,
+    "enums": 33,
+    "exportedFunctions": 0,
+    "interfaces": 82,
+    "namespaces": 52,
+    "prompts": 0,
+    "resources": 0,
+    "structs": 65,
+    "tools": 0
+   }
+  },
+  {
+   "package": "mcp",
+   "version": "1.0.0",
+   "files": 177,
+   "counts": {
+    "attributes": 0,
+    "baseClasses": 0,
+    "classes": 179,
+    "enums": 0,
+    "exportedFunctions": 132,
+    "interfaces": 117,
+    "namespaces": 30,
+    "prompts": 6,
+    "resources": 11,
+    "structs": 0,
+    "tools": 90
+   }
+  },
+  {
+   "package": "modules",
+   "version": "1.0.0",
+   "files": 41,
+   "counts": {
+    "attributes": 10,
+    "baseClasses": 8,
+    "classes": 29,
+    "enums": 3,
+    "exportedFunctions": 0,
+    "interfaces": 7,
+    "namespaces": 2,
+    "prompts": 0,
+    "resources": 0,
+    "structs": 18,
+    "tools": 0
+   }
+  }
+ ],
+ "secondBootLines": 3
+}
