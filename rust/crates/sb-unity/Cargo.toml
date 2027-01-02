@@ -36,6 +36,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 sb-prompt = { path = "../sb-prompt" }
+sb-learning = { path = "../sb-learning" }
 sb-unity = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true
 

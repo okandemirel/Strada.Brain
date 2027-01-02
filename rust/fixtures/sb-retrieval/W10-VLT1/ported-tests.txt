@@ -61,8 +61,8 @@ legacy union assignable to general type	left: types only; the port has no Legacy
 
 # tests/vault/hash.test.ts
 xxhash64Hex is deterministic and 16 hex chars	sb-retrieval/tests/vault_hash_test.rs::xxhash64_hex_is_deterministic_for_the_same_input + xxhash64_hex_returns_exactly_16_lowercase_hex_characters (earlier unit)
-xxhash64Hex differs for different inputs	sb-retrieval/tests/vault_hash_test.rs::xxhash64_hex_differs_for_different_inputs (earlier unit)
-chunkIdFor is deterministic and path-sensitive	sb-retrieval/tests/vault_hash_test.rs::chunk_id_for_is_stable_across_calls + chunk_id_for_differs_when_path_offset_or_body_differs (earlier unit)
+xxhash64Hex differs for different inputs	sb-retrieval/tests/vault_hash_test.rs::xxhash64_hex_differs_for_different_inputs (earlier unit); on this file's own inputs: sb-retrieval/tests/w12_data1_hash.rs
+chunkIdFor is deterministic and path-sensitive	sb-retrieval/tests/vault_hash_test.rs::chunk_id_for_is_stable_across_calls + chunk_id_for_differs_when_path_offset_or_body_differs (earlier unit); on this file's own inputs: sb-retrieval/tests/w12_data1_hash.rs
 
 # tests/vault/obsidian-vault.hardening.test.ts
 5 concurrent sync() calls yield no orphan HNSW IDs and deterministic edge counts	sb-retrieval/tests/w10_vault_obsidian_test.rs::concurrent_syncs_leave_no_orphan_vectors

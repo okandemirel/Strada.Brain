@@ -150,5 +150,5 @@ accepts files at exactly 10KB	ported::soul::file_size_limit::accepts_files_at_ex
 # src/agents/skill-knowledge-selection.test.ts (the case W5-LRN2 left)
 keys on the clamped text when the entry was cut, on the entry when it was shown whole	ported::small::skill_knowledge_selection::keys_on_the_clamped_text_when_the_entry_was_cut_on_the_entry_when_it_was_shown_whole
 # src/agents/context/strada-core-api-fidelity.test.ts (cases W7-UNI1 left over this unit's text)
-the static framework block and the code conventions	left: needs a real Strada.Core checkout (the original skips without one); the two texts are recorded and compared byte for byte (case "static")
-when the framework block says an EntityCommandBuffer plays back	left: needs a real Strada.Core checkout (the original skips without one); the text is compared byte for byte (case "static")
+the static framework block and the code conventions	sb-unity/tests/strada_core_api_fidelity.rs::the_static_framework_block_and_the_code_conventions
+when the framework block says an EntityCommandBuffer plays back	sb-unity/tests/strada_core_api_fidelity.rs::when_the_framework_block_says_an_entity_command_buffer_plays_back

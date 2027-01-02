@@ -1,5 +1,4 @@
-//! `channels/web/instance-access.test.ts`. `tasks/command-detector.ts` is not ported: the one
-//! case that calls it classifies hand-built results of what it gives (see ported-tests.txt).
+//! `channels/web/instance-access.test.ts`.
 
 use sb_contracts::channels::web::instance_access::{InstanceFacts, InstanceRole};
 use sb_contracts::tasks::types::{ClassificationResult, TaskCommand};
