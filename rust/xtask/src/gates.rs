@@ -1,5 +1,6 @@
 //! `scripts/ci/gates.mjs`: the gates every agent runs before it pushes. Every gate runs, even
-//! after one fails; 0 only when all passed.
+//! after one fails; 0 only when all passed. Behind them come the gates over the Rust workspace
+//! (`rust_gates`).
 
 use std::path::Path;
 use std::process::Stdio;
@@ -7,6 +8,7 @@ use std::time::Instant;
 
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
+use crate::rust_gates::{changed_rust, rust_gates};
 use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re, without_git};
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
@@ -36,6 +38,8 @@ pub const DETECTORS: [&str; 16] = [
 pub enum Action {
     Skip,
     Command(Vec<String>),
+    /// `cargo <words>` in `rust/`, where the workspace's cargo settings are read.
+    Cargo(Vec<String>),
     Build,
 }
 
@@ -211,7 +215,9 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
     )?;
     let xtask = std::env::current_exe()?.to_string_lossy().into_owned();
     let mut results = Vec::new();
-    for gate in gates(base, &changed, dist, &xtask) {
+    let mut all = gates(base, &changed, dist, &xtask);
+    all.extend(rust_gates(&changed_rust(&cwd, &ctx.env, base), &xtask));
+    for gate in all {
         if matches!(gate.action, Action::Skip) {
             results.push((Status::Skip, gate.name, 0, gate.why));
             continue;
@@ -227,6 +233,11 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
                     .status()
                     .is_ok_and(|s| s.success())
             }),
+            Action::Cargo(words) => command("cargo", &ctx.env)
+                .args(words)
+                .current_dir(cwd.join("rust"))
+                .status()
+                .is_ok_and(|s| s.success()),
             Action::Skip => true,
         };
         let status = if ok { Status::Pass } else { Status::Fail };

@@ -6,36 +6,41 @@ Every agent session loads this file: Claude Code reaches it through `CLAUDE.md`,
 
 ## Build & Test
 
+The product is being moved from TypeScript (`src/`, the original) to Rust (`rust/`). Until `src/` is removed, both are checked.
+
 ```bash
+cargo xtask gates          # Before every push: both trees
+cargo xtask checks         # The Rust ratchets and contract checks
+cd rust && cargo test -p <crate>   # Tests of one Rust crate
 npm install                # Install dependencies
 npm run bootstrap          # Install + build web portal
 npm run dev                # Development mode (tsx watch)
-npm test                   # Run all tests (batched vitest)
+npm test                   # Run all TypeScript tests (batched vitest)
 npm run test:portal        # Run web portal tests
 npm run doctor             # Diagnose setup issues
 ```
 
-- Node.js 20+, ESM (`"type": "module"`), TypeScript strict mode, Zod for config validation.
-- Tests run on Vitest, batched by `scripts/run-vitest-batches.mjs`. The web portal (React + Vite, its own package.json) is in `web-portal/` and builds to `src/channels/web/static/`.
+- Rust: the workspace is `rust/`; run cargo from there (its `.cargo/config.toml` is read only there). `cargo xtask` runs from the repository root.
+- TypeScript: Node.js 20+, ESM (`"type": "module"`), TypeScript strict mode, Zod for config validation. Tests run on Vitest, batched by `scripts/run-vitest-batches.mjs`. The web portal (React + Vite, its own package.json) is in `web-portal/` and builds to `src/channels/web/static/`.
 
 ## Where things are
 
-- **Repo map**, one card per `src/` module: `docs/architecture/repo_map.yaml`. Its `depends_on` comes from the imports (`node scripts/repo-map-doctor.mjs --write`), never from a hand edit.
+- **Repo map**, one card per Rust crate: `rust/repo_map.yaml`. Its `depends_on` comes from the Cargo manifests (`cargo xtask repo-map --write`), never from a hand edit. The TypeScript tree has its own map, `docs/architecture/repo_map.yaml` (`node scripts/repo-map-doctor.mjs --write`).
 - **Contracts**, the rule index with a "read when" column: `docs/contracts/README.md`.
-- **Entry point:** `src/index.ts` (Commander CLI), which calls `src/core/bootstrap.ts`. Bootstrap delegates to its `bootstrap-*` stages.
-- **Agent loop:** `src/agents/`. The orchestrator runs Plan → Act → Observe → Reflect and delegates to focused helper modules. Shared agent code is in `src/agent-core/`. Subsystems talk over the TypedEventBus.
-- **Campaigns** ("GDD in → finished game out"): `src/campaign/`.
-- **Goal DAG planning:** `src/goals/`. The planner's rules are in `goal-decomposer.ts`.
-- **Conformance gates** (the `[STRADA …]` refusals): `src/agents/autonomy/strada-conformance.ts`. The worker's framework knowledge is in `src/agents/context/strada-knowledge.ts`.
+- **Entry point:** `rust/crates/sb-app/src/main.rs`; the command line is in `sb-app/src/index/`, the boot stages in `sb-app/src/core/bootstrap/` and `core/bootstrap_stages/`.
+- **Agent loop:** `rust/crates/sb-agent` (the orchestrator shell) over `sb-turn` and `sb-engine`. Plan → Act → Observe → Reflect. Sub-agents and supervision: `sb-orchestrate`. Shared agent code is the `agent_core` modules of several crates.
+- **Campaigns** ("GDD in → finished game out"): `rust/crates/sb-campaign`.
+- **Goal DAG planning:** `rust/crates/sb-goals`. The planner's rules are in its goal decomposer.
+- **Conformance gates** (the `[STRADA …]` refusals): `rust/crates/sb-verify/src/agents/autonomy/strada_conformance/`. The worker's framework knowledge is in `sb-prompt/src/agents/context/strada_knowledge/`.
 - **Other subsystems:**
-  - channels: `src/channels/{web,telegram,discord,slack,cli}/`
-  - config (Zod, 90+ env vars): `src/config/`
-  - memory (AgentDB, SQLite + HNSW): `src/memory/`
-  - learning: `src/learning/`
-  - local asset generation: `src/assets-local/`
-  - security: `src/security/`
-  - dashboard: `src/dashboard/`
-- **Shared helpers:** `src/common/`, `src/utils/`. Look there before you write a helper. A second copy of a helper is how the path-containment contract started.
+  - channels: `rust/crates/sb-channels` (Telegram, Discord, Slack, CLI) and `sb-web/src/channels/web`
+  - config (90+ env vars): `rust/crates/sb-config`
+  - memory (SQLite + HNSW): `rust/crates/sb-memory`
+  - learning: `rust/crates/sb-learning`
+  - local asset generation: `rust/crates/sb-unity/src/assets_local`
+  - security: `rust/crates/sb-security`
+  - dashboard: `rust/crates/sb-web/src/dashboard`
+- **Shared helpers:** `sb-rt`, `sb-js`, `sb-values`, and the `utils` modules. Look there before you write a helper. A second copy of a helper is how the path-containment contract started.
 - **Codebase Memory Vault:** `docs/vault.md`.
   - When `config.vault.enabled=true`, prefer `vault_search` over repeated Read/Grep cycles.
   - Use `vault_init`, `vault_sync` and `vault_status` to attach, reindex and check a vault.
@@ -43,7 +48,7 @@ npm run doctor             # Diagnose setup issues
 
 ## Route before you read
 
-1. Resolve the task to a card: `node scripts/repo-map-doctor.mjs --route <words>`. Follow its "skip when" redirects.
+1. Resolve the task to a card: `cargo xtask repo-map --route <words>` (TypeScript tree: `node scripts/repo-map-doctor.mjs --route <words>`). Follow its "skip when" redirects.
 2. Read only that card's entrypoints and contracts.
 3. Go at most one hop along its `depends_on`.
 4. Search the whole repo only when the map missed. A miss is a bug in the map: fix that card's `read_when` in the same change.
@@ -73,7 +78,7 @@ Each of these was paid for once. This file holds one line per rule. The reason, 
 
 When a request matches, load the skill file and follow it in full. The slash wrappers only load it.
 
-- **`ship`** — "commit this", "push", "ship it", "land it": run `node scripts/ci/gates.mjs`, stage explicit paths, push, watch CI. → `docs/skills/ship/SKILL.md`
+- **`ship`** — "commit this", "push", "ship it", "land it": run `cargo xtask gates`, stage explicit paths, push, watch CI. → `docs/skills/ship/SKILL.md`
 
 ## Team memory
 

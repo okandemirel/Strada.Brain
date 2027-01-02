@@ -10,6 +10,7 @@ pub mod gates;
 pub mod hooks;
 pub mod publish_lock;
 pub mod ratchets;
+pub mod rust_gates;
 pub mod rust_tests;
 pub mod shrinkwrap;
 pub mod support;

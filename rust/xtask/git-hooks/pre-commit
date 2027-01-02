@@ -1,8 +1,17 @@
 #!/bin/sh
-# Zero-dep pre-commit guard. Lints staged TS under src/. Bypass with `git commit --no-verify`.
+# Zero-dep pre-commit guard. Lints staged TS under src/ and checks the format of staged Rust.
+# Bypass with `git commit --no-verify`.
 staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^src/.*\.ts$' || true)
-[ -z "$staged" ] && exit 0
-echo "[pre-commit] eslint on staged src/*.ts…"
-npx --no-install eslint $staged || {
-  echo "[pre-commit] lint failed — fix or commit with --no-verify"; exit 1;
+if [ -n "$staged" ]; then
+  echo "[pre-commit] eslint on staged src/*.ts…"
+  npx --no-install eslint $staged || {
+    echo "[pre-commit] lint failed — fix or commit with --no-verify"; exit 1;
+  }
+fi
+rust=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^rust/.*\.rs$' || true)
+[ -z "$rust" ] && exit 0
+command -v cargo >/dev/null 2>&1 || exit 0
+echo "[pre-commit] cargo fmt --check…"
+(cd rust && cargo fmt --all --check) || {
+  echo "[pre-commit] format failed — run cargo fmt, or commit with --no-verify"; exit 1;
 }
