@@ -56,6 +56,12 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
+// A port nothing listens on.
+const closed = createServer();
+await new Promise((r) => closed.listen(0, "127.0.0.1", r));
+const deadPort = closed.address().port;
+await new Promise((r) => closed.close(r));
+
 // native-binary.mjs names the GitHub release; only the request is sent elsewhere.
 const preload = path.join(base, "redirect.mjs");
 writeFileSync(preload, `const real = globalThis.fetch;
@@ -219,7 +225,7 @@ console.log("\n=== no network for the program");
 {
   const w = world("offline");
   listed = [OLD];
-  const down = { W12_FILES: "http://127.0.0.1:9/releases" };
+  const down = { W12_FILES: `http://127.0.0.1:${deadPort}/releases` };
   const first = await install(w, OLD, [], down);
   check(first.status === 0, "install succeeds", both(first));
   check(new RegExp(`Strada: the native binary ${OLD.replace(/\./g, "\\.")} was not installed \\(could not download https://github\\.com/.*\\). Strada keeps running on Node\\.`).test(both(first)), "it says so", both(first));
