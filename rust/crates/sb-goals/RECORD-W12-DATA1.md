@@ -51,8 +51,6 @@ cases; `ledger.json.zst` differs only in ages counted from the real clock, which
 
 - `hardlink.json`, `locked.json`: Linux only (`locked.json` recorded as a user other than root).
 - `crates/sb-log/tests/w12_data1_copy_owner.rs`: Linux, and runs only as root.
-- The socket case of `cp_sync_tests.rs` binds a unix socket in the temporary folder; where that path
-  is over the system's limit (104 bytes on macOS) it cannot bind.
 
 ## Not done, not covered
 

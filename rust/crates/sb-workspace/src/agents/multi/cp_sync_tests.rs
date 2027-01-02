@@ -47,7 +47,11 @@ fn a_socket_and_a_fifo_are_refused_as_by_the_original() {
                     .success()
             );
         } else {
-            drop(UnixListener::bind(&special).unwrap());
+            // Bound under a short name and moved: a socket's path may not be long (104 bytes
+            // on macOS), and temporary folders there are.
+            let short = std::env::temp_dir().join(format!("sk{}", std::process::id()));
+            drop(UnixListener::bind(&short).unwrap());
+            fs::rename(&short, &special).unwrap();
         }
         let whole = case.input.get("whole") == Some(&Value::Bool(true));
         let from = if whole { &src } else { &special };
