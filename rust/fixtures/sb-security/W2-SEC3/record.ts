@@ -15,7 +15,7 @@ import crypto from "node:crypto";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { maskDir, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger, getLogRingBuffer, getLogger } from "../../../../src/utils/logger.js";
 import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
 
@@ -743,7 +743,7 @@ fs.writeFileSync(path.join(dir, "key.pem"), Buffer.from([0, 1, 2, 255]));
 fs.writeFileSync(path.join(dir, "ca.pem"), "invented ca\n");
 fs.writeFileSync(path.join(dir, "empty"), "");
 fs.mkdirSync(path.join(dir, "folder"));
-const mask = (v: any): any => JSON.parse(JSON.stringify(v).split(dir).join("$D"));
+const mask = (v: any): any => JSON.parse(maskDir(JSON.stringify(v), dir, "$D"));
 const files = [undefined, "", "cert.pem", "key.pem", "ca.pem", "empty", "missing", "folder", "cert.pem/below"];
 const at = (name: string | undefined) => (name ? path.join(dir, name) : name);
 const suites = ["", "TLS_AES_256_GCM_SHA384", "ECDHE-RSA-AES256-GCM-SHA384", "ECDHE-RSA-CHACHA20-POLY1305", "ecdhe-rsa-chacha20-poly1305",

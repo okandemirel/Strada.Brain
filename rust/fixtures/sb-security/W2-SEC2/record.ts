@@ -12,7 +12,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { maskDir, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger, getLogger } from "../../../../src/utils/logger.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -490,7 +490,7 @@ const folder = () => {
   fs.mkdirSync(dir);
   return dir;
 };
-const mask = (value: unknown, dir: string): any => JSON.parse(JSON.stringify(value ?? null).split(dir).join("$D"));
+const mask = (value: unknown, dir: string): any => JSON.parse(maskDir(JSON.stringify(value ?? null), dir, "$D"));
 const dump = (file: string) => {
   const db = new Database(file, { readonly: true });
   const rows = (sql: string) => db.prepare(sql).all().map((r: any) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Buffer.isBuffer(v) ? v.toString("hex") : typeof v === "number" && v > 1e11 ? `+${v - T0}` : v])));

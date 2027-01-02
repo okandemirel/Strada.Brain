@@ -6,6 +6,7 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -145,7 +146,7 @@ async function inWorld<T>(files: [string, any][], run: (t: string) => Promise<T>
 }
 
 const mask = (value: unknown, t: string) =>
-  JSON.parse(JSON.stringify(value).split(t).join("$T").split(realpathSync(process.cwd())).join("$CWD"));
+  JSON.parse(maskDir(maskDir(JSON.stringify(value), t), realpathSync(process.cwd()), "$CWD"));
 
 const shape = (result: any) => ({ content: result.content, isError: result.isError ?? false });
 

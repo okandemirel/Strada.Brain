@@ -2,6 +2,7 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { createLogger, getLoggerSafe, getLogRingBuffer } from "../../../../src/utils/logger.js";
@@ -72,9 +73,7 @@ export async function run(scenario: Scenario): Promise<unknown> {
   const mask = (value: unknown): unknown => {
     if (value === undefined) return null;
     return JSON.parse(
-      JSON.stringify(value)
-        .split(t).join("$T")
-        .split(join(REPO, "src/skills/bundled")).join("$BUNDLED")
+      maskDir(maskDir(JSON.stringify(value), t), join(REPO, "src/skills/bundled"), "$BUNDLED")
         .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "$$NOW"),
     );
   };

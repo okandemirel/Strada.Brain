@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { homedir, tmpdir } from "node:os";
-import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { maskDir, random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { createLogger, getLogger } from "../../../../src/utils/logger.js";
 import * as lexer from "../../../../src/security/shell-lexer.js";
 import * as dm from "../../../../src/security/dm-policy.js";
@@ -251,7 +251,7 @@ for (let i = 0; i < 400; i++) {
 const up = path.dirname(process.cwd());
 const shown = (s: string): string =>
   [[process.cwd(), "$CWD"], [up, "$UP"], [path.dirname(up), "$UP2"], [homedir(), "$HOME"]]
-    .reduce((t, [from, to]) => t.split(from!).join(to!), s);
+    .reduce((t, [from, to]) => maskDir(t, from!, to!), s);
 const messagePieces = [
   "read ", "please ", "/srv/a", "/b.md", "~/", "~bob/", "Design", "\\ ", "\\", " ", '"', "'", "`", "(", ")", "<", ">", "|", ".", ",", ";", ":",
   "!", "?", "]", "}", "C:\\x\\y", "D:/z", "file://", "file:///srv/%20a", "FILE:///x", "file://host/a", "file:///a%2Fb", "file:///%ZZ",
@@ -427,7 +427,7 @@ const tree: Entry[] = [
 // The folder that holds the tree shows where a path climbs out of it.
 const P = path.dirname(W);
 const out = (s: string): string =>
-  [[W, "$W"], [W.slice(1), "$W1"], [P, "$P"], [P.slice(1), "$P1"]].reduce((t, [from, to]) => t.split(from!).join(to!), s);
+  [[W, "$W"], [W.slice(1), "$W1"], [P, "$P"], [P.slice(1), "$P1"]].reduce((t, [from, to]) => maskDir(t, from!, to!), s);
 const into = (s: string): string => s.split("$W").join(W);
 for (const [kind, name, content] of tree) {
   const at = path.join(W, name);

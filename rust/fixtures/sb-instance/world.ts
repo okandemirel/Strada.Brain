@@ -245,7 +245,13 @@ export function world() {
     async run(steps: Step[]): Promise<unknown[]> {
       const seen: unknown[] = [];
       await learnIdentity();
-      for (const s of steps) await step(s, seen);
+      try {
+        for (const s of steps) await step(s, seen);
+      } catch (error) {
+        // Windows fails some set-ups the other systems pass; the message names this folder.
+        if (error instanceof Error) error.message = mask(error.message);
+        throw error;
+      }
       return seen;
     },
     async end(): Promise<void> {
