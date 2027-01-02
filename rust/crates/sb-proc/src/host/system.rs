@@ -61,9 +61,11 @@ impl Host for SystemHost {
     }
 
     fn now(&self) -> f64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0.0, |since| since.as_millis() as f64)
+        sb_js::test_clock::wall(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0.0, |since| since.as_millis() as f64),
+        )
     }
 
     fn spawn(&self, spec: SpawnSpec, listener: Listener) -> Result<Rc<dyn Child>, ProcError> {

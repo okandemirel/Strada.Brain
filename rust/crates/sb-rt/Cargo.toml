@@ -9,7 +9,7 @@ publish.workspace = true
 
 [features]
 # Probes only tests read.
-test-hooks = []
+test-hooks = ["sb-js/test-hooks"]
 
 [dependencies]
 getrandom.workspace = true

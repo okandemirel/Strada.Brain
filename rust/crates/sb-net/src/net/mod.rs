@@ -3,6 +3,7 @@
 mod body;
 pub(crate) mod connect;
 mod decode;
+mod fast_timer;
 mod fetch;
 pub(crate) mod headers;
 pub(crate) mod http1;

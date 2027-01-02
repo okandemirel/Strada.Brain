@@ -19,6 +19,7 @@ test-hooks = [
     "sb-tasks/test-hooks",
     "sb-providers/test-hooks",
     "sb-log/test-hooks",
+    "sb-rt/test-hooks",
 ]
 
 [dependencies]
@@ -180,4 +181,9 @@ harness = false
 # W10-CMP3: the test binary is also the daemon that is compared.
 [[test]]
 name = "w10_cmp3_shadow"
+harness = false
+
+# W10-CMP2: the test binary is also the daemon that is compared.
+[[test]]
+name = "w10_cmp2_shadow"
 harness = false
