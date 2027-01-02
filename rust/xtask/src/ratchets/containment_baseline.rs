@@ -7,7 +7,6 @@ pub const BASELINE: &[(&str, usize)] = &[
     ("rust/crates/sb-app/src/core/setup_wizard/static_pages.rs", 1),
     ("rust/crates/sb-backup/src/fs_safety.rs", 1),
     ("rust/crates/sb-backup/src/manifest.rs", 1),
-    ("rust/crates/sb-campaign/src/campaign/campaign_manager/gdd_repository.rs", 1),
     ("rust/crates/sb-campaign/src/campaign/campaign_manager/scope_gate.rs", 1),
     ("rust/crates/sb-codeintel/src/agents/tools/unity/meta_file_utils.rs", 1),
     ("rust/crates/sb-codeintel/src/intelligence/unity_guid_resolver.rs", 1),

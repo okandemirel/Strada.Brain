@@ -865,11 +865,7 @@ fn a_gdd_link_that_points_outside_the_project_is_not_followed() {
     run_case(|h| async move {
         let outside = format!("{}/outside.md", h.dir.path());
         write(&outside, "# Somebody else's notes\n");
-        sb_log::node_fs::symlink(
-            &outside,
-            &under(&h.project_root, "docs/Linked_GDD.md").to_string_lossy(),
-        )
-        .unwrap();
+        link(&outside, under(&h.project_root, "docs/Linked_GDD.md"));
         assert!(from_docs(&h, "docs/Linked_GDD.md").is_none());
         assert_eq!(h.submitted(), 0);
     });
@@ -886,12 +882,7 @@ fn builds_the_document_named_not_the_repositorys_other_gdd() {
             let named = match how {
                 0 => format!("{}/docs/Quillmoor_GDD.md", h.project_root),
                 // /var against /private/var on macOS: the root's real spelling.
-                1 => format!(
-                    "{}/docs/Quillmoor_GDD.md",
-                    sb_log::node_fs::canonicalize(&h.project_root)
-                        .unwrap()
-                        .display()
-                ),
+                1 => format!("{}/docs/Quillmoor_GDD.md", real(&h.project_root)),
                 _ => "Quillmoor_GDD.md".to_owned(),
             };
             put_design(&h, "docs/Quillmoor_GDD.md");

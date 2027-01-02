@@ -515,3 +515,16 @@ impl Harness {
 pub(super) fn under(root: &str, rel: &str) -> PathBuf {
     Path::new(root).join(rel)
 }
+
+/// `symlinkSync(target, link)`, on either system.
+pub(super) fn link(target: &str, link: impl AsRef<std::path::Path>) {
+    sb_log::node_fs::symlink(target, &link.as_ref().to_string_lossy()).unwrap();
+}
+
+/// `realpathSync(path)`.
+pub(super) fn real(path: impl AsRef<std::path::Path>) -> String {
+    sb_log::node_fs::canonicalize(path.as_ref())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+}

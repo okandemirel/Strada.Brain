@@ -39,13 +39,14 @@ fn a_detached_program_gets_verbatim_arguments() {
     SystemCommands
         .spawn_detached("cmd.exe", &args, &env, true)
         .unwrap();
-    let start = std::time::Instant::now();
-    loop {
-        let said = std::fs::read_to_string(&file).unwrap_or_default();
+    // The program runs on its own: looked for up to 3000 times.
+    let mut said = String::new();
+    for _ in 0..3000 {
+        said = std::fs::read_to_string(&file).unwrap_or_default();
         if said == "a&b\r\n" {
             break;
         }
-        assert!(start.elapsed().as_secs() < 60, "wrote {said:?}");
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+    assert_eq!(said, "a&b\r\n");
 }
