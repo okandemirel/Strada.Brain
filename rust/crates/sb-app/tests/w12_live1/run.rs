@@ -231,6 +231,29 @@ fn stays(has: Has) -> Vec<expected::Expected> {
     out
 }
 
+/// The system's own, on macOS: a process that has loaded the ONNX runtime may abort in its
+/// native teardown, after the daemon has shut down. The original loads the model in its own
+/// process; the port in a helper's, so its daemon cannot end that way. Only that signal together
+/// with that line is read as a clean exit.
+fn aborted_in_teardown(effects: &mut Effects) {
+    const SIGABRT: i32 = 6;
+    const LINE: &str = "libc++abi: terminating due to uncaught exception of type \
+                        std::__1::system_error: mutex lock failed: Invalid argument";
+    let stderr = String::from_utf8_lossy(&effects.stderr).into_owned();
+    if !cfg!(target_os = "macos") || effects.exit.signal != Some(SIGABRT) || !stderr.contains(LINE)
+    {
+        return;
+    }
+    println!("the original aborted in the ONNX runtime's teardown, which is macOS's own");
+    effects.exit.code = Some(0);
+    effects.exit.signal = None;
+    let kept: Vec<&str> = stderr
+        .split_inclusive('\n')
+        .filter(|line| !line.starts_with(LINE))
+        .collect();
+    effects.stderr = kept.concat().into_bytes();
+}
+
 /// With `SB_LIVE1_REPORT=<prefix>`, both sides' sections as text, for a reader.
 fn keep(name: &str, side: &str, sections: &Sections) {
     if let Ok(prefix) = std::env::var("SB_LIVE1_REPORT") {
@@ -248,7 +271,8 @@ pub fn compare(
     mut run: impl FnMut(Side) -> (Effects, Vec<String>),
 ) {
     let mut sections = |side: Side| {
-        let (effects, frames) = run(side);
+        let (mut effects, frames) = run(side);
+        aborted_in_teardown(&mut effects);
         let sink = bench.sink_origin().expect("a sink");
         let places = vec![
             (format!("{}/install/src", bench.root()), "<src>"),
