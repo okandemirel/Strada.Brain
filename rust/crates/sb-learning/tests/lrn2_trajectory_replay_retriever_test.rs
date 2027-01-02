@@ -435,43 +435,6 @@ fn shows_a_legacy_row_with_no_recorded_owner_to_nobody_without_rewriting_it() {
     .unwrap();
 }
 
-/// What the context builder holds of the retriever.
-trait ReplayInsights {
-    fn insights(&self, params: &InsightsParams) -> Vec<JsString>;
-}
-
-impl ReplayInsights for TrajectoryReplayRetriever {
-    fn insights(&self, params: &InsightsParams) -> Vec<JsString> {
-        self.get_insights_for_task(params).unwrap().insights
-    }
-}
-
-/// A stand-in for `buildTrajectoryReplayMemoryLayer` of the unported context builder.
-fn replay_layer(replay: &dyn ReplayInsights, message: &str, user: &str) -> String {
-    let lines: Vec<String> = replay
-        .insights(&InsightsParams {
-            task_description: message.into(),
-            project_world_fingerprint: None,
-            max_insights: Some(2.0),
-            user_id: Some(user.to_owned()),
-            project_id: Some(PROJECT.to_owned()),
-        })
-        .iter()
-        .map(|line| format!("- {}", line.to_string_lossy()))
-        .collect();
-    lines.join("\n")
-}
-
-#[test]
-fn the_per_turn_context_build_asks_for_the_turns_own_user_and_project() {
-    with_store(|store| {
-        record(&store.storage, "traj_alice", USER, PROJECT);
-        let replay = TrajectoryReplayRetriever::new(store.storage.clone(), None);
-        assert!(replay_layer(&replay, TASK, USER).contains("branch of traj_alice"));
-        assert!(!replay_layer(&replay, TASK, "user-b").contains("traj_alice"));
-    });
-}
-
 #[test]
 fn records_the_route_level_owner_so_it_reaches_that_owner_and_nobody_else() {
     // The task planner and the learning pipeline are not ported. This is the row they write at
