@@ -120,9 +120,9 @@ comparison of stored times, the `_far` scripts and `held`.
 | file | lines |
 |---|---|
 | `sb-app/tests/w10_cmp2_shadow.rs` | 66 |
-| `tests/w10_cmp2/scenarios.rs` | 864 |
+| `tests/w10_cmp2/scenarios.rs` | 879 |
 | `tests/w10_cmp2/stage.rs` | 502 |
-| `tests/w10_cmp2/clock.mjs` | 261 |
+| `tests/w10_cmp2/clock.mjs` | 266 |
 | `tests/w10_cmp2/times.rs`, `sink.rs` | 139, 138 |
 | `tests/w10_cmp2/orders.rs`, `orders.mjs` | 110, 57 |
 | `tests/w10_cmp2/recorded.rs`, `daemon.rs`, `home.rs` | 65, 55, 49 |
@@ -151,3 +151,27 @@ Recorded on Linux. Waiting: the replay and the live comparison on macOS (the cut
 summary depends on the length of the temporary folder's path), and on Windows, where the test does
 nothing. Git here is older than 2.44: `xtask --test fix_guarded_rewrite_test` and 3 cases of
 `fix-guarded.test.ts` fail for that.
+
+## Gates
+
+Base: `feat/rust-next` at `135acccf`, merged once. It has moved since; that was not merged.
+Run from `rust/` on Linux:
+
+| command | result |
+|---|---|
+| `cargo fmt --check` | clean |
+| `cargo clippy --all-targets -- -D warnings` | clean |
+| `python3 ci/shard.py 0 4` | `xtask --test fix_guarded_rewrite_test` fails (git, above); `w10_cmp2_shadow` failed once in `resume_far` (a chunk id whose hash read as a time), passed on the part's rerun, and the rule for it was added |
+| `python3 ci/shard.py 1 4` | 5157 passed |
+| `python3 ci/shard.py 2 4` | fails: `sb-testkit` `golden_run`, `golden_run_failover`, `golden_run_heldout`, `golden_run_recovery` (below) |
+| `python3 ci/shard.py 3 4` | 4349 passed |
+| `npx vitest run src/tests/provider-key-literals.test.ts` | 4 passed |
+
+The four golden runs compare with recordings (`fixtures/sb-testkit/W10-ITG2`) that hold the date
+they were made, 2027-01-01, in the names of knowledge notes; they were run here on 2027-01-02.
+With that date in the recordings read as 2027-01-02, all 22 tests of the four programs pass
+(a temporary edit, not committed). Their owner's unit has to make them hold on any day.
+
+Heavy load (50 busy loops on 4 cores): every scenario was run with the original against itself and
+agreed, and every recording was replayed against the port and agreed, in the last run of each.
+`fix-guarded.test.ts` was not run here.
