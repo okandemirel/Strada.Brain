@@ -27,6 +27,9 @@ sb-js.workspace = true
 sha2.workspace = true
 sb-log.workspace = true
 sb-sqlite.workspace = true
+# The scorecard's read of a WAL database from a copy in memory, and its reader of gzipped logs.
+rusqlite = { workspace = true, features = ["serialize"] }
+libz-rs-sys = "0.6"
 # The CLI smoke's TLS front for the native program (scripts/release/mock_tls_proxy.rs).
 rcgen = "0.14"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
