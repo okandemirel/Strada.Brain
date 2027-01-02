@@ -50,6 +50,8 @@ struct Captured {
 
 #[derive(Default)]
 struct State {
+    /// `maxBuffer`, per stream.
+    max_buffer: usize,
     child: Option<Rc<dyn Child>>,
     stdout: Captured,
     stderr: Captured,
@@ -113,6 +115,7 @@ fn data(state: &Rc<RefCell<State>>, to_stderr: bool, chunk: Option<&[u8]>) {
     let overflowed = {
         let mut guard = state.borrow_mut();
         let state = &mut *guard;
+        let max_buffer = state.max_buffer;
         if state.destroyed {
             return;
         }
@@ -134,9 +137,9 @@ fn data(state: &Rc<RefCell<State>>, to_stderr: bool, chunk: Option<&[u8]>) {
         captured.bytes += length;
         let mut units = JsString::new();
         units.push_str(&text);
-        if captured.bytes > MAX_BUFFER {
+        if captured.bytes > max_buffer {
             // Bytes left, taken as a count of UTF-16 units.
-            let room = MAX_BUFFER.saturating_sub(captured.bytes - length);
+            let room = max_buffer.saturating_sub(captured.bytes - length);
             captured
                 .chunks
                 .push(&units.slice(0, i64::try_from(room).ok()));
@@ -165,7 +168,28 @@ pub fn exec_file(
     callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
 ) -> Result<(), ProcError> {
     let command = joined(file, args);
-    run(host, file, args, command, false, options, callback)
+    run(
+        host, file, args, command, false, MAX_BUFFER, options, callback,
+    )
+}
+
+/// [`exec_file`] with the caller's `maxBuffer`.
+///
+/// # Errors
+///
+/// As [`exec_file`].
+pub fn exec_file_buffered(
+    host: &dyn Host,
+    file: &str,
+    args: &[String],
+    options: ExecFileOptions,
+    max_buffer: usize,
+    callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
+) -> Result<(), ProcError> {
+    let command = joined(file, args);
+    run(
+        host, file, args, command, false, max_buffer, options, callback,
+    )
 }
 
 /// `execFile(file, args, { shell: true })` on Windows: one unquoted line for the command
@@ -202,7 +226,9 @@ pub fn exec_file_shell(
     } else {
         vec!["-c".to_owned(), line.clone()]
     };
-    run(host, &comspec, &shelled, line, cmd, options, callback)
+    run(
+        host, &comspec, &shelled, line, cmd, MAX_BUFFER, options, callback,
+    )
 }
 
 fn joined(file: &str, args: &[String]) -> String {
@@ -214,17 +240,20 @@ fn joined(file: &str, args: &[String]) -> String {
     command
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     host: &dyn Host,
     file: &str,
     args: &[String],
     command: String,
     verbatim: bool,
+    max_buffer: usize,
     options: ExecFileOptions,
     callback: impl FnOnce(Option<ExecError>, JsString, JsString) + 'static,
 ) -> Result<(), ProcError> {
     validate_timeout(options.timeout)?;
     let state = Rc::new(RefCell::new(State {
+        max_buffer,
         callback: Some(Box::new(callback)),
         command,
         ..State::default()
