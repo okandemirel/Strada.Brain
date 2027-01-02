@@ -1,0 +1,2999 @@
+{
+ "raw": {
+  "http 400": "485454502f312e31203430302042616420526571756573740d0a636f6e74656e742d6c656e6774683a20300d0a636f6e6e656374696f6e3a20636c6f73650d0a0d0a",
+  "http 200": "485454502f312e3120323030204f4b0d0a636f6e74656e742d6c656e6774683a20320d0a0d0a6f6b",
+  "smtp banner": "323230206d61696c2e746573742045534d54500d0a",
+  "ssh banner": "5353482d322e302d4f70656e5353485f392e360d0a",
+  "ftp text": "68656c6c6f0a",
+  "zeroes": "0000000000000000",
+  "ones": "ffffffffffffffffffff",
+  "one byte": "48",
+  "nothing at all": "",
+  "record of an unknown type": "6303030005aabbccddee",
+  "handshake of an unknown kind": "160303000463000000",
+  "record too long": "160303ffff00000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "half a record": "1603030050020000",
+  "bad record version": "15090900020228",
+  "server hello of tls 1.1": "160302002a020000260302111111111111111111111111111111111111111111111111111111111111111100c01300",
+  "server hello of tls 1.0": "160301002a020000260301111111111111111111111111111111111111111111111111111111111111111100c01300",
+  "server hello with a cipher nobody offered": "160303002a020000260303111111111111111111111111111111111111111111111111111111111111111100000500",
+  "warning close notify": "15030300020100",
+  "warning unrecognized name": "15030300020170",
+  "fatal alert 0": "15030300020200",
+  "fatal alert 10": "1503030002020a",
+  "fatal alert 20": "15030300020214",
+  "fatal alert 21": "15030300020215",
+  "fatal alert 22": "15030300020216",
+  "fatal alert 30": "1503030002021e",
+  "fatal alert 40": "15030300020228",
+  "fatal alert 41": "15030300020229",
+  "fatal alert 42": "1503030002022a",
+  "fatal alert 43": "1503030002022b",
+  "fatal alert 44": "1503030002022c",
+  "fatal alert 45": "1503030002022d",
+  "fatal alert 46": "1503030002022e",
+  "fatal alert 47": "1503030002022f",
+  "fatal alert 48": "15030300020230",
+  "fatal alert 49": "15030300020231",
+  "fatal alert 50": "15030300020232",
+  "fatal alert 51": "15030300020233",
+  "fatal alert 60": "1503030002023c",
+  "fatal alert 70": "15030300020246",
+  "fatal alert 71": "15030300020247",
+  "fatal alert 80": "15030300020250",
+  "fatal alert 86": "15030300020256",
+  "fatal alert 90": "1503030002025a",
+  "fatal alert 100": "15030300020264",
+  "fatal alert 109": "1503030002026d",
+  "fatal alert 110": "1503030002026e",
+  "fatal alert 111": "1503030002026f",
+  "fatal alert 112": "15030300020270",
+  "fatal alert 113": "15030300020271",
+  "fatal alert 114": "15030300020272",
+  "fatal alert 115": "15030300020273",
+  "fatal alert 116": "15030300020274",
+  "fatal alert 120": "15030300020278",
+  "fatal alert 121": "15030300020279",
+  "fatal alert 200": "150303000202c8",
+  "fatal alert 255": "150303000202ff"
+ },
+ "cases": [
+  {
+   "certificate": "good",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "certificate": "good-intermediate",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "certificate": "self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   }
+  },
+  {
+   "certificate": "self-signed-ca",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   }
+  },
+  {
+   "certificate": "root-in-chain",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate in certificate chain",
+      "code": "SELF_SIGNED_CERT_IN_CHAIN"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate in certificate chain",
+      "code": "SELF_SIGNED_CERT_IN_CHAIN"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate in certificate chain",
+     "code": "SELF_SIGNED_CERT_IN_CHAIN"
+    }
+   }
+  },
+  {
+   "certificate": "root-and-intermediate",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate in certificate chain",
+      "code": "SELF_SIGNED_CERT_IN_CHAIN"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate in certificate chain",
+      "code": "SELF_SIGNED_CERT_IN_CHAIN"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate in certificate chain",
+     "code": "SELF_SIGNED_CERT_IN_CHAIN"
+    }
+   }
+  },
+  {
+   "certificate": "no-root",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to get local issuer certificate",
+      "code": "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to get local issuer certificate",
+      "code": "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "unable to get local issuer certificate",
+     "code": "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"
+    }
+   }
+  },
+  {
+   "certificate": "leaf-only",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+    }
+   }
+  },
+  {
+   "certificate": "intermediate-missing",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+    }
+   }
+  },
+  {
+   "certificate": "expired",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate has expired",
+     "code": "CERT_HAS_EXPIRED"
+    }
+   }
+  },
+  {
+   "certificate": "expired-self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate has expired",
+     "code": "CERT_HAS_EXPIRED"
+    }
+   }
+  },
+  {
+   "certificate": "expired-unknown",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate has expired",
+     "code": "CERT_HAS_EXPIRED"
+    }
+   }
+  },
+  {
+   "certificate": "expired-intermediate",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate has expired",
+     "code": "CERT_HAS_EXPIRED"
+    }
+   }
+  },
+  {
+   "certificate": "expired-root-sent",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate has expired",
+      "code": "CERT_HAS_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate has expired",
+     "code": "CERT_HAS_EXPIRED"
+    }
+   }
+  },
+  {
+   "certificate": "not-yet-valid",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate is not yet valid",
+      "code": "CERT_NOT_YET_VALID"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate is not yet valid",
+      "code": "CERT_NOT_YET_VALID"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate is not yet valid",
+     "code": "CERT_NOT_YET_VALID"
+    }
+   }
+  },
+  {
+   "certificate": "not-yet-valid-self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate is not yet valid",
+      "code": "CERT_NOT_YET_VALID"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate is not yet valid",
+      "code": "CERT_NOT_YET_VALID"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate is not yet valid",
+     "code": "CERT_NOT_YET_VALID"
+    }
+   }
+  },
+  {
+   "certificate": "wrong-name",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not in the cert's altnames: DNS:wrong.test",
+      "code": "ERR_TLS_CERT_ALTNAME_INVALID"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not in the cert's altnames: DNS:wrong.test",
+      "code": "ERR_TLS_CERT_ALTNAME_INVALID"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Hostname/IP does not match certificate's altnames: Host: localhost. is not in the cert's altnames: DNS:wrong.test",
+     "code": "ERR_TLS_CERT_ALTNAME_INVALID"
+    }
+   }
+  },
+  {
+   "certificate": "wrong-name-self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   }
+  },
+  {
+   "certificate": "wrong-name-unknown",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "unable to verify the first certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+    }
+   }
+  },
+  {
+   "certificate": "impostor",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate signature failure",
+      "code": "CERT_SIGNATURE_FAILURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate signature failure",
+      "code": "CERT_SIGNATURE_FAILURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate signature failure",
+     "code": "CERT_SIGNATURE_FAILURE"
+    }
+   }
+  },
+  {
+   "certificate": "impostor-sent",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate signature failure",
+      "code": "CERT_SIGNATURE_FAILURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "certificate signature failure",
+      "code": "CERT_SIGNATURE_FAILURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "certificate signature failure",
+     "code": "CERT_SIGNATURE_FAILURE"
+    }
+   }
+  },
+  {
+   "certificate": "client-purpose",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unsuitable certificate purpose",
+      "code": "INVALID_PURPOSE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "unsuitable certificate purpose",
+      "code": "INVALID_PURPOSE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "unsuitable certificate purpose",
+     "code": "INVALID_PURPOSE"
+    }
+   }
+  },
+  {
+   "certificate": "trusted-self-signed",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "certificate": "trusted-self-signed-ca",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "certificate": "revoked",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "raw": "http 400",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "http 200",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "smtp banner",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "ssh banner",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "ftp text",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "zeroes",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "ones",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "one byte",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Client network socket disconnected before secure TLS connection was established",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "raw": "nothing at all",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Client network socket disconnected before secure TLS connection was established",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "raw": "record of an unknown type",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F4:SSL routines:ssl3_read_bytes:unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:855:\n",
+      "code": "ERR_SSL_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F4:SSL routines:ssl3_read_bytes:unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:855:\n",
+      "code": "ERR_SSL_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0000F4:SSL routines:ssl3_read_bytes:unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:855:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "handshake of an unknown kind",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F4:SSL routines:ossl_statem_client_read_transition:unexpected message:../deps/openssl/openssl/ssl/statem/statem_clnt.c:423:\n",
+      "code": "ERR_SSL_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F4:SSL routines:ossl_statem_client_read_transition:unexpected message:../deps/openssl/openssl/ssl/statem/statem_clnt.c:423:\n",
+      "code": "ERR_SSL_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0000F4:SSL routines:ossl_statem_client_read_transition:unexpected message:../deps/openssl/openssl/ssl/statem/statem_clnt.c:423:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "record too long",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000092:SSL routines:tls_validate_record_header:data length too long:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:121:\n",
+      "code": "ERR_SSL_DATA_LENGTH_TOO_LONG"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000092:SSL routines:tls_validate_record_header:data length too long:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:121:\n",
+      "code": "ERR_SSL_DATA_LENGTH_TOO_LONG"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000092:SSL routines:tls_validate_record_header:data length too long:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:121:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "half a record",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Client network socket disconnected before secure TLS connection was established",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "raw": "bad record version",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+      "code": "ERR_SSL_WRONG_VERSION_NUMBER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00010B:SSL routines:tls_validate_record_header:wrong version number:../deps/openssl/openssl/ssl/record/methods/tlsany_meth.c:78:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "server hello of tls 1.1",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+      "code": "ERR_SSL_UNSUPPORTED_PROTOCOL"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+      "code": "ERR_SSL_UNSUPPORTED_PROTOCOL"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "server hello of tls 1.0",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+      "code": "ERR_SSL_UNSUPPORTED_PROTOCOL"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+      "code": "ERR_SSL_UNSUPPORTED_PROTOCOL"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000102:SSL routines:ssl_choose_client_version:unsupported protocol:../deps/openssl/openssl/ssl/statem/statem_lib.c:2407:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "server hello with a cipher nobody offered",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F8:SSL routines:set_client_ciphersuite:unknown cipher returned:../deps/openssl/openssl/ssl/statem/statem_clnt.c:1399:\n",
+      "code": "ERR_SSL_UNKNOWN_CIPHER_RETURNED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0000F8:SSL routines:set_client_ciphersuite:unknown cipher returned:../deps/openssl/openssl/ssl/statem/statem_clnt.c:1399:\n",
+      "code": "ERR_SSL_UNKNOWN_CIPHER_RETURNED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0000F8:SSL routines:set_client_ciphersuite:unknown cipher returned:../deps/openssl/openssl/ssl/statem/statem_clnt.c:1399:\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "warning close notify",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Client network socket disconnected before secure TLS connection was established",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "raw": "warning unrecognized name",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "Client network socket disconnected before secure TLS connection was established",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 0",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0003E8:SSL routines:ssl3_read_bytes:reason(1000):../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 0\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 10",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003F2:SSL routines:ssl3_read_bytes:ssl/tls alert unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 10\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003F2:SSL routines:ssl3_read_bytes:ssl/tls alert unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 10\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_UNEXPECTED_MESSAGE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0003F2:SSL routines:ssl3_read_bytes:ssl/tls alert unexpected message:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 10\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 20",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FC:SSL routines:ssl3_read_bytes:ssl/tls alert bad record mac:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 20\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_BAD_RECORD_MAC"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FC:SSL routines:ssl3_read_bytes:ssl/tls alert bad record mac:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 20\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_BAD_RECORD_MAC"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0003FC:SSL routines:ssl3_read_bytes:ssl/tls alert bad record mac:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 20\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 21",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FD:SSL routines:ssl3_read_bytes:tlsv1 alert decryption failed:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 21\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECRYPTION_FAILED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FD:SSL routines:ssl3_read_bytes:tlsv1 alert decryption failed:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 21\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECRYPTION_FAILED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0003FD:SSL routines:ssl3_read_bytes:tlsv1 alert decryption failed:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 21\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 22",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FE:SSL routines:ssl3_read_bytes:tlsv1 alert record overflow:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 22\n",
+      "code": "ERR_SSL_TLSV1_ALERT_RECORD_OVERFLOW"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A0003FE:SSL routines:ssl3_read_bytes:tlsv1 alert record overflow:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 22\n",
+      "code": "ERR_SSL_TLSV1_ALERT_RECORD_OVERFLOW"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0003FE:SSL routines:ssl3_read_bytes:tlsv1 alert record overflow:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 22\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 30",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000406:SSL routines:ssl3_read_bytes:ssl/tls alert decompression failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 30\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_DECOMPRESSION_FAILURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000406:SSL routines:ssl3_read_bytes:ssl/tls alert decompression failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 30\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_DECOMPRESSION_FAILURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000406:SSL routines:ssl3_read_bytes:ssl/tls alert decompression failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 30\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 40",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 40\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 40\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 40\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 41",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000411:SSL routines:ssl3_read_bytes:ssl/tls alert no certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 41\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_NO_CERTIFICATE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000411:SSL routines:ssl3_read_bytes:ssl/tls alert no certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 41\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_NO_CERTIFICATE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000411:SSL routines:ssl3_read_bytes:ssl/tls alert no certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 41\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 42",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 42\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_BAD_CERTIFICATE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 42\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_BAD_CERTIFICATE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 42\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 43",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000413:SSL routines:ssl3_read_bytes:ssl/tls alert unsupported certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 43\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_UNSUPPORTED_CERTIFICATE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000413:SSL routines:ssl3_read_bytes:ssl/tls alert unsupported certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 43\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_UNSUPPORTED_CERTIFICATE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000413:SSL routines:ssl3_read_bytes:ssl/tls alert unsupported certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 43\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 44",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000414:SSL routines:ssl3_read_bytes:ssl/tls alert certificate revoked:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 44\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_REVOKED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000414:SSL routines:ssl3_read_bytes:ssl/tls alert certificate revoked:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 44\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_REVOKED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000414:SSL routines:ssl3_read_bytes:ssl/tls alert certificate revoked:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 44\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 45",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000415:SSL routines:ssl3_read_bytes:ssl/tls alert certificate expired:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 45\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_EXPIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000415:SSL routines:ssl3_read_bytes:ssl/tls alert certificate expired:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 45\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_EXPIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000415:SSL routines:ssl3_read_bytes:ssl/tls alert certificate expired:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 45\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 46",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000416:SSL routines:ssl3_read_bytes:ssl/tls alert certificate unknown:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 46\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_UNKNOWN"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000416:SSL routines:ssl3_read_bytes:ssl/tls alert certificate unknown:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 46\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_UNKNOWN"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000416:SSL routines:ssl3_read_bytes:ssl/tls alert certificate unknown:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 46\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 47",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000417:SSL routines:ssl3_read_bytes:ssl/tls alert illegal parameter:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 47\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_ILLEGAL_PARAMETER"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000417:SSL routines:ssl3_read_bytes:ssl/tls alert illegal parameter:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 47\n",
+      "code": "ERR_SSL_SSL/TLS_ALERT_ILLEGAL_PARAMETER"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000417:SSL routines:ssl3_read_bytes:ssl/tls alert illegal parameter:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 47\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 48",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 48\n",
+      "code": "ERR_SSL_TLSV1_ALERT_UNKNOWN_CA"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 48\n",
+      "code": "ERR_SSL_TLSV1_ALERT_UNKNOWN_CA"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 48\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 49",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000419:SSL routines:ssl3_read_bytes:tlsv1 alert access denied:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 49\n",
+      "code": "ERR_SSL_TLSV1_ALERT_ACCESS_DENIED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000419:SSL routines:ssl3_read_bytes:tlsv1 alert access denied:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 49\n",
+      "code": "ERR_SSL_TLSV1_ALERT_ACCESS_DENIED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000419:SSL routines:ssl3_read_bytes:tlsv1 alert access denied:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 49\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 50",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00041A:SSL routines:ssl3_read_bytes:tlsv1 alert decode error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 50\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECODE_ERROR"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00041A:SSL routines:ssl3_read_bytes:tlsv1 alert decode error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 50\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECODE_ERROR"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00041A:SSL routines:ssl3_read_bytes:tlsv1 alert decode error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 50\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 51",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00041B:SSL routines:ssl3_read_bytes:tlsv1 alert decrypt error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 51\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECRYPT_ERROR"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00041B:SSL routines:ssl3_read_bytes:tlsv1 alert decrypt error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 51\n",
+      "code": "ERR_SSL_TLSV1_ALERT_DECRYPT_ERROR"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00041B:SSL routines:ssl3_read_bytes:tlsv1 alert decrypt error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 51\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 60",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000424:SSL routines:ssl3_read_bytes:tlsv1 alert export restriction:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 60\n",
+      "code": "ERR_SSL_TLSV1_ALERT_EXPORT_RESTRICTION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000424:SSL routines:ssl3_read_bytes:tlsv1 alert export restriction:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 60\n",
+      "code": "ERR_SSL_TLSV1_ALERT_EXPORT_RESTRICTION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000424:SSL routines:ssl3_read_bytes:tlsv1 alert export restriction:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 60\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 70",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+      "code": "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+      "code": "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 71",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042F:SSL routines:ssl3_read_bytes:tlsv1 alert insufficient security:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 71\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INSUFFICIENT_SECURITY"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042F:SSL routines:ssl3_read_bytes:tlsv1 alert insufficient security:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 71\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INSUFFICIENT_SECURITY"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00042F:SSL routines:ssl3_read_bytes:tlsv1 alert insufficient security:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 71\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 80",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000438:SSL routines:ssl3_read_bytes:tlsv1 alert internal error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 80\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000438:SSL routines:ssl3_read_bytes:tlsv1 alert internal error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 80\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000438:SSL routines:ssl3_read_bytes:tlsv1 alert internal error:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 80\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 86",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00043E:SSL routines:ssl3_read_bytes:tlsv1 alert inappropriate fallback:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 86\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INAPPROPRIATE_FALLBACK"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00043E:SSL routines:ssl3_read_bytes:tlsv1 alert inappropriate fallback:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 86\n",
+      "code": "ERR_SSL_TLSV1_ALERT_INAPPROPRIATE_FALLBACK"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00043E:SSL routines:ssl3_read_bytes:tlsv1 alert inappropriate fallback:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 86\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 90",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000442:SSL routines:ssl3_read_bytes:tlsv1 alert user cancelled:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 90\n",
+      "code": "ERR_SSL_TLSV1_ALERT_USER_CANCELLED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000442:SSL routines:ssl3_read_bytes:tlsv1 alert user cancelled:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 90\n",
+      "code": "ERR_SSL_TLSV1_ALERT_USER_CANCELLED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000442:SSL routines:ssl3_read_bytes:tlsv1 alert user cancelled:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 90\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 100",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00044C:SSL routines:ssl3_read_bytes:tlsv1 alert no renegotiation:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 100\n",
+      "code": "ERR_SSL_TLSV1_ALERT_NO_RENEGOTIATION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00044C:SSL routines:ssl3_read_bytes:tlsv1 alert no renegotiation:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 100\n",
+      "code": "ERR_SSL_TLSV1_ALERT_NO_RENEGOTIATION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00044C:SSL routines:ssl3_read_bytes:tlsv1 alert no renegotiation:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 100\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 109",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000455:SSL routines:ssl3_read_bytes:tlsv13 alert missing extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 109\n",
+      "code": "ERR_SSL_TLSV13_ALERT_MISSING_EXTENSION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000455:SSL routines:ssl3_read_bytes:tlsv13 alert missing extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 109\n",
+      "code": "ERR_SSL_TLSV13_ALERT_MISSING_EXTENSION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000455:SSL routines:ssl3_read_bytes:tlsv13 alert missing extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 109\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 110",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000456:SSL routines:ssl3_read_bytes:tlsv1 unsupported extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 110\n",
+      "code": "ERR_SSL_TLSV1_UNSUPPORTED_EXTENSION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000456:SSL routines:ssl3_read_bytes:tlsv1 unsupported extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 110\n",
+      "code": "ERR_SSL_TLSV1_UNSUPPORTED_EXTENSION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000456:SSL routines:ssl3_read_bytes:tlsv1 unsupported extension:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 110\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 111",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000457:SSL routines:ssl3_read_bytes:tlsv1 certificate unobtainable:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 111\n",
+      "code": "ERR_SSL_TLSV1_CERTIFICATE_UNOBTAINABLE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000457:SSL routines:ssl3_read_bytes:tlsv1 certificate unobtainable:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 111\n",
+      "code": "ERR_SSL_TLSV1_CERTIFICATE_UNOBTAINABLE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000457:SSL routines:ssl3_read_bytes:tlsv1 certificate unobtainable:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 111\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 112",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000458:SSL routines:ssl3_read_bytes:tlsv1 unrecognized name:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 112\n",
+      "code": "ERR_SSL_TLSV1_UNRECOGNIZED_NAME"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000458:SSL routines:ssl3_read_bytes:tlsv1 unrecognized name:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 112\n",
+      "code": "ERR_SSL_TLSV1_UNRECOGNIZED_NAME"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000458:SSL routines:ssl3_read_bytes:tlsv1 unrecognized name:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 112\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 113",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000459:SSL routines:ssl3_read_bytes:tlsv1 bad certificate status response:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 113\n",
+      "code": "ERR_SSL_TLSV1_BAD_CERTIFICATE_STATUS_RESPONSE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000459:SSL routines:ssl3_read_bytes:tlsv1 bad certificate status response:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 113\n",
+      "code": "ERR_SSL_TLSV1_BAD_CERTIFICATE_STATUS_RESPONSE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000459:SSL routines:ssl3_read_bytes:tlsv1 bad certificate status response:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 113\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 114",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045A:SSL routines:ssl3_read_bytes:tlsv1 bad certificate hash value:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 114\n",
+      "code": "ERR_SSL_TLSV1_BAD_CERTIFICATE_HASH_VALUE"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045A:SSL routines:ssl3_read_bytes:tlsv1 bad certificate hash value:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 114\n",
+      "code": "ERR_SSL_TLSV1_BAD_CERTIFICATE_HASH_VALUE"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00045A:SSL routines:ssl3_read_bytes:tlsv1 bad certificate hash value:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 114\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 115",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045B:SSL routines:ssl3_read_bytes:tlsv1 alert unknown psk identity:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 115\n",
+      "code": "ERR_SSL_TLSV1_ALERT_UNKNOWN_PSK_IDENTITY"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045B:SSL routines:ssl3_read_bytes:tlsv1 alert unknown psk identity:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 115\n",
+      "code": "ERR_SSL_TLSV1_ALERT_UNKNOWN_PSK_IDENTITY"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00045B:SSL routines:ssl3_read_bytes:tlsv1 alert unknown psk identity:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 115\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 116",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n",
+      "code": "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n",
+      "code": "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 120",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000460:SSL routines:ssl3_read_bytes:tlsv1 alert no application protocol:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 120\n",
+      "code": "ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000460:SSL routines:ssl3_read_bytes:tlsv1 alert no application protocol:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 120\n",
+      "code": "ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000460:SSL routines:ssl3_read_bytes:tlsv1 alert no application protocol:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 120\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 121",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A000461:SSL routines:ssl3_read_bytes:reason(1121):../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 121\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 200",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0004B0:SSL routines:ssl3_read_bytes:reason(1200):../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 200\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "raw": "fatal alert 255",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "Client network socket disconnected before secure TLS connection was established",
+      "code": "ECONNRESET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A0004E7:SSL routines:ssl3_read_bytes:reason(1255):../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 255\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "server": "tls 1.1 only",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+      "code": "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+      "code": "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "write EPROTO {thread}:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 70\n",
+     "code": "EPROTO"
+    }
+   }
+  },
+  {
+   "server": "h2 only",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000460:SSL routines:ssl3_read_bytes:tlsv1 alert no application protocol:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 120\n",
+      "code": "ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "socket hang up",
+     "code": "ECONNRESET"
+    }
+   }
+  },
+  {
+   "server": "h2 or http/1.1",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   }
+  },
+  {
+   "server": "asks for a certificate",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n",
+      "code": "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "SocketError",
+      "message": "other side closed",
+      "code": "UND_ERR_SOCKET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "{thread}:error:0A00045C:SSL routines:ssl3_read_bytes:tlsv13 alert certificate required:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:918:SSL alert number 116\n",
+     "code": "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED"
+    }
+   }
+  },
+  {
+   "damaged": true,
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "{thread}:error:0A000119:SSL routines:tls_get_more_records:decryption failed or bad record mac:../deps/openssl/openssl/ssl/record/methods/tls_common.c:874:\n",
+      "code": "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "SocketError",
+      "message": "other side closed",
+      "code": "UND_ERR_SOCKET"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "{thread}:error:0A000119:SSL routines:tls_get_more_records:decryption failed or bad record mac:../deps/openssl/openssl/ssl/record/methods/tls_common.c:874:\n",
+     "code": "ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC"
+    }
+   }
+  }
+ ],
+ "unchecked": [
+  {
+   "value": "false",
+   "certificate": "self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "value": "1",
+   "certificate": "self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "value": "",
+   "certificate": "self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "value": "00",
+   "certificate": "self-signed",
+   "fetch": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "pinned": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "Error",
+      "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+      "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+     }
+    }
+   },
+   "request": {
+    "error": {
+     "name": "Error",
+     "message": "self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca",
+     "code": "DEPTH_ZERO_SELF_SIGNED_CERT"
+    }
+   },
+   "warnings": 0
+  },
+  {
+   "value": "0",
+   "certificate": "self-signed",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "self-signed-ca",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "leaf-only",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "expired",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "not-yet-valid",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "wrong-name",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "impostor",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "client-purpose",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  },
+  {
+   "value": "0",
+   "certificate": "good",
+   "fetch": {
+    "status": 200,
+    "body": "ok"
+   },
+   "pinned": {
+    "status": 200,
+    "body": "ok"
+   },
+   "request": {
+    "status": 200,
+    "body": "ok"
+   },
+   "warnings": 1
+  }
+ ],
+ "warnings": [
+  "Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification."
+ ]
+}

@@ -75,13 +75,13 @@ Other seeds (`SB_SEED` with either recorder) replay through `SB_NET_W2_NET_FIXTU
 ## Differences and what is not ported
 
 - TLS offers no `h2`.
-- `NODE_TLS_REJECT_UNAUTHORIZED=0` is not honoured.
+- `NODE_TLS_REJECT_UNAUTHORIZED=0`: honoured since W12-NET1 (RECORD-W12-NET1.md).
 - `data:` and `blob:` URLs are not fetched.
 - A body nobody holds gives its permit back when it is dropped, not when a collector finds it.
 - Node's route (`setGlobalProxyFromEnv`) is the only installer; the npm undici route of older Node
   (`new EnvHttpProxyAgent`, which refuses `socks5://`) is not ported. `ProxyInstaller` is the
   seam, and whether fetch now reads the route is the installer's answer.
-- TLS error texts are approximated.
+- TLS error texts and codes follow Node since W12-NET1 (RECORD-W12-NET1.md).
 - A broken compressed body fails with the text of Node's zlib, brotli or zstd, but a fault inside a
   deflate stream always says `invalid block type`, whichever fault it is.
 - When a proxy hangs up right after its 200, the agent says `Client network socket disconnected

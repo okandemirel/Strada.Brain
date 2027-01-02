@@ -12,9 +12,10 @@ use sb_security::security::browser_security::{
 };
 
 use crate::net::body::Body;
-use crate::net::fetch::{Client, Fetch, RequestInit, TlsTrust};
+use crate::net::fetch::{Client, Fetch, RequestInit};
 use crate::net::headers::Headers;
 use crate::net::thrown::Thrown;
+use crate::net::tls::TlsTrust;
 
 struct Agent(Client);
 

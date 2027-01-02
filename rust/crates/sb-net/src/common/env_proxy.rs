@@ -628,7 +628,8 @@ impl EnvProxyAgent {
                 }
                 conn
             };
-            let io = connect::tls(conn, &host, config).await?.io;
+            // The agent carries `https.request`s.
+            let io = connect::tls_of_request(conn, &host, config).await?.io;
             Ok(Rc::new(RefCell::new(io)))
         })
     }

@@ -2216,7 +2216,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
- "webpki-roots",
 ]
 
 [[package]]
@@ -2567,9 +2566,11 @@ dependencies = [
  "sb-rt",
  "sb-security",
  "thiserror",
+ "time",
  "tokio",
  "tokio-rustls",
  "webpki-roots",
+ "x509-parser",
  "zlib-rs",
  "zstd",
 ]

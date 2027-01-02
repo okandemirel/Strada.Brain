@@ -71,9 +71,17 @@ pub(super) async fn connect(url: String) -> Result<Socket, ConnectError> {
     tcp.set_nodelay(true)?;
     let stream: Box<dyn Io> = if parsed.scheme() == "wss" {
         let config = client_config().map_err(|e| other(e.message))?;
-        let name = rustls_pki_types::ServerName::try_from(host).map_err(other)?;
+        let name = rustls_pki_types::ServerName::try_from(host.clone()).map_err(other)?;
         let connector = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config));
-        Box::new(connector.connect(name, tcp).await?)
+        // `ws` fails as its `https.request` does.
+        let tls =
+            connector.connect(name, tcp).await.map_err(
+                |error| match sb_net::net::request_fault(&error, &host, true) {
+                    Some((message, _)) => ConnectError::Other(message),
+                    None => ConnectError::Io(error),
+                },
+            )?;
+        Box::new(tls)
     } else {
         Box::new(tcp)
     };

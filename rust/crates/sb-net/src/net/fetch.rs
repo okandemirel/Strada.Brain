@@ -26,7 +26,7 @@ use crate::net::socks;
 use crate::net::thrown::{ErrorInfo, Thrown};
 use crate::net::url::Parts;
 
-pub use crate::net::connect::TlsTrust;
+use crate::net::tls::{self, TlsTrust};
 
 /// The second argument of `fetch`.
 #[derive(Clone, Default)]
@@ -473,10 +473,7 @@ impl Client {
 
     /// `new Agent({ connect: { ca } })`: trusts the certificates of `pem` alone.
     pub fn agent_with_ca(pem: &[u8]) -> Self {
-        Self::new(
-            Kind::Agent(connect::pem_certificates(pem)),
-            TlsTrust::default(),
-        )
+        Self::new(Kind::Agent(tls::pem_certificates(pem)), TlsTrust::default())
     }
 
     /// `agent.close()` of [`Client::agent_with_ca`].
@@ -522,7 +519,7 @@ impl Client {
             return Ok(config.clone());
         }
         let config = match &self.0.kind {
-            Kind::Agent(ca) => connect::own_roots_config(ca)?,
+            Kind::Agent(ca) => tls::own_roots_config(ca)?,
             _ => self.0.trust.config()?,
         };
         *self.0.tls.borrow_mut() = Some(config.clone());

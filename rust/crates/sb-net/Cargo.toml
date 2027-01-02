@@ -29,11 +29,13 @@ rustls-pki-types = { version = "1", features = ["std"] }
 tokio = { workspace = true, features = ["io-util", "net", "rt", "time"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 webpki-roots = "1"
+x509-parser = "0.18"
 zstd = "0.13"
 
 [dev-dependencies]
 sb-net = { path = ".", features = ["test-hooks"] }
 rcgen = "0.14"
+time = "0.3"
 sb-replay.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "time"] }
 

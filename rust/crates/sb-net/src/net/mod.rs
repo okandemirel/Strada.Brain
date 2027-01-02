@@ -10,11 +10,13 @@ pub(crate) mod http1;
 mod pinned;
 mod socks;
 mod thrown;
+mod tls;
 pub(crate) mod url;
 
 pub use body::{Body, BodyStream, Response};
 pub use connect::IoStream;
-pub use fetch::{Client, Fetch, RequestInit, TlsTrust};
+pub use fetch::{Client, Fetch, RequestInit};
 pub use headers::{Headers, byte_string};
 pub use pinned::SocketTransport;
 pub use thrown::{ErrorInfo, QuotaExhaustedError, Thrown};
+pub use tls::{TlsTrust, node_client_config, request_fault};

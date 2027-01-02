@@ -3,8 +3,6 @@
 
 use std::fmt;
 
-use rustls_pki_types::CertificateDer;
-use rustls_pki_types::pem::PemObject;
 use sb_contracts::AppError;
 use sb_js::json::{self, Object, Value};
 use sb_rt::{AbortReason, AbortSignal, abortable, set_timeout};
@@ -180,25 +178,6 @@ pub struct HttpBotApi {
     client: reqwest::Client,
 }
 
-fn tls() -> Result<rustls::ClientConfig, AppError> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    // Node trusts these besides its own.
-    let extra = sb_log::runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
-        .filter(|path| !path.is_empty())
-        .and_then(|path| CertificateDer::pem_file_iter(path).ok());
-    for certificate in extra.into_iter().flatten().flatten() {
-        // One that cannot be a root is passed over.
-        let _ = roots.add(certificate);
-    }
-    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    Ok(rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .map_err(|e| AppError::new(e.to_string()))?
-        .with_root_certificates(roots)
-        .with_no_client_auth())
-}
-
 /// The body of an answer, as node-fetch reads it: one that breaks off is an error if it was
 /// chunked, and otherwise never ends.
 async fn read_body(response: reqwest::Response, url: &str) -> Result<Vec<u8>, ApiError> {
@@ -216,7 +195,7 @@ async fn read_body(response: reqwest::Response, url: &str) -> Result<Vec<u8>, Ap
 impl HttpBotApi {
     pub fn new(token: impl Into<String>, root: impl Into<String>) -> Result<Self, AppError> {
         let client = reqwest::Client::builder()
-            .tls_backend_preconfigured(tls()?)
+            .tls_backend_preconfigured(sb_net::net::node_client_config(&[]).map_err(AppError::new)?)
             .no_proxy()
             // What node-fetch follows.
             .redirect(reqwest::redirect::Policy::limited(20))

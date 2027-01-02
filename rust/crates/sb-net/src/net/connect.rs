@@ -1,19 +1,12 @@
 //! Sockets: the lookup, the connection to an address, TLS and the CONNECT tunnel.
 
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::client::{WebPkiServerVerifier, verify_server_name};
-use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
-use rustls::server::ParsedCertificate;
-use rustls::{DigitallySignedStruct, SignatureScheme};
-use rustls_pki_types::UnixTime;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
-use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, ServerName};
+use rustls::pki_types::ServerName;
 use sb_js::json::Value;
 use sb_rt::{AbortController, AbortReason, abortable, set_timeout, start};
 use sb_security::security::browser_security::{
@@ -25,6 +18,9 @@ use tokio_rustls::TlsConnector;
 
 use crate::net::http1::{Dialect, read_head};
 use crate::net::thrown::{ErrorInfo, Thrown};
+use crate::net::tls::{
+    Head, Sniffed, disconnected_before_tls, request_error, tls_error, warn_if_unchecked,
+};
 
 pub trait IoStream: AsyncRead + AsyncWrite + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Unpin> IoStream for T {}
@@ -176,7 +172,7 @@ pub(crate) fn socket_error(error: io::Error) -> Thrown {
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<rustls::Error>())
     {
-        return tls_error(tls, "");
+        return tls_error(tls, "", &Head::default());
     }
     match error.kind() {
         io::ErrorKind::UnexpectedEof => other_side_closed(),
@@ -192,218 +188,45 @@ pub(crate) fn socket_error(error: io::Error) -> Thrown {
     }
 }
 
-/// Node's error for a certificate it refuses.
-fn tls_error(error: &rustls::Error, host: &str) -> Thrown {
-    use rustls::CertificateError as Cert;
-    let (message, code) = match error {
-        rustls::Error::InvalidCertificate(certificate) => match certificate {
-            Cert::Expired | Cert::ExpiredContext { .. } => {
-                ("certificate has expired".to_owned(), "CERT_HAS_EXPIRED")
-            }
-            Cert::NotValidYet | Cert::NotValidYetContext { .. } => (
-                "certificate is not yet valid".to_owned(),
-                "CERT_NOT_YET_VALID",
-            ),
-            Cert::NotValidForName => altname(host, &[]),
-            Cert::NotValidForNameContext { presented, .. } => altname(host, presented),
-            _ => (
-                "unable to verify the first certificate".to_owned(),
-                "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-            ),
-        },
-        other => (other.to_string(), "ERR_SSL_WRONG_VERSION_NUMBER"),
-    };
-    Thrown::coded("Error", message, code)
-}
-
-fn altname(host: &str, presented: &[String]) -> (String, &'static str) {
-    // rustls names them `DnsName("x")` and `IpAddress(y)`.
-    let node = |name: &String| {
-        let dns = name
-            .strip_prefix("DnsName(\"")
-            .and_then(|n| n.strip_suffix("\")"));
-        let ip = name
-            .strip_prefix("IpAddress(")
-            .and_then(|n| n.strip_suffix(')'));
-        match (dns, ip) {
-            (Some(dns), _) => format!("DNS:{dns}"),
-            (_, Some(ip)) => format!("IP Address:{ip}"),
-            _ => name.clone(),
-        }
-    };
-    let names = presented.iter().map(node).collect::<Vec<_>>().join(", ");
-    (
-        format!(
-            "Hostname/IP does not match certificate's altnames: Host: {host}. is not in the \
-             cert's altnames: {names}"
-        ),
-        "ERR_TLS_CERT_ALTNAME_INVALID",
-    )
-}
-
-/// The roots a server's certificate is checked against.
-#[derive(Clone, Default)]
-pub struct TlsTrust {
-    /// Trusted besides Mozilla's roots and `NODE_EXTRA_CA_CERTS`.
-    pub extra_roots: Vec<CertificateDer<'static>>,
-}
-
-impl TlsTrust {
-    pub(crate) fn config(&self) -> Result<Arc<rustls::ClientConfig>, Thrown> {
-        let mut roots = rustls::RootCertStore::empty();
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let from_environment = sb_log::runtime_paths::startup_env_var_os("NODE_EXTRA_CA_CERTS")
-            .filter(|path| !path.is_empty())
-            .and_then(|path| CertificateDer::pem_file_iter(path).ok())
-            .into_iter()
-            .flatten()
-            .flatten();
-        roots.add_parsable_certificates(from_environment.chain(self.extra_roots.iter().cloned()));
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let mut config = rustls::ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .map_err(|e| Thrown::error(e.to_string()))?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-        config.alpn_protocols = vec![b"http/1.1".to_vec()];
-        Ok(Arc::new(config))
-    }
-}
-
-/// `new Agent({ connect: { ca } })`: `ca` is all that is trusted.
-pub(crate) fn own_roots_config(
-    ca: &[CertificateDer<'static>],
-) -> Result<Arc<rustls::ClientConfig>, Thrown> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.add_parsable_certificates(ca.iter().cloned());
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let chain = if roots.is_empty() {
-        None
-    } else {
-        Some(
-            WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
-                .build()
-                .map_err(|e| Thrown::error(e.to_string()))?,
-        )
-    };
-    let mut config = rustls::ClientConfig::builder_with_provider(provider.clone())
-        .with_safe_default_protocol_versions()
-        .map_err(|e| Thrown::error(e.to_string()))?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(OwnRoots {
-            chain,
-            pinned: ca.to_vec(),
-            provider,
-        }))
-        .with_no_client_auth();
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    Ok(Arc::new(config))
-}
-
-/// Trust in the given certificates alone. OpenSSL also takes a server whose own certificate is
-/// one of them, even one marked as an authority, which webpki refuses.
-#[derive(Debug)]
-struct OwnRoots {
-    chain: Option<Arc<WebPkiServerVerifier>>,
-    pinned: Vec<CertificateDer<'static>>,
-    provider: Arc<CryptoProvider>,
-}
-
-impl ServerCertVerifier for OwnRoots {
-    fn verify_server_cert(
-        &self,
-        end_entity: &CertificateDer<'_>,
-        intermediates: &[CertificateDer<'_>],
-        server_name: &ServerName<'_>,
-        ocsp_response: &[u8],
-        now: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        let pinned = self.pinned.iter().any(|c| c == end_entity);
-        let outcome = match &self.chain {
-            Some(chain) => {
-                chain.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
-            }
-            None => Err(rustls::Error::InvalidCertificate(
-                rustls::CertificateError::UnknownIssuer,
-            )),
-        };
-        match outcome {
-            // webpki looks at the validity period before it objects to the authority mark.
-            Err(rustls::Error::InvalidCertificate(rustls::CertificateError::Other(_)))
-                if pinned =>
-            {
-                let parsed = ParsedCertificate::try_from(end_entity)?;
-                verify_server_name(&parsed, server_name)?;
-                Ok(ServerCertVerified::assertion())
-            }
-            other => other,
-        }
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
-}
-
-/// The certificates of a PEM text; what is not one is passed over.
-pub(crate) fn pem_certificates(pem: &[u8]) -> Vec<CertificateDer<'static>> {
-    CertificateDer::pem_slice_iter(pem).flatten().collect()
-}
-
 /// TLS over an open connection, checked against `host`.
 pub(crate) async fn tls(
     conn: Conn,
     host: &str,
     config: Arc<rustls::ClientConfig>,
 ) -> Result<Conn, Thrown> {
+    handshake(conn, host, config, tls_error).await
+}
+
+/// [`tls`] for an `https.request`, which words a failed handshake its own way.
+pub(crate) async fn tls_of_request(
+    conn: Conn,
+    host: &str,
+    config: Arc<rustls::ClientConfig>,
+) -> Result<Conn, Thrown> {
+    handshake(conn, host, config, request_error).await
+}
+
+async fn handshake(
+    conn: Conn,
+    host: &str,
+    config: Arc<rustls::ClientConfig>,
+    failed: fn(&rustls::Error, &str, &Head) -> Thrown,
+) -> Result<Conn, Thrown> {
     let name = ServerName::try_from(host.to_owned())
         .map_err(|_| Thrown::coded("Error", "Invalid server name", "ERR_INVALID_ARG_VALUE"))?;
+    warn_if_unchecked();
+    let head = Head::default();
     let stream = TlsConnector::from(config)
-        .connect(name, conn.io)
+        .connect(name, Sniffed::new(conn.io, head.clone()))
         .await
         .map_err(|error| {
             match error
                 .get_ref()
                 .and_then(|inner| inner.downcast_ref::<rustls::Error>())
             {
-                Some(tls) => tls_error(tls, host),
+                Some(tls) => failed(tls, host, &head),
                 None if error.kind() != io::ErrorKind::UnexpectedEof => socket_error(error),
-                None => Thrown::coded(
-                    "Error",
-                    "Client network socket disconnected before secure TLS connection was \
-                     established",
-                    "ECONNRESET",
-                ),
+                None => disconnected_before_tls(),
             }
         })?;
     Ok(Conn::new(stream))
