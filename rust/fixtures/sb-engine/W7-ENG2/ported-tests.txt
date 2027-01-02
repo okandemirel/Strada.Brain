@@ -15,8 +15,8 @@ an ownerless call inside a run's scope debits no run, is not logged unscoped, an
 a run-billed call with no run's Budget in scope says so	ported_eng2::the_direct_call_ledger_debits_a_call_its_run_pays_for_and_only_that
 only the two funnels and the shared recorder they call write the metrics and rate-limiter token counters	ported_eng2::only_the_two_funnels_and_the_shared_recorder_write_the_token_counters
 the shared recorder is imported by accounting.ts alone and called once, by the funnel that debits first	ported_eng2::the_shared_recorder_is_imported_by_accounting_alone_and_called_once
-every place that creates a run Budget is pinned with the scope or parent link its spend arrives through	left: reads the Budget producers (delegation manager, orchestrator), not on the base
-a new caller fails until it names the scope its call is debited in	left: reads the funnel callers across the orchestrator, not on the base
+every place that creates a run Budget is pinned with the scope or parent link its spend arrives through	sb-orchestrate ported_run_budget_producers::every_place_that_creates_a_run_budget_is_pinned_with_the_scope_or_parent_link_its_spend_arrives_through
+a new caller fails until it names the scope its call is debited in	sb-orchestrate ported_funnel_callers::a_new_caller_fails_until_it_names_the_scope_its_call_is_debited_in
 
 # src/agent-core/engine/auxiliary-usage.test.ts
 a -free reviewer costs nothing and does not trip the dollar budget	ported_eng2::a_free_reviewer_costs_nothing_and_does_not_trip_the_dollar_budget
