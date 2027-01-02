@@ -20,7 +20,7 @@ pub trait Screen {
     fn line(&mut self, line: String, answers: bool);
     /// `rl.close()` by a key or by the end of the input.
     fn close(&mut self);
-    /// Ctrl+Z: give the terminal back, stop the process, take it again when it goes on.
+    /// Ctrl+Z: give the terminal back and stop the process. Going on is the terminal's part.
     fn suspend(&mut self);
 }
 
@@ -113,6 +113,10 @@ fn width(c: char) -> usize {
     if c.is_ascii() {
         return usize::from(c >= ' ');
     }
+    // Notes that NFC takes apart into a head, a stem and flags.
+    if matches!(c, '\u{1d15e}'..='\u{1d164}' | '\u{1d1bb}'..='\u{1d1c0}') {
+        return 2;
+    }
     let east = CodePointMapData::<EastAsianWidth>::new().get(c);
     if east == EastAsianWidth::Fullwidth || east == EastAsianWidth::Wide {
         return 2;
@@ -132,22 +136,72 @@ fn width(c: char) -> usize {
     usize::from(c == '\u{ad}' || !(zero || CodePointSetData::new::<EmojiModifier>().contains(c)))
 }
 
-/// `stripVTControlCharacters`, for the colour and cursor codes a prompt can hold.
-fn strip_controls(text: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
-    let mut text = text.peekable();
-    std::iter::from_fn(move || {
-        loop {
-            let c = text.next()?;
-            if c != ESC || text.next_if_eq(&'[').is_none() {
-                return Some(c);
+/// The length of the control sequence that `text` starts with: the regular expression `ansi` of
+/// `internal/util/inspect`, tried in its order.
+fn control_length(text: &[char]) -> Option<usize> {
+    let at = |i: usize| text.get(i).copied();
+    let digits = |from: usize| {
+        let rest = text.iter().skip(from).take(4);
+        rest.take_while(|c| c.is_ascii_digit()).count()
+    };
+    let last = |i: usize| {
+        at(i)
+            .is_some_and(|c| {
+                matches!(c, '0'..='9' | 'A'..='P' | 'R'..='T' | 'Z' | 'c' | 'f'..='n')
+                    || matches!(c, 'q'..='u' | 'y' | '=' | '>' | '<' | '~')
+            })
+            .then_some(i + 1)
+    };
+    if !matches!(at(0), Some(ESC | '\u{9b}')) {
+        return None;
+    }
+    if at(0) == Some(ESC) && at(1) == Some(']') {
+        for i in 2..text.len() {
+            match at(i) {
+                Some('\x07' | '\u{9c}') => return Some(i + 1),
+                Some(ESC) if at(i + 1) == Some('\\') => return Some(i + 2),
+                _ => {}
             }
-            for c in text.by_ref() {
-                if ('\x40'..='\x7e').contains(&c) {
-                    break;
+        }
+    }
+    let marks = run_of(text.iter().skip(1).copied(), |c| "[]()#;?".contains(c));
+    for start in (1..=marks + 1).rev() {
+        for first in (1..=digits(start)).rev() {
+            // Where each further `[;:]\d{0,4}` may begin; the last of them gives way first.
+            let mut groups = vec![start + first];
+            while let Some(&group) = groups.last()
+                && matches!(at(group), Some(';' | ':'))
+            {
+                groups.push(group + 1 + digits(group + 1));
+            }
+            while let Some(end) = groups.pop() {
+                let from = groups.last().map_or(end, |group| group + 1);
+                if let Some(found) = (from..=end).rev().find_map(last) {
+                    return Some(found);
                 }
             }
         }
-    })
+        if let Some(found) = last(start) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// `stripVTControlCharacters`.
+fn strip_controls(text: impl Iterator<Item = char>) -> Vec<char> {
+    let text: Vec<char> = text.collect();
+    let mut rest = text.as_slice();
+    let mut kept = Vec::with_capacity(rest.len());
+    while let Some((&c, after)) = rest.split_first() {
+        if let Some(length) = control_length(rest) {
+            rest = rest.get(length..).unwrap_or_default();
+        } else {
+            kept.push(c);
+            rest = after;
+        }
+    }
+    kept
 }
 
 /// A position on the screen, relative to where the prompt starts.
@@ -235,6 +289,11 @@ impl Editor {
         self.closed
     }
 
+    /// Whether a question waits for its line.
+    pub fn asking(&self) -> bool {
+        self.asking
+    }
+
     /// The interface was closed by the program.
     pub fn shut(&mut self) {
         self.closed = true;
@@ -252,7 +311,7 @@ impl Editor {
         }
     }
 
-    /// `output.on('resize')`.
+    /// `output.on('resize')`, and what is drawn when a stopped process goes on.
     pub fn resize(&mut self, screen: &mut dyn Screen) {
         if !self.closed {
             self.refresh(screen);
@@ -415,7 +474,6 @@ impl Editor {
             (_, Some('z')) => {
                 if !cfg!(windows) {
                     screen.suspend();
-                    self.refresh(screen);
                 }
             }
             (_, Some('w')) | ("backspace", _) => self.delete_word_left(screen),
