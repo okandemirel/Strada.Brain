@@ -166,8 +166,8 @@ a worker verdict-stop renders its terminal text in the user's PROFILE language, 
 GAP4 (verdict-stop fallback): a worker that STOPS on a verdict returns the reason text, NOT a false 'Task completed.'	ported_integration::gap4_a_verdict_stop_hands_its_reason_to_the_final_text
 GAP4 (happy-path verbatim): a clean end_turn completion still returns the real visible answer	ported_integration::gap4_a_clean_end_turn_returns_the_answer
 F (P-E): workspaceLease scopes the V2 tool turn to the worktree (isolation — the flip prerequisite)	ported_integration::f_the_workspace_lease_reaches_the_prologue
-USERID (flip trio catch): the interactive tool turn threads the run's userId into executeOptions (v1 parity @ :6350)	left (W7-ENG2): userId into executeOptions
-USERID (worker parity): the worker tool turn does NOT thread userId (v1 background parity @ :4642)	left (W7-ENG2): userId into executeOptions
+USERID (flip trio catch): the interactive tool turn threads the run's userId into executeOptions (v1 parity @ :6350)	sb-engine ported_eng2_integration::userid_the_interactive_tool_turn_threads_the_runs_user_id (W7-ENG2)
+USERID (worker parity): the worker tool turn does NOT thread userId (v1 background parity @ :4642)	sb-engine ported_eng2_integration::userid_the_worker_tool_turn_does_not_thread_the_user_id (W7-ENG2)
 CANCEL (P1): a mid-run external /cancel is a BENIGN cancel — no health failure, not a COMPLETE metric	ported_integration::cancel_a_mid_run_cancel_is_benign
 HEALTH: a background run recovering from F,F,S,F,S is not blocked by the sliding-window rate	ported_integration::health_a_recovering_background_run_is_not_blocked
 HEALTH: the port's success path resets the backoff the ledger replays	left (W7-ENG2): recordHealthSuccess of the real port

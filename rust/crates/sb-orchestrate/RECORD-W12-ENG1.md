@@ -1,1 +1,33 @@
 - Start: Sat Jan  2 11:42:14 UTC 2027
+
+# W12-ENG1: the missing engine cases
+
+No product code changed: every item ends as a test added (or, for F277.3, a test repaired).
+No recording and no new case showed a difference between the original and the port.
+
+## Items
+
+Test files are under `rust/crates/`. Each new test was seen to fail with the guarded code broken
+(the break then undone).
+
+| Id | Ended | Proof |
+| --- | --- | --- |
+| F3.27, F89.6 | test added | `sb-orchestrate/tests/ported_consensus_seats.rs`, 18 cases over the real `ProviderManager`; rows `sb-providers/W3-PRV2` 164-181 |
+| F3.29, F233.1, W7-ENG1.7 | test added | `sb-orchestrate/tests/ported_recovery_delegation.rs`: metric row is a subtask of the looping run; a cancel stops the delegate. Real `DelegationManager` and metrics storage. Rows `sb-turn/W7-TURN2`, `sb-orchestrate/W8-AG2` |
+| F199.2 | test added | LRN-20b and r12 #9: `sb-orchestrate/tests/ported_run_learning_stage.rs`; the three step-DAG cases: `sb-app/tests/w12_eng1_step_graph.rs`; debit tripwire, second half: `sb-orchestrate/tests/ported_funnel_callers.rs` |
+| F212.5, W10-WEB1.5, W7-ENG1.10 | test added | `sb-app/tests/w12_eng1_step_graph.rs`, three cases with the real decomposer; rows `sb-engine/W7-ENG1`, `sb-web/W10-WEB2` |
+| F233.5 | test added | `sb-orchestrate/tests/ported_funnel_callers.rs`; rows `sb-engine/W7-ENG2` |
+| F192.4 | test added / already closed | metric rows: the recovery cases above. `executeOptions`: already in `sb-engine/tests/ported_eng2_integration.rs` (rows `W7-ENG2`; the stale "left" rows of `W7-ENG1` and `W7-TURN2` now name it). "no playable level exists": `sb-turn` `w7t2_end_turn_not_delivered::lists_every_condition_when_more_than_one_is_outstanding` holds the case; the text in the original is its mocked guard's, and the report joins whatever the guard says (`sb-verify/src/agents/not_delivered_report.rs:18`) |
+| F227.3 | test added | `fixtures/sb-orchestrate/W12-ENG1/record-supervisor-picks.ts`, 608 cases (`assignNodes` with the real selector, budget slices, `startDeadline`/`whileAskingAPerson`, `stopAfterDeadline`), replayed by `sb-orchestrate/tests/replay_supervisor_picks.rs`. A node's own time budget over a drawn turn pace is in the `dispatch` runs of `W8-SUP1` |
+| F277.3 | test repaired | The wait is the write judge's real `git rev-parse` (`sb-verify/src/agents/write_judge.rs`, `git_keeps`): a child process the virtual clock does not see. `ported_delegation_chat_confirmation.rs` now runs on the real clock up to the question and in virtual time from it. Under 8 busy loops: 105 of 200 runs failed fully virtual, 0 of 300 now |
+| F277.4 | test added | `record-delegation-cancel.ts`, 8 cases (cancel and shutdown at the orchestrator's dispose and in the grace wait), replayed by `replay_delegation.rs::cancels_at_dispose_and_in_the_grace_wait_end_as_the_original_s_did` |
+| F3.28 | test added | `sb-daemon/tests/w12_eng1_deploy_stopped.rs`; rows `sb-cli/W10-CLI1` |
+
+## Where a ported case differs in setup from its original
+
+- The consensus cases live in `sb-orchestrate` (the item suggested `sb-engine`), to use the
+  supervisor support already there. An unbuildable seat is a Claude keyed only as `anthropic`:
+  a manager does not list an OpenAI seat it cannot build.
+- The recovery cases do not spy on the delegation phase; they read the metric row and the run.
+- `W8-DEL1/world.ts` gained two things for the new recorder: an exported `seam` and an answer
+  that does not hear its abort (`deaf`). Its own recordings are unchanged.

@@ -463,7 +463,10 @@ fn deadline(input: &Value) -> Value {
 }
 
 fn stop(input: &Value) -> Value {
-    let passes: Vec<bool> = list(input).iter().map(|v| *v == Value::Bool(true)).collect();
+    let passes: Vec<bool> = list(input)
+        .iter()
+        .map(|v| *v == Value::Bool(true))
+        .collect();
     let out: Rc<RefCell<Value>> = Rc::new(RefCell::new(Value::Null));
     let kept = out.clone();
     sb_rt::run(async move {

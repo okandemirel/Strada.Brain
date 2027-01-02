@@ -161,8 +161,8 @@ hands the run's signal and parent-run scope to the tool	left: drives a whole tur
 # src/agents/orchestrator-supervisor-run-budget.test.ts
 the plan's tokens and cost leave the run budget before the first node's slice is carved	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
 a plan on an unpriced provider counts its tokens and leaves the cost ceiling where it was	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
-the grounding call on an image is debited from the same run budget, before the nodes are carved	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
-the capability triage a run bills through the direct-call ledger is debited before the nodes are carved	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
+the grounding call on an image is debited from the same run budget, before the nodes are carved	sb-orchestrate ported_supervisor_run_budget::the_grounding_call_on_an_image_is_debited_from_the_same_run_budget_before_the_nodes_are_carved
+the capability triage a run bills through the direct-call ledger is debited before the nodes are carved	sb-orchestrate ported_supervisor_run_budget::the_capability_triage_a_run_bills_through_the_direct_call_ledger_is_debited_before_the_nodes_are_carved
 admission inside another run's scope spends its own budget, not that run's	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
 a declined admission keeps its grounding spend out of every run's Budget, the run it ran in included	left: needs SupervisorBrain, which this crate does not depend on, and the engine's accounting
 
