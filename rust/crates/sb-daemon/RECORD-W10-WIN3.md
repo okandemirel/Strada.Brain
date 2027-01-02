@@ -20,12 +20,15 @@ Paths: TypeScript under `src/`, Rust under `rust/crates/`.
 | campaign/campaign-manager.ts:11308-11384 (containment, discovery) | gdd_repository.rs, delivery/gdd.rs | repaired: segments split on `\`, `~/` reads `USERPROFILE` | W9-CAM2 modules and manager |
 | campaign git probes, fingerprint | git_run.rs, fingerprint.rs | `git` looked for in the call's folder first; links read as made; file times round as Node's | tests_win3 |
 | core/runtime-unity-project.ts, runtime-lock.ts, process-start-time.ts | sb-app runtime inspection | ported by W10-UPD1 | updater replays |
+| campaign/playthrough-verdict.ts:31-33 (`path.join` constants) | sb-acceptance/src/campaign/playthrough_verdict.rs | repaired: `\` on Windows | W9-CAM4 part3 |
+| gateway/daemon.ts `nameAsTheApp` (from the base, Unix only there) | sb-app/src/main.rs | not called: Windows' listing of running runtimes finds none by command line | preset replay |
 | scripts/native-binary.mjs `handOff` (the port's own) | same file | the win32 refusal is gone; the waiting Node also holds through Ctrl+Break | w10_pkg1_install |
 
 ## Recorded on Windows
 
 `rust/ci/record-windows.mjs` records the original for the preset, shell-command, task,
-delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
+delegation, campaign, updater, command-line, start-up, setup-wizard, logger, exit-code and
+link-copy fixtures of these crates;
 `<name>.windows.json` lies beside a fixture where the answers differ.
 
 ## Changed outside these crates
@@ -34,6 +37,8 @@ delegation, campaign, updater, exit-code and link-copy fixtures of these crates;
 - `sb-replay/node/record.mjs`: hands the `sh` shim's path to the recorders.
 - `sb-log/src/logger/mod.rs`: a log line ends with `\r\n` on Windows, on the console and in the
   file, as winston's `os.EOL`; `tests/common/mod.rs` there reads the Windows recording.
+  `logger/file.rs`: on Windows the log's folder is named with `\`, as Node resolves it.
+- `sb-acceptance/src/campaign/playthrough_verdict.rs`: the two verdict paths, as above.
 - `sb-retrieval/src/vault/watcher/native.rs` (another unit's crate): on Windows the target of a
   followed link is not watched. The original reports no change to it
   (`sb-app/W10-BOOT1/check.windows.json`), and the file trigger runs over this watcher.
