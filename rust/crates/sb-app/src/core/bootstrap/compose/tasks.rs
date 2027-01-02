@@ -295,7 +295,7 @@ pub async fn compose_tasks(
         .daemon_event_bus
         .clone()
         .unwrap_or_else(sb_contracts::core::event_bus::typed_event_bus);
-    let env = host.env.clone();
+    let env = host.process_env();
     let budget = Rc::new(UnifiedBudgetManager::new(
         Rc::new(BudgetDaemonStorage(daemon_storage.clone())),
         Rc::new(BudgetBus(events)),

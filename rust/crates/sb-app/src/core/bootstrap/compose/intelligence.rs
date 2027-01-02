@@ -82,7 +82,7 @@ pub async fn compose_run_dependencies(
                 .clone()
                 .map(|memory| memory as Rc<dyn SessionMemory>),
             providers: phase.provider_init.manager.clone(),
-            env: (*host.env).clone(),
+            env: host.process_env(),
             module_dir: host.module_dir.clone(),
         },
         &Default::default(),
@@ -164,7 +164,7 @@ pub async fn compose_run_dependencies(
         &Default::default(),
     );
 
-    let agent_core = resolve_agent_core(&host.env, &phase.tool_registry, logger)?;
+    let agent_core = resolve_agent_core(&host.process_env(), &phase.tool_registry, logger)?;
 
     let learning = &phase.learning;
     let deps = SharedOrchestratorDeps {

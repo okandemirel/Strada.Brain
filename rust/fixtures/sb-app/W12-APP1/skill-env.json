@@ -1,0 +1,3 @@
+{"unit":"sb-app/W12-APP1/skill-env","cases":[
+{"name":"a skill names a flag set that does not exist","op":"start","in":{"channel":"cli"},"ok":{"code":1,"error":"Unknown agent-core flag set id \"invented-set\" (set via AGENT_CORE_FLAG_SET). Legal set ids: v2-all-routes+full-control-plane, v2-all+scoring+capability, v2-all+scoring+capability+streaming."}}
+]}

@@ -230,10 +230,10 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         db: db.clone(),
     });
 
-    let updater_env = env.clone();
+    let updater_env = skill_env.clone();
     let updater_dir = module_dir.clone();
     let machine = Rc::new(move || crate::core::auto_updater::Machine {
-        env: updater_env.clone(),
+        env: updater_env.entries().into_iter().collect(),
         host: env_host.clone(),
         pid: f64::from(std::process::id()),
         module_dir: updater_dir.clone(),

@@ -84,6 +84,7 @@ fn the_platform_objects_read_the_launchers_environment() {
         let mut set = options(&root);
         set.env
             .insert("STT_MODE".to_owned(), "Invented-Mode".to_owned());
+        set.skill_env.set("STT_MODE", "Invented-Mode");
         let host = product_host(set).unwrap();
         assert_eq!(host.audio.engine.stt_mode(), "invented-mode");
         let launchers = [

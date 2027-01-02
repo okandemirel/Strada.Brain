@@ -528,7 +528,7 @@ pub async fn compose_runtime(
             pending: registered.is_empty().then_some(true),
         }),
         startup_notices: phase.startup_notices.clone(),
-        env: (*host.env).clone(),
+        env: host.process_env(),
         module_dir: host.module_dir.clone(),
     };
     let boot_report = started(async move { finalize_channel_startup_stage(params).await }).await?;

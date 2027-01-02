@@ -186,7 +186,7 @@ pub async fn compose_orchestrator(
         .supervisor_brain
         .clone()
         .map(|brain| brain as _);
-    options.env = Some(host.env.clone());
+    options.env = Some(Rc::new(host.process_env()));
     options.chat_work = Some(chat_work.clone());
     let orchestrator = Orchestrator::new(options).map_err(|error| error.into_app_error())?;
 

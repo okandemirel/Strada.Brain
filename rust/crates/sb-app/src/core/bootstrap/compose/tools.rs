@@ -256,7 +256,7 @@ pub async fn compose_tools(
             identity_manager: phase.runtime_state.identity_manager.clone(),
             db: host.db.clone(),
             health: host.provider_health.clone(),
-            env: host.env.clone(),
+            env: Rc::new(host.process_env()),
         },
         &Default::default(),
     )?;

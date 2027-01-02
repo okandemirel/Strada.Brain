@@ -321,7 +321,7 @@ pub async fn compose_daemon(
             unified_budget_manager: Some(tasks.budget.clone()),
             file_watch: Rc::new(NativeFileWatchBackend),
             db: host.db.clone(),
-            env: (*host.env).clone(),
+            env: host.process_env(),
             module_dir: host.module_dir.clone(),
             provider_health: host.provider_health.clone(),
         },
@@ -509,7 +509,7 @@ pub async fn compose_daemon(
             .clone()
             .map(|pipeline| Rc::new(LeaseIndex(pipeline)) as _),
         chat_work: agents_phase.chat_work.clone(),
-        env: (*host.env).clone(),
+        env: host.process_env(),
         provider_health: host.provider_health.clone(),
         memory_db: host.db.clone(),
         provider_db: host.db.clone(),
@@ -596,7 +596,7 @@ pub async fn compose_daemon(
         on_degraded: Some(Rc::new(move |notice: &str| {
             degraded.borrow_mut().push(notice.to_owned());
         })),
-        env: (*host.env).clone(),
+        env: host.process_env(),
     };
     started(async move {
         Ok::<_, AppError>(initialize_memory_consolidation_stage(params, &Default::default()).await)

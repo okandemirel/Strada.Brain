@@ -24,7 +24,7 @@ pub struct BootHost {
     pub machine: Rc<dyn Fn() -> crate::core::auto_updater::Machine>,
     /// The folder the original module is in, `dist/core` of the install.
     pub module_dir: String,
-    /// The `.env` laid over the process environment.
+    /// The `.env` laid over the process environment, before any skill is loaded.
     pub env: Rc<Env>,
     pub deps_host: DepsHost,
     pub unity: RuntimeUnityProjectDeps,
@@ -47,4 +47,11 @@ pub struct BootHost {
     pub audio: sb_speech::core::incoming_audio_transcription::AudioServices,
     /// `process.exit`.
     pub exit: Rc<dyn Fn(i32)>,
+}
+
+impl BootHost {
+    /// `process.env` as it stands now: once the skills are loaded, with what they set.
+    pub fn process_env(&self) -> Env {
+        (self.machine)().env
+    }
 }
