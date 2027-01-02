@@ -40,17 +40,63 @@
 - Read with the Rust rules, the commits of the port against `main` hold weakening findings that cannot
   be justified after the fact (pushed commits are not amended): 702 commits, 73 weakened, 6 justified, when
   this unit measured. The CI step for the Rust tree therefore only warns while the base commit has no
-  Rust checker, and gates from the next push on.
+  Rust checker, and gates from the next push on. The pre-push hook likewise skips the Rust check when
+  the base holds no Rust hook.
 - One commit of this unit (`test(rust): bring the stale ported-tests rows ...`) adds a unix-only test
   file without a `Test-Weakened:` line; the Rust rules count its `#![cfg(unix)]` as a skip.
+
+## Independent check
+
+Compared the two test-integrity commands on an invented repository (the same output and exit codes),
+replayed the recorded cases, and ran `cargo xtask fix-guarded` with real cargo on an invented
+workspace. Repaired, with `tests/rust_gates_check_test.rs`: a doc comment on a method or field and a
+braced `#[cfg(test)] use` counted as code; pins in hex, octal or binary read as 0; the dist detector
+missed a qualified `repo_root()` and a helper defined below its use; cargo started by the gates did
+not take the toolchain of `rust/`; the pre-push hook refused a new branch of the port for commits
+older than the rules; a new module with inline tests was reported as unguarded; the reader's module
+was named like a test (now `rust_reader.rs`); `replay_test` and `gates_dist_build_test` ran the real
+Rust checks (now a fake cargo).
+
+Before that last repair, the checker's runs of those two programs let rustup download a toolchain into
+temporary folders. The runs were stopped and the folders deleted.
+
+## Left
+
+- After a force-push whose base commit is gone, the Rust step of CI only warns; the TypeScript step
+  still gates.
+- The pre-commit format check covers the whole workspace.
+- Inline tests in a nested module are not kept when `fix-guarded` reverts a file; the tree has none.
 
 ## Known failures
 
 With git older than 2.44: `xtask --test fix_guarded_rewrite_test` (3) and
 `src/tests/fix-guarded.test.ts` (3 of 20).
 
+`sb-app --test w10_back1` and `sb-app --test w10_cmp2_shadow` fail here, in the shards, alone, and on
+`feat/rust-next` at ba438516 without this unit's commits, with the same first differences. This unit
+changes no code they run.
+
 ## First runs waited for
 
 The workflow files were checked as text and parsed as YAML; none has run on GitHub. Waited for: the
 first CI run with the jobs `rust-checks`, `rust-test` (4 parts) and `native-smoke` and the two new
 `verify` steps, and the first "Publish to npm" run with the `plan` job.
+
+## Last gates
+
+Base: `feat/rust-next` at ba438516, merged. Linux, Node 26.15.0, git 2.51.0.
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all --check` | passes |
+| `cargo clippy --workspace --all-targets -- -D warnings` | passes |
+| `python3 ci/shard.py 0 4` | 3636 pass at first; `w10_back1` and `w10_cmp2_shadow` fail (above) |
+| `python3 ci/shard.py 1 4` | 5325 pass, none fails |
+| `python3 ci/shard.py 2 4` | 4921 pass, none fails |
+| `python3 ci/shard.py 3 4` | 4262 pass, none fails |
+| `cargo xtask checks` | passes |
+| `npx vitest run` over 15 files that pin texts this unit touches, `provider-key-literals.test.ts` among them | 191 pass |
+
+The recordings of this unit were replayed in the shards, beside the other test programs.
+
+- End: Sat Jan  2 16:04:12 UTC 2027
