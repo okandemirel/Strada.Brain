@@ -643,8 +643,17 @@ fn logged(mark: &str) -> Vec<Value> {
         .collect()
 }
 
+/// Which part of the cases this process plays.
+const PART: &str = "W3_PRV2_PART";
+/// A case waits the recorded backoffs and silences out, so the parts run side by side: each in a
+/// process of its own, for the log a case is judged by is the process's.
+const PARTS: usize = 8;
+
 #[test]
 fn recorded_cases_replay_equal() {
+    if std::env::var_os(PART).is_none() {
+        return replay_in_parts();
+    }
     // `checks.json` 1227 nests 1500 arrays, and `normal` below recurses once per level: more,
     // unoptimized, than a test thread's 2 MiB holds with Windows' frames.
     std::thread::Builder::new()
@@ -655,11 +664,38 @@ fn recorded_cases_replay_equal() {
         .unwrap();
 }
 
+fn replay_in_parts() {
+    let this = std::env::current_exe().unwrap();
+    let parts: Vec<_> = (0..PARTS)
+        .map(|part| {
+            let mut child = std::process::Command::new(&this);
+            child
+                .args(["--exact", "recorded_cases_replay_equal", "--nocapture"])
+                .env(PART, part.to_string());
+            std::thread::spawn(move || child.output().unwrap())
+        })
+        .collect();
+    let failed: Vec<String> = parts
+        .into_iter()
+        .map(|part| part.join().unwrap())
+        // A part that ran no test at all has not passed.
+        .filter(|out| {
+            !out.status.success() || !String::from_utf8_lossy(&out.stdout).contains("1 passed")
+        })
+        .map(|out| {
+            let text = [out.stdout, out.stderr].concat();
+            String::from_utf8_lossy(&text).into_owned()
+        })
+        .collect();
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
 fn replay_recorded_cases() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-providers/W3-PRV2");
     let temp = sb_replay::TempDir::new().unwrap();
     let home = temp.path();
     sb_log::create_logger("debug", &temp.join("replay.log")).unwrap();
+    let part: usize = std::env::var(PART).unwrap().parse().unwrap();
     let mut failures = Vec::new();
     let mut played = 0;
     for file in ["cases.json", "heldout.json", "checks.json"] {
@@ -673,7 +709,7 @@ fn replay_recorded_cases() {
             let sink = Sink::start(Box::new(|_| None)).unwrap();
             let origin = sink.origin();
             let mut failed = Vec::new();
-            for (n, case) in cases.iter().enumerate() {
+            for (n, case) in cases.iter().enumerate().skip(part).step_by(PARTS) {
                 if let Some(wrong) = replay(case, n, file, &sink, &origin, &home).await {
                     failed.push(wrong);
                 }
