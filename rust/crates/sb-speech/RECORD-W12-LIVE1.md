@@ -35,7 +35,9 @@ real Ollama (`all-minilm`), FFmpeg and `onnx-community/whisper-tiny.en`.
 Live remote transcription and a live remote embedding provider need an account and a key. On a
 system with one: `STRADA_ENGINE=rust STT_MODE=cloud OPENAI_API_KEY=<key> strada start --channel web`
 (or `GROQ_API_KEY`), then send a voice message; for embeddings `EMBEDDING_PROVIDER=openai` with the
-same key. Not tried: a real store of a user's (the store used is invented), and Windows.
+same key. Not tried: a real store of a user's (the store used is invented). Windows: not run;
+`w12_live1_shadow` prints `NOT RUN` there, as the comparison it reuses (`w10_cmp1/world.rs`) stops
+the daemons with Unix signals.
 
 ## What the comparison does not hold equal
 
@@ -65,6 +67,14 @@ between runs of the original itself (its walk reads folders side by side), so th
 - No line of any `ported-tests.txt` said "left" for something this unit ports.
 - No product code changed.
 
+## Live runs
+
+On GitHub's runners, by a temporary workflow that is removed again. Run 53322468589 passed twice
+in a row on `ubuntu-latest` and `macos-26`, all five scripts the same. Run 53332067718 passed on
+both with the same live comparison followed by the replay of the committed recordings under the
+time zone the standing macOS workflow sets. Made again under a load of four busy loops a core, the
+four Linux recordings came out identical.
+
 ## Gates
 
 Linux, on `feat/rust-next` at `ba438516` merged in.
@@ -81,3 +91,6 @@ Linux, on `feat/rust-next` at `ba438516` merged in.
 `w10_back1` and `w10_cmp2_shadow` fail the same way on a clean checkout of `ba438516`, without
 anything of this unit (`cargo test -p sb-app --test <name>`). They belong to those units and were
 left as they are.
+
+The shards ran before the last changes, which are all in this unit's own test files and
+recordings; `cargo fmt --check`, clippy on the test and `w12_live1_shadow` were run again after them.

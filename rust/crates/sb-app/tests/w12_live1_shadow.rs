@@ -64,4 +64,9 @@ fn main() {
 }
 
 #[cfg(not(unix))]
-fn main() {}
+fn main() {
+    println!(
+        "w12_live1_shadow: NOT RUN on this system: the comparison it reuses (w10_cmp1/world.rs) \
+         stops the daemons with Unix signals"
+    );
+}
