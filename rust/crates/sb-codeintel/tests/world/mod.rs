@@ -139,7 +139,7 @@ fn as_windows_errors(value: &Value) -> Value {
 /// `assert_replay`, with the recording read as Windows words it there.
 pub fn replay_worlds(
     path: &std::path::Path,
-    run: impl FnMut(&sb_replay::Case) -> sb_replay::Outcome,
+    mut run: impl FnMut(&sb_replay::Case) -> sb_replay::Outcome,
 ) {
     let mut cases = sb_replay::load_here(path).unwrap();
     assert!(!cases.is_empty(), "{}: no cases", path.display());
@@ -150,8 +150,20 @@ pub fn replay_worlds(
             }
         }
     }
-    let report = sb_replay::replay(&cases, run);
-    assert!(report.failed == 0, "{}: {report}", path.display());
+    // The report shows the first difference; every case that differs is named.
+    let mut differ = Vec::new();
+    let report = sb_replay::replay(&cases, |case| {
+        let got = run(case);
+        if got != case.expect {
+            differ.push(case.name.clone());
+        }
+        got
+    });
+    assert!(
+        report.failed == 0,
+        "{}: {report}\ndiffer: {differ:?}",
+        path.display()
+    );
 }
 
 /// The disk steps both recorders take; `false` for any other step.

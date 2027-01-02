@@ -106,7 +106,8 @@ fn as_on_windows(case: &mut Case) {
     }
     // A file as the working folder is `ENOENT` there, which reaches the callback; `ENOTDIR` is
     // thrown.
-    if case.name == "gh-1145" {
+    let project = case.input.get("project").and_then(Value::as_str);
+    if case.op == "gh" && project.is_some_and(|p| *p == "$T/a-file") {
         let missing = r#"{"result":{"content":"gh pr status failed (exit 127): spawn gh ENOENT","isError":true},"calls":[]}"#;
         case.expect = Outcome::Ok(sb_js::json::parse(missing).unwrap());
         return;

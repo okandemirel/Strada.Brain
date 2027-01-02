@@ -48,8 +48,11 @@ fn node_error(e: &std::io::Error, call: &str) -> JsError {
 
 /// `rmSync(path, { recursive: true, force: true })`.
 pub(crate) fn remove_dir(path: &str) -> Result<(), JsError> {
-    let absent =
-        |e: &std::io::Error| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
+    // Nor, on Windows, is one through a link that never ends (`ERROR_CANT_RESOLVE_FILENAME`).
+    let absent = |e: &std::io::Error| {
+        matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+            || (cfg!(windows) && e.raw_os_error() == Some(1921))
+    };
     let text = |e: &std::io::Error| {
         let text = e.to_string();
         text.split(" (os error")
