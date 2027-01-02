@@ -306,7 +306,7 @@ fn call_log(log: Option<&Value>) -> String {
     if lines.iter().all(String::is_empty) {
         return String::new();
     }
-    let colors = sb_log::runtime_paths::env_var_os("FORCE_COLOR").is_none_or(|v| v != "0");
+    let colors = super::colors::enabled(sb_log::runtime_paths::env_var_os, cfg!(windows));
     format!("\nCall log:\n{}\n", dim(&lines.join("\n"), colors))
 }
 
@@ -319,8 +319,8 @@ pub(super) fn waiter_log(lines: &[String]) -> String {
     format!("\n{half} logs {half}\n{}\n{whole}", lines.join("\n"))
 }
 
-/// `colors.dim` of the client's `ansi-colors`: every line is wrapped by itself, and colours are
-/// on unless `FORCE_COLOR` is `0`.
+/// `colors.dim` of the client's `colors`: every line is wrapped by itself. Whether colours are on
+/// is [`super::colors::enabled`].
 fn dim(text: &str, colors: bool) -> String {
     const OPEN: &str = "\u{1b}[2m";
     const CLOSE: &str = "\u{1b}[22m";

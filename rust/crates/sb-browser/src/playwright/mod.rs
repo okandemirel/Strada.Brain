@@ -5,6 +5,7 @@
 //! runtime's thread: the library's own keeps no load states, continues a route whose handler
 //! failed, and drops the name of an error.
 
+mod colors;
 mod connection;
 mod driver;
 mod objects;

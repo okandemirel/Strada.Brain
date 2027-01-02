@@ -1,0 +1,385 @@
+[
+ {
+  "env": {},
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": ""
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "0"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "1"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "2"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "false"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "00"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "0x1"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": " 0"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "-0"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "no"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "0",
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "1",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "2",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "true",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "false",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "00",
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "0x1",
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": " 0",
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "-0",
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "FORCE_COLOR": "no",
+   "CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "CI": ""
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "GITHUB_ACTIONS": "true",
+   "TERM": "xterm-256color"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "TRAVIS": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "CIRCLECI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "APPVEYOR": "True"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "GITLAB_CI": "true"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "CI_NAME": "codeship"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "CI": "true",
+   "CI_NAME": "other",
+   "COLORTERM": "1"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TRAVIS": "true"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TEAMCITY_VERSION": "9.0.1",
+   "TERM": "xterm"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TEAMCITY_VERSION": "9.1.0"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TEAMCITY_VERSION": "9.01."
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TEAMCITY_VERSION": "2023.1"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TEAMCITY_VERSION": "8.1",
+   "COLORTERM": "1"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TERM_PROGRAM": "iTerm.app"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM_PROGRAM": "Hyper"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM_PROGRAM": "Apple_Terminal"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM_PROGRAM": "vscode"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TERM_PROGRAM": "vscode",
+   "TERM": "xterm"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "xterm-256color"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "foo-256COLOR"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "screen"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "XTerm"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "vt100"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "vt220"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TERM": "rxvt"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "some-color"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "ansi"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "cygwin"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "eterm-linux"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "my-screen"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TERM": "dumb"
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "TERM": "dumb",
+   "COLORTERM": ""
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": "dumb",
+   "FORCE_COLOR": "1"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ },
+ {
+  "env": {
+   "TERM": ""
+  },
+  "dim": "a\nb"
+ },
+ {
+  "env": {
+   "COLORTERM": "truecolor"
+  },
+  "dim": "\u001b[2ma\u001b[22m\n\u001b[2mb\u001b[22m"
+ }
+]
