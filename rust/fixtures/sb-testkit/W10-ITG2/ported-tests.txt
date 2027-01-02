@@ -48,10 +48,10 @@ should request confirmation before write operations	sb-app/tests/w10_itg2_flows.
 should cancel operation when user declines confirmation	sb-app/tests/w10_itg2_flows.rs::file_build_flow::dm_policy_confirmation::should_cancel_operation_when_user_declines_confirmation
 should require confirmation for different write operations	sb-app/tests/w10_itg2_flows.rs::file_build_flow::dm_policy_confirmation::should_require_confirmation_for_different_write_operations
 should reject write operations in read-only mode	sb-app/tests/w10_itg2_flows.rs::file_build_flow::read_only_mode::should_reject_write_operations_in_read_only_mode
-reports the build that actually ran: a valid project succeeds	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::reports_the_build_that_actually_ran_a_valid_project_succeeds (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
-…and the same assertion FAILS for a broken project	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::and_the_same_assertion_fails_for_a_broken_project (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
-a warning is a warning, not a failure	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::a_warning_is_a_warning_not_a_failure (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
-writes three files and builds once: every file landed and the build passed	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::writes_three_files_and_builds_once_every_file_landed_and_the_build_passed (waiting: behind LOCAL_DOTNET_TESTS as the original; no .NET SDK here, not run)
+reports the build that actually ran: a valid project succeeds	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::reports_the_build_that_actually_ran_a_valid_project_succeeds (waiting: #[ignore], needs a .NET SDK; run with -- --ignored; no .NET SDK here, not run)
+…and the same assertion FAILS for a broken project	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::and_the_same_assertion_fails_for_a_broken_project (waiting: #[ignore], needs a .NET SDK; run with -- --ignored; no .NET SDK here, not run)
+a warning is a warning, not a failure	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::a_warning_is_a_warning_not_a_failure (waiting: #[ignore], needs a .NET SDK; run with -- --ignored; no .NET SDK here, not run)
+writes three files and builds once: every file landed and the build passed	sb-app/tests/w10_itg2_flows.rs::file_build_flow::build_result_handling_real_dotnet_build::writes_three_files_and_builds_once_every_file_landed_and_the_build_passed (waiting: #[ignore], needs a .NET SDK; run with -- --ignored; no .NET SDK here, not run)
 
 # src/tests/integration/model-selection-wiring.test.ts
 hands the scheduler the shared budget manager and the served catalog, and stops it at shutdown	sb-testkit/tests/model_selection_wiring.rs::hands_the_scheduler_the_shared_budget_manager_and_the_served_catalog_and_stops_it_at_shutdown
@@ -80,7 +80,7 @@ should handle multiple related RAG searches in one conversation	sb-app/tests/w10
 should respect RAG search limits	sb-app/tests/w10_itg2_flows.rs::rag_search::complex_rag_scenarios::should_respect_rag_search_limits
 
 # src/tests/integration/strada-unity-fixture.test.ts
-generates a Strada module, analyzes it, and compiles in Unity	sb-app/tests/w10_itg2_flows.rs::strada_unity_fixture::generates_a_strada_module_analyzes_it_and_compiles_in_unity (waiting: behind LOCAL_UNITY_FIXTURE_TESTS as the original; no Unity here, not run)
+generates a Strada module, analyzes it, and compiles in Unity	sb-app/tests/w10_itg2_flows.rs::strada_unity_fixture::generates_a_strada_module_analyzes_it_and_compiles_in_unity (waiting: #[ignore], needs Unity; run with -- --ignored; no Unity here, not run)
 
 # src/tests/integration/telegram-flow.test.ts
 should receive message and send response	sb-app/tests/w10_itg2_flows.rs::telegram_flow::basic_message_flow::should_receive_message_and_send_response

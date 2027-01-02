@@ -20,6 +20,7 @@
 | W10-BOOT2.5 | test added | `sb-app/src/core/bootstrap/compose/daemon_tests.rs`: each agent of the factory runs on its own orchestrator, a stranger on the root's. Fails when the runner always takes the root. |
 | W10-BOOT2.6 | test added | `sb-app/tests/w12_app2_task_feed.rs`: the six events with their fields, pause and status not forwarded, every button true for a task and false without one. Seen to fail with an event unforwarded and an action pointed at no task. |
 | W10-BOOT2.7 | test added | `sb-goals/tests/w12_app2_close_twice_test.rs`, `sb-records/tests/w12_app2_close_twice_test.rs`. Both fail when `Db::close` refuses a closed handle (sb-sqlite/src/thread.rs). |
+| W10-ITG2.4 | repaired | The five cases are `#[ignore]`d with the reason and have no early return (`file_build_flow.rs`, `strada_unity_fixture.rs`); the suite reports `5 ignored`. RECORD-W10-ITG2.md held no command for running them: the two are now written there. Not run with `--ignored`: no .NET SDK or Unity here. |
 
 ## F220.3: what remains
 

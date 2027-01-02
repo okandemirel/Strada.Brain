@@ -1,5 +1,5 @@
-//! `file-build-flow.test.ts`. The four cases that run the real `dotnet build` stay behind
-//! `LOCAL_DOTNET_TESTS`, as the original's do.
+//! `file-build-flow.test.ts`. The four cases that run the real `dotnet build` are ignored
+//! unless asked for (`-- --ignored`); the original's stay behind `LOCAL_DOTNET_TESTS`.
 
 use std::rc::Rc;
 
@@ -362,11 +362,6 @@ mod read_only_mode {
 mod build_result_handling_real_dotnet_build {
     use super::*;
 
-    /// `describe.skipIf(!process.env["LOCAL_DOTNET_TESTS"])`.
-    fn enabled() -> bool {
-        std::env::var_os("LOCAL_DOTNET_TESTS").is_some_and(|v| !v.is_empty())
-    }
-
     fn buildable(state: &Harness, files: &[(&str, &str)]) {
         std::fs::create_dir_all(state.project.join(MODULE_DIR)).unwrap();
         state.project.write("TestProject.csproj", CSPROJ);
@@ -402,10 +397,8 @@ mod build_result_handling_real_dotnet_build {
     }
 
     #[test]
+    #[ignore = "needs LOCAL_DOTNET_TESTS=1 and a .NET SDK"]
     fn reports_the_build_that_actually_ran_a_valid_project_succeeds() {
-        if !enabled() {
-            return;
-        }
         run(async {
             let (content, is_error) = built(
                 &[("ValidClass.cs", "public class ValidClass { }")],
@@ -420,10 +413,8 @@ mod build_result_handling_real_dotnet_build {
     }
 
     #[test]
+    #[ignore = "needs LOCAL_DOTNET_TESTS=1 and a .NET SDK"]
     fn and_the_same_assertion_fails_for_a_broken_project() {
-        if !enabled() {
-            return;
-        }
         run(async {
             let (content, is_error) = built(
                 &[("Broken.cs", "public class Broken { invalid syntax here }")],
@@ -439,10 +430,8 @@ mod build_result_handling_real_dotnet_build {
     }
 
     #[test]
+    #[ignore = "needs LOCAL_DOTNET_TESTS=1 and a .NET SDK"]
     fn a_warning_is_a_warning_not_a_failure() {
-        if !enabled() {
-            return;
-        }
         run(async {
             let (content, is_error) = built(
                 &[("Warned.cs", "public class Warned { private int unused; }")],
@@ -458,10 +447,8 @@ mod build_result_handling_real_dotnet_build {
     }
 
     #[test]
+    #[ignore = "needs LOCAL_DOTNET_TESTS=1 and a .NET SDK"]
     fn writes_three_files_and_builds_once_every_file_landed_and_the_build_passed() {
-        if !enabled() {
-            return;
-        }
         run(async {
             let state = state();
             let (channel, _orchestrator) = harness(&state, true, false).await;

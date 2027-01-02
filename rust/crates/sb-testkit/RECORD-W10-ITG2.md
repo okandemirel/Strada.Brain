@@ -96,8 +96,11 @@ await the mock's.
 ## Waiting
 
 The four dotnet cases of `file-build-flow` (`LOCAL_DOTNET_TESTS`) and the Unity case
-(`LOCAL_UNITY_FIXTURE_TESTS`) were not run here; with the switch unset they return early and read
-as passed. The Unity body has only been compiled. Nothing ran on macOS.
+(`LOCAL_UNITY_FIXTURE_TESTS`) were not run here; they are `#[ignore]`d and read as ignored. The
+Unity body has only been compiled. Nothing ran on macOS. To run them, from `rust/`:
+
+- `cargo test -p sb-app --test w10_itg2_flows build_result_handling_real_dotnet_build -- --ignored`
+- `cargo test -p sb-app --test w10_itg2_flows compiles_in_unity -- --ignored`
 
 ## Gates
 

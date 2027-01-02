@@ -1,4 +1,5 @@
-//! `strada-unity-fixture.test.ts`, behind `LOCAL_UNITY_FIXTURE_TESTS` as the original is.
+//! `strada-unity-fixture.test.ts`, ignored unless asked for (`-- --ignored`); the original is
+//! behind `LOCAL_UNITY_FIXTURE_TESTS`.
 
 #![allow(clippy::disallowed_methods)]
 
@@ -448,9 +449,7 @@ async fn generate_and_compile() {
 }
 
 #[test]
+#[ignore = "needs LOCAL_UNITY_FIXTURE_TESTS=1 and Unity"]
 fn generates_a_strada_module_analyzes_it_and_compiles_in_unity() {
-    if set("LOCAL_UNITY_FIXTURE_TESTS").is_none() {
-        return;
-    }
     run(generate_and_compile());
 }
