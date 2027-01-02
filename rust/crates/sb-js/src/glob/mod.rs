@@ -37,3 +37,16 @@ impl Platform {
         !matches!(self, Platform::Linux)
     }
 }
+
+impl walk::Tree {
+    /// `PathScurry`'s `resolve` of one pattern part: on Windows what it is given is split at
+    /// either separator, so a part ending in `\` names what stands before it.
+    fn child(&mut self, id: walk::Id, name: &str) -> walk::Id {
+        if cfg!(windows) && name.contains('\\') {
+            return name
+                .split(['/', '\\'])
+                .fold(id, |at, part| self.child_of(at, part));
+        }
+        self.child_of(id, name)
+    }
+}

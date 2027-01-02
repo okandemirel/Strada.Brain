@@ -216,10 +216,8 @@ fn could_be_sensitive(p: &Pattern, scope: &Scope<'_>) -> Result<bool, JsError> {
     } else {
         resolve(&[scope.cwd, &dir])
     };
-    let mut base = base_dir;
-    if !base.ends_with(path::SEP) {
-        base.push(path::SEP);
-    }
+    // One separator at its end, whether `resolve` left one (a drive's or the system's root) or not.
+    let base = format!("{}{}", base_dir.trim_end_matches(path::SEP), path::SEP);
     if is_sensitive_path(&format!("{base}x"))? {
         return Ok(true);
     }

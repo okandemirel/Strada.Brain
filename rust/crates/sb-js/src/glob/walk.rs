@@ -65,7 +65,7 @@ const NOT_DIRECTORY: u16 = 64;
 const MISSING: u16 = 128;
 const NO_CHILDREN: u16 = NOT_DIRECTORY | MISSING;
 
-type Id = usize;
+pub(super) type Id = usize;
 
 #[derive(Default)]
 struct Children {
@@ -102,7 +102,7 @@ fn file_type_bits(file_type: std::fs::FileType) -> u16 {
     }
 }
 
-struct Tree {
+pub(super) struct Tree {
     nodes: Vec<Node>,
     nocase: bool,
     separator: char,
@@ -192,13 +192,7 @@ impl Tree {
         self.node(id).kind & TYPE == DIRECTORY
     }
 
-    fn child(&mut self, id: Id, name: &str) -> Id {
-        // `resolve` splits what it is given at either separator there.
-        if cfg!(windows) && name.contains('\\') {
-            return name
-                .split(['/', '\\'])
-                .fold(id, |at, part| self.child(at, part));
-        }
+    pub(super) fn child_of(&mut self, id: Id, name: &str) -> Id {
         if name.is_empty() || name == "." {
             return id;
         }
