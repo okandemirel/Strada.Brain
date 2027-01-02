@@ -529,6 +529,12 @@ pub async fn turns(input: Value) -> Value {
         options.stream_initial_timeout_ms = Some(400.0);
         options.stream_stall_timeout_ms = Some(400.0);
     }
+    // The folder of a case's own programs, ahead of the machine's.
+    if let Some(path) = text(&input, "path") {
+        let mut env = sb_log::runtime_paths::Env::new();
+        env.insert("PATH".to_owned(), path);
+        options.env = Some(Rc::new(env));
+    }
     if truthy(&input, "depsMissing") {
         options.strada_deps = Some(StradaDepsStatus::default());
     }
