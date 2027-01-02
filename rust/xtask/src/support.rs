@@ -222,7 +222,7 @@ fn checks(ctx: &mut Ctx<'_>) -> Result<i32> {
     {
         words.extend(["--test", test]);
     }
-    let status = command("cargo", &ctx.env)
+    let status = cargo(&ctx.env)
         .args(words)
         .current_dir(ctx.root.join("rust"))
         .status()
@@ -428,6 +428,15 @@ pub fn command(program: &str, env: &Env) -> Command {
     let mut command = Command::new(program);
     command.env_clear().envs(env);
     command
+}
+
+/// `cargo` of the workspace, to be run in `rust/`: the toolchain is the one `rust-toolchain.toml`
+/// names, not the one rustup took for `cargo xtask` itself, which starts outside of `rust/`.
+#[must_use]
+pub fn cargo(env: &Env) -> Command {
+    let mut cargo = command("cargo", env);
+    cargo.env_remove("RUSTUP_TOOLCHAIN");
+    cargo
 }
 
 /// The environment without `GIT_*`, for reading history.

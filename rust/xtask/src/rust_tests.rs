@@ -198,9 +198,10 @@ fn mentions(stream: &[TokenTree], ident: &str) -> bool {
     })
 }
 
-/// Behind the item that starts at `at`: its first braces, or the `;` that ends it.
+/// Behind the item that starts at `at`: its first braces, with a `;` right behind them (a `use`
+/// list), or the `;` that ends it.
 fn item_end(tokens: &[TokenTree], at: usize) -> usize {
-    tokens
+    let end = tokens
         .iter()
         .enumerate()
         .skip(at)
@@ -209,7 +210,34 @@ fn item_end(tokens: &[TokenTree], at: usize) -> usize {
             TokenTree::Punct(p) => p.as_char() == ';',
             _ => false,
         })
-        .map_or(tokens.len(), |(i, _)| i + 1)
+        .map_or(tokens.len(), |(i, _)| i + 1);
+    end + usize::from(punct(tokens.get(end), ';'))
+}
+
+/// The tokens of `tree` as text, its doc comments left out.
+fn plain(tree: &TokenTree) -> String {
+    let TokenTree::Group(group) = tree else {
+        return tree.to_string();
+    };
+    let tokens = trees(group.stream());
+    let mut text = String::new();
+    let mut at = 0;
+    while let Some(tree) = tokens.get(at) {
+        match attribute(&tokens, at) {
+            Some((body, _, after)) if name(&body) == "doc" => at = after,
+            _ => {
+                push(&mut text, &plain(tree));
+                at += 1;
+            }
+        }
+    }
+    let (open, close) = match group.delimiter() {
+        Delimiter::Parenthesis => ("(", ")"),
+        Delimiter::Brace => ("{", "}"),
+        Delimiter::Bracket => ("[", "]"),
+        Delimiter::None => ("", ""),
+    };
+    format!("{open}{text}{close}")
 }
 
 fn is_assertion(tokens: &[TokenTree], at: usize) -> Option<String> {
@@ -249,12 +277,12 @@ fn walk(tokens: &[TokenTree], test: bool, top: bool, file: &mut RustFile) {
         }
         if attributes.is_empty() {
             if test {
-                push(&mut file.tests, &tree.to_string());
+                push(&mut file.tests, &plain(tree));
                 if let Some(assertion) = is_assertion(tokens, at) {
                     file.assertions.push(assertion);
                 }
             } else if top {
-                push(&mut file.product, &tree.to_string());
+                push(&mut file.product, &plain(tree));
             }
             if let TokenTree::Group(g) = tree {
                 // A group's own tokens are already in its parent's text.
@@ -305,7 +333,7 @@ fn walk(tokens: &[TokenTree], test: bool, top: bool, file: &mut RustFile) {
         let item = tokens.get(next..end).unwrap_or_default();
         let mut found = RustFile::default();
         walk(item, test || opens, false, &mut found);
-        let text: String = item.iter().map(|t| format!("{t} ")).collect();
+        let text: String = item.iter().map(|t| plain(t) + " ").collect();
         if test || opens {
             push(
                 &mut file.tests,
@@ -382,14 +410,15 @@ fn find_const(tokens: &[TokenTree], wanted: &str) -> Option<PinValue> {
     None
 }
 
-/// An integer literal, its suffix and `_` left out.
+/// A decimal integer literal, its suffix and `_` left out. Of no other literal is the value read.
 fn number(tree: Option<&TokenTree>) -> Option<f64> {
     let Some(TokenTree::Literal(l)) = tree else {
         return None;
     };
     let text = l.to_string().replace('_', "");
-    let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().ok()
+    let suffix = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    let digits = text.strip_suffix(suffix)?;
+    (suffix.is_empty() || suffix.starts_with(['u', 'i'])).then(|| digits.parse().ok())?
 }
 
 /// The items between the commas of a group.

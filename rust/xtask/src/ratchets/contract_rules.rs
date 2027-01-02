@@ -138,6 +138,14 @@ impl Reader {
             return self.head_at(trees, at + 1);
         }
         let name = word(trees.get(at))?;
+        // `helpers::repo_root()`, `std::path::Path::new(…)`: the name behind the modules.
+        if name != "Path"
+            && name != "PathBuf"
+            && punct(trees.get(at + 1), ':')
+            && punct(trees.get(at + 2), ':')
+        {
+            return self.head_at(trees, at + 3);
+        }
         let call = group(trees.get(at + 1), Delimiter::Parenthesis);
         if let Some(args) = &call
             && args.is_empty()
@@ -306,6 +314,9 @@ pub fn dist_paths(file: &str, text: &str) -> Result<Vec<(usize, String)>, String
         functions: BTreeMap::new(),
         found: Vec::new(),
     };
+    // Twice: a function or a `const` may stand below its first use.
+    reader.walk(&trees);
+    reader.found.clear();
     reader.walk(&trees);
     reader.found.sort();
     Ok(reader.found)

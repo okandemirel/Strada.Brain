@@ -7,7 +7,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::fix_cargo::run_tests;
+use crate::fix_cargo::{passed, run_tests};
 use crate::rust_tests;
 use crate::support::{
     Ctx, Env, Failure, Result, arg_value, command, fs_failure, matches, mkdtemp, re, spawn_failure,
@@ -519,6 +519,14 @@ fn revert_file(env: &Env, dir: &Path, parent: &str, source: &Source) -> Result<(
     Ok(())
 }
 
+/// The test cases of a Rust file in the worktree.
+fn cases(dir: &Path, file: &str) -> usize {
+    if !rust_tests::is_rust(file) {
+        return 0;
+    }
+    std::fs::read_to_string(dir.join(file)).map_or(0, |text| rust_tests::read(&text, false).cases)
+}
+
 fn restore_tree(env: &Env, dir: &Path) -> Result<()> {
     git(dir, env, &["checkout", "--force", "HEAD", "--", "."])?;
     git(dir, env, &["clean", "-fdq", "--exclude=node_modules"])?;
@@ -650,15 +658,23 @@ impl Judge<'_> {
             return Ok(findings);
         }
         for source in sources {
+            let held = cases(dir, &source.path);
             revert_file(env, dir, parent, source)?;
             let reverted = run(dir, tests, &self.node_modules);
-            let what = if reverted.ok {
+            // The revert of a `mod` line takes the tests of that module out of the build. Tests
+            // the revert took out of the file itself do not count.
+            let gone = passed(&reverted.output) < passed(&baseline.output)
+                && cases(dir, &source.old_path) >= held;
+            let green = reverted.ok && !gone;
+            let what = if green {
                 "tests stay green"
+            } else if reverted.ok {
+                "tests are no longer built"
             } else {
                 "tests turn red"
             };
             log(&format!("    {} reverted: {what}", source.path));
-            if reverted.ok {
+            if green {
                 findings.push(format!(
                     "{}: reverting it leaves {} green — no test the commit touched depends on it",
                     source.path,

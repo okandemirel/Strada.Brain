@@ -9,7 +9,9 @@ use std::time::Instant;
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
 use crate::rust_gates::{changed_rust, rust_gates};
-use crate::support::{Ctx, Env, Result, arg_value, command, matches, npm_tool, re, without_git};
+use crate::support::{
+    Ctx, Env, Result, arg_value, cargo, command, matches, npm_tool, re, without_git,
+};
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
 pub const DETECTORS: [&str; 16] = [
@@ -233,7 +235,7 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
                     .status()
                     .is_ok_and(|s| s.success())
             }),
-            Action::Cargo(words) => command("cargo", &ctx.env)
+            Action::Cargo(words) => cargo(&ctx.env)
                 .args(words)
                 .current_dir(cwd.join("rust"))
                 .status()

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::fix_guarded::{RunResult, VITEST_TIMEOUT, child_env, run_program, run_vitest};
 use crate::rust_tests::is_rust;
-use crate::support::{Env, command};
+use crate::support::{self, Env};
 
 /// Longest one `cargo test` may take, its build included.
 pub const CARGO_TIMEOUT: Duration = Duration::from_secs(3600);
@@ -147,7 +147,7 @@ pub fn run_tests(
         env.entry(name.into()).or_insert_with(|| value.into());
     }
     for (package, targets) in targets(dir, &rust) {
-        let mut cargo = command("cargo", &env);
+        let mut cargo = support::cargo(&env);
         cargo
             .args(words(dir, &package, &targets))
             .current_dir(dir.join("rust"))
@@ -157,4 +157,14 @@ pub fn run_tests(
         add(run_program(cargo, "cargo", CARGO_TIMEOUT));
     }
     all
+}
+
+/// How many tests passed, by what the test programs said.
+#[must_use]
+pub fn passed(output: &str) -> usize {
+    output
+        .lines()
+        .filter_map(|line| line.strip_prefix("test result: ok. ")?.split(' ').next())
+        .filter_map(|count| count.parse::<usize>().ok())
+        .sum()
 }

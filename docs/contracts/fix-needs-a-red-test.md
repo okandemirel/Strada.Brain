@@ -37,6 +37,8 @@ sees Rust; it judges TypeScript as the script below does. For Rust:
 - A change of comments or doc comments only changes no code.
 - The test programs that hold the touched test files run with `cargo test` (a file in `src/`:
   the package's unit tests), with the commit as it is and with each source file put back.
+  A revert that leaves other files' tests out of the build (the `mod` line of a new module) counts
+  as red.
 
 `scripts/ci/check-fix-guarded.mjs` judges the fix commits in a range.
 `scripts/ci/gates.mjs` runs it as the "fix guarded" gate over

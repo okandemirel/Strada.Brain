@@ -30,9 +30,11 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   node "$run" --base "$base" --head "$local_sha" || status=1
   [ -n "$pinned_dir" ] && rm -rf "$pinned_dir"
   # The Rust tests and baselines are read by `cargo xtask test-integrity`: its own hook, as it
-  # is at the base too. Without cargo, CI checks them.
+  # is at the base too. Without cargo, CI checks them. A base without the hook is from before
+  # these rules, and so are the commits since: as in CI, they stop nothing.
   rust_hook=rust/xtask/git-hooks/pre-push
   [ -f "$rust_hook" ] && command -v cargo >/dev/null 2>&1 || continue
+  git cat-file -e "$base:$rust_hook" 2>/dev/null || continue
   pinned_hook=$(mktemp "${TMPDIR:-/tmp}/rust-pre-push.XXXXXX") || pinned_hook=""
   run_hook="$rust_hook"
   if [ -n "$pinned_hook" ] && git show "$base:$rust_hook" > "$pinned_hook" 2>/dev/null; then
