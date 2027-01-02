@@ -276,15 +276,10 @@ fn copy_error(error: &io::Error, path: &str) -> String {
     format!("{code}, {text} '{path}'")
 }
 
-#[cfg(unix)]
-fn same_file(a: &fs::Metadata, b: &fs::Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    a.dev() == b.dev() && a.ino() == b.ino()
-}
-
-#[cfg(not(unix))]
-fn same_file(_: &fs::Metadata, _: &fs::Metadata) -> bool {
-    false
+/// `stat.dev` and `stat.ino` of the two, each asked of the path they are at.
+fn same_file(a: (&fs::Metadata, &Path), b: (&fs::Metadata, &Path)) -> bool {
+    let identity = |(found, path)| sb_log::node_fs::identity(found, path).ok();
+    identity(a).is_some_and(|a| identity(b) == Some(a))
 }
 
 /// `cpSync(from, to, { recursive: true, force: true })`.
@@ -309,8 +304,8 @@ pub(crate) fn copy_tree(from: &str, to: &str) -> Result<(), String> {
     if kind.is_dir() {
         let above = Path::new(to).ancestors().skip(1);
         if above
-            .filter_map(|dir| fs::metadata(dir).ok())
-            .any(|dir| same_file(&dir, &kind))
+            .filter_map(|dir| Some((fs::metadata(dir).ok()?, dir)))
+            .any(|(found, dir)| same_file((&found, dir), (&kind, Path::new(from))))
         {
             return Err(format!(
                 "Cannot copy {from}/ to a subdirectory of self {to}"

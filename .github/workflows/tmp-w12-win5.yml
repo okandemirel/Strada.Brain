@@ -44,7 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         # While the failing programs are worked on; the whole list returns for the last two runs.
-        crates: ["-p sb-log --test tmp_probe_w12 -- --nocapture"]
+        crates: ["-p sb-instance -p sb-speech", "-p sb-devtools", "-p sb-log --test make_dirs_loop_test"]
     runs-on: windows-2025-vs2026
     timeout-minutes: 140
     defaults:

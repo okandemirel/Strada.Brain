@@ -338,6 +338,15 @@ fn walk(dir: &Path, mode: u32, promised: bool) -> Result<(), (io::Error, Vec<u8>
             Ok(_) if in_a_parent => node_error("ENOTDIR"),
             Ok(_) => node_error("EEXIST"),
             Err(_) if in_a_parent && promised => node_error("ENOTDIR"),
+            // libuv's `stat` says `ENOENT` of a path below a link to itself, and `ELOOP` only of
+            // the link.
+            Err(stat)
+                if cfg!(windows)
+                    && code(&stat) == "ELOOP"
+                    && std::fs::symlink_metadata(next_path).is_err() =>
+            {
+                node_error("ENOENT")
+            }
             Err(stat) => stat,
         };
         return Err((refused, next));

@@ -1,9 +1,10 @@
 // The throwaway world a recorded scenario runs in: a config root and an install root, locks
 // written from templates, and the original's calls made in them. `$T`, `$PID`, `$HOST`, `$NS`,
 // `$LIVE` and `$DEAD` stand for what differs from machine to machine.
-import { spawnSync, spawn, type ChildProcess } from "node:child_process";
+import childProcess, { spawn, type ChildProcess } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import {
-  lstatSync, statSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
+  lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -30,22 +31,13 @@ const logger = {
 // The Windows recorder's narrowed PATH leaves out the PowerShell that tells when a process started.
 if (process.platform === "win32") process.env.PATH += `;${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0`;
 
+// On the runner that records, PowerShell needs more than the original's ten seconds to start, and
+// every start time would be told as unreadable.
 if (process.platform === "win32") {
-  const dir = mkdtempSync(join(tmpdir(), "probe-"));
-  symlinkSync("loop", join(dir, "loop"), "file");
-  const said = (call: () => unknown) => { try { call(); return "ok"; } catch (e) { return (e as { code?: string }).code; } };
-  for (const below of ["loop", "loop\\c", "loop\\c\\d"]) {
-    const at = join(dir, below);
-    console.error("PROBE", below, "mkdir", said(() => mkdirSync(at)), "stat", said(() => statSync(at)), "sync", said(() => mkdirSync(at, { recursive: true })));
-  }
-  const user = `C:\\Users\\${process.env.USERNAME}`;
-  for (const [name, over] of [["asis", {}], ["profile", { USERPROFILE: user }], ["modules", { PSModulePath: undefined }], ["local", { LOCALAPPDATA: `${user}\\AppData\\Local`, APPDATA: `${user}\\AppData\\Roaming`, USERPROFILE: user }], ["path", { PATH: `${process.env.PATH};C:\\Windows\\System32\\Wbem` }]] as [string, Record<string, string | undefined>][]) {
-    const env = { ...process.env, ...over };
-    for (const [k, v] of Object.entries(over)) if (v === undefined) delete env[k];
-    const began = Date.now();
-    const p = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${process.pid}).StartTime.ToUniversalTime().ToString('o')`], { env, encoding: "utf-8", timeout: 60_000 });
-    console.error("PROBE", name, Date.now() - began, p.status);
-  }
+  const real = childProcess.spawnSync;
+  childProcess.spawnSync = ((file: string, args: string[], options: object) =>
+    real(file, args, file === "powershell.exe" ? { ...options, timeout: 60_000 } : options)) as typeof real;
+  syncBuiltinESMExports();
 }
 
 export function world() {

@@ -332,20 +332,28 @@ pub(super) fn run(command: &str, args: &[&str], options: &RunOptions) -> Result<
 
 /// `execFileSync` of `tar`, which throws with what was printed to the error stream.
 pub(super) fn tar(env: &Env, cwd: &str, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new("tar")
+    let failed = |e: &std::io::Error| {
+        let reason = sb_log::node_fs::reason(e);
+        format!(
+            "spawnSync tar {}",
+            reason.split(':').next().unwrap_or_default()
+        )
+    };
+    // Windows: found where libuv looks, on `PATH` alone; `std` also asks the system folder.
+    #[cfg(windows)]
+    let mut command =
+        sb_log::win_program::std_command("tar", Some(cwd), env.get("PATH").map(String::as_str))
+            .map_err(|e| failed(&e))?;
+    #[cfg(not(windows))]
+    let mut command = Command::new("tar");
+    let output = command
         .args(args)
         .current_dir(cwd)
         .env_clear()
         .envs(support::node_child_env(pairs_of(env)))
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| {
-            let reason = sb_log::node_fs::reason(&e);
-            format!(
-                "spawnSync tar {}",
-                reason.split(':').next().unwrap_or_default()
-            )
-        })?;
+        .map_err(|e| failed(&e))?;
     if output.status.success() {
         return Ok(output.stdout);
     }

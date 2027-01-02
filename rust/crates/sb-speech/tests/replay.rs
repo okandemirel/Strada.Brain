@@ -168,6 +168,7 @@ impl World {
             shown = shown.replace(&resolved, "/invented/proj/");
             // A case's own `/c/d` is resolved onto that drive too, and is not recorded here.
             shown = shown.replace(&format!(r"{drive}\\c\\d"), "/c/d");
+            shown = shown.replace(&format!("{drive}\\\\x\""), "/x\"");
         }
         sb_js::json::parse(&shown).unwrap()
     }

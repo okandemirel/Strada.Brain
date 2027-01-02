@@ -256,7 +256,6 @@ if (!windows || linksWork()) {
       const started = Date.now();
       const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log, options);
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
-      for (const line of readFixtureText(log).split("\n").filter((l) => l.startsWith("PROBE"))) console.log(line);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
       if (code === 0 && options.whole) say(`  recorded whole`);
