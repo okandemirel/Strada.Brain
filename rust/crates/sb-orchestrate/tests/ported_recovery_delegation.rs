@@ -190,8 +190,10 @@ impl Case {
             parent_clock_view: None,
             child_budget: None,
         };
-        // The original lets the run's own end decide; a cancelled run may end in an error.
-        let _ = start(runner.run(request, Rc::new(Quiet(signal)))).await;
+        // A cancelled run ends too; it does not throw.
+        start(runner.run(request, Rc::new(Quiet(signal))))
+            .await
+            .unwrap();
         parent.dispose().await;
     }
 

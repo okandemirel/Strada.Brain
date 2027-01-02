@@ -4,7 +4,7 @@
 //!
 //! The original stubs the decomposer; here the real one splits the prompt, so the prompt of that
 //! case is one it splits, and the scope it was given is read off the graph it drew.
-#![allow(clippy::unwrap_used, clippy::string_slice)]
+#![allow(clippy::unwrap_used)]
 
 #[path = "../../sb-orchestrate/tests/delt1_runs/mod.rs"]
 mod delt1_runs;

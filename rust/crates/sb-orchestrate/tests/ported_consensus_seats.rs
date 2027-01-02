@@ -4,7 +4,7 @@
 //!
 //! Where the original mocks a seat that cannot be built, the real manager can list but not build
 //! only the Claude seat keyed as `anthropic` alone; those two cases use it.
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used)]
 
 mod sup1_support;
 
@@ -394,7 +394,7 @@ fn provider_chain_anthropic_openai_the_alternate_reviewer_is_openai() {
             let executor = s.executor();
             let reviewer = s.alternate(&executor).unwrap();
             assert_eq!(reviewer.provider_name, "openai", "{strict}");
-            assert!(reviewer.provider.name().to_lowercase().contains("openai"));
+            assert_eq!(reviewer.provider.name(), "OpenAI", "{strict}");
             let mut same_seat = executor.clone();
             same_seat.role = ExecutionRole::Reviewer;
             same_seat.provider_name = "claude".to_owned();
@@ -524,7 +524,8 @@ fn a_seat_that_cannot_be_built_does_not_end_the_search_while_another_seat_can_re
 #[test]
 fn its_own_failure_benches_it_so_the_next_critical_steps_do_not_call_it_again() {
     run(async {
-        for (status, message) in [(503, "service unavailable"), (401, "invalid key")] {
+        // The requests one call makes: an overloaded seat is asked again, a refused key is not.
+        for (status, message, asked) in [(503, "service unavailable", 4), (401, "invalid key", 1)] {
             let s = seats(
                 &["anthropic", "openai"],
                 true,
@@ -539,8 +540,7 @@ fn its_own_failure_benches_it_so_the_next_critical_steps_do_not_call_it_again() 
                 s.consensus(&executor, reviewer, 0.0).await;
                 requests.push(s.served().len());
             }
-            assert!(requests[0] > 0, "{status}");
-            assert_eq!(requests, [requests[0]; 3], "{status}");
+            assert_eq!(requests, [asked; 3], "{status}");
             assert!(s.served().iter().all(|seat| seat == "openai"));
             assert_eq!(reviewers, [Some("openai".to_owned()), None, None]);
             assert!(!s.health.is_available("openai"));
@@ -666,6 +666,7 @@ fn a_seat_that_refuses_inside_the_budget_is_still_recorded() {
         );
         let executor = s.executor();
         let reviewer = s.alternate(&executor);
+        // Room for the requests the real provider repeats before it gives up.
         s.consensus(&executor, reviewer, 60_000.0).await;
         assert!(!s.health.is_available("openai"));
     });
@@ -702,11 +703,7 @@ fn a_chains_served_by_stamp_still_names_the_member_that_answered() {
             "a chain, as getProviderByName builds it",
         );
         let checked = s.consensus(&executor, Some(reviewer), 0.0).await;
-        // The chain fell over to the Claude member; that stamp is the booking.
-        let booked: Vec<String> = providers_of(&checked.usages)
-            .iter()
-            .map(|(name, ..)| provider_record_key(name))
-            .collect();
-        assert_eq!(booked, ["claude"], "{:?}", checked.usages);
+        // The chain fell over to the member it names "anthropic"; that stamp is the booking.
+        assert_eq!(providers_of(&checked.usages), [("anthropic", 10.0, 5.0)]);
     });
 }

@@ -80,8 +80,10 @@ fn leaves_nothing_a_later_tick_proposes_once_it_said_the_deployment_was_not_prop
             logs(),
         ));
         rig.registry.register(trigger.clone()).unwrap();
-        // Stopped: never started.
         let heartbeat = rig.heartbeat();
+        heartbeat.set_deploy_trigger(trigger.clone());
+        heartbeat.start().unwrap();
+        heartbeat.stop().unwrap();
 
         let outcome = propose_deployment(&heartbeat, Some(&trigger), ready()).unwrap();
 
