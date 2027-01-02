@@ -250,7 +250,8 @@ for (let i = 0; i < 400; i++) {
 // ── Paths the person named ─────────────────────────────────────────────────
 const up = path.dirname(process.cwd());
 const shown = (s: string): string =>
-  [[process.cwd(), "$CWD"], [up, "$UP"], [path.dirname(up), "$UP2"], [homedir(), "$HOME"]]
+  // Innermost first: on Windows the recording HOME lies below `$UP2`.
+  [[homedir(), "$HOME"], [process.cwd(), "$CWD"], [up, "$UP"], [path.dirname(up), "$UP2"]]
     .reduce((t, [from, to]) => maskDir(t, from!, to!), s);
 const messagePieces = [
   "read ", "please ", "/srv/a", "/b.md", "~/", "~bob/", "Design", "\\ ", "\\", " ", '"', "'", "`", "(", ")", "<", ">", "|", ".", ",", ";", ":",

@@ -198,7 +198,8 @@ function record(script, full, seed, log, options = {}) {
 }
 
 /** The drive-rooted paths of a line: a rooted input such as `/x` resolves onto the checkout's drive. */
-const drives = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:\/[^"' ]*/g));
+// `cmd.exe` is where every Windows has it, so the errors that name it are kept.
+const drives = (line) => new Set(plain(line).match(/(?<![a-z])[a-z]:\/[^"' ]*/g)?.filter((path) => !path.startsWith("c:/windows/system32/cmd.exe")));
 
 /** The case lines of a fixture file, by name, as the recorder wrote them. */
 function lines(text) {

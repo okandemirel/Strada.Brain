@@ -229,7 +229,12 @@ export async function run(scenario: Scenario): Promise<unknown> {
     globalThis.fetch = savedFetch;
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
     Object.assign(process.env, saved);
-    rmSync(t, { recursive: true, force: true });
+    try {
+      rmSync(t, { recursive: true, force: true });
+    } catch (error) {
+      // Windows holds a database that is still open; the case stands.
+      if (process.platform !== "win32") throw error;
+    }
   }
   return results;
 }

@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -140,7 +140,7 @@ function errorLine(stderr: string, root: string): string | null {
 /* --- the pure halves of the acceptance runner -------------------------------- */
 
 async function pure() {
-  const m = await import(path.join(repo, "scripts/ci/release-acceptance.mjs"));
+  const m = await import(pathToFileURL(path.join(repo, "scripts/ci/release-acceptance.mjs")).href);
   const cases: unknown[] = [];
   const argvs: string[][] = [
     [], ["--keep"], ["--only", "restore,upgrade", "--json", "out/report.json", "--keep", "--port", "4100"],
@@ -379,7 +379,7 @@ async function smokes() {
     cases.push({ kind: "smoke", name: mode || "passes", world: recipe, env, code: result.code, out: mask(result.out, root), error: errorLine(result.err, root), left: left(root) });
     rmSync(root, { recursive: true, force: true });
   }
-  const m = await import(path.join(repo, "scripts/release/cli-release-smoke.mjs"));
+  const m = await import(pathToFileURL(path.join(repo, "scripts/release/cli-release-smoke.mjs")).href);
   const sandbox = m.createSmokeSandbox("/t/root");
   const saved = process.env;
   process.env = { KEEP: "1", ANTHROPIC_API_KEY: "from-the-shell", OLLAMA_MODEL: "x", HOME: "/developer", LOG_LEVEL: "debug" } as any;
@@ -396,7 +396,7 @@ async function mocks() {
   const log = path.join(os.tmpdir(), "mock.log");
   process.env.STRADA_MOCK_LOG_PATH = log;
   Date.now = () => 1_700_000_000_123;
-  const m = await import(path.join(repo, "scripts/release/mock-kimi-hook.mjs"));
+  const m = await import(pathToFileURL(path.join(repo, "scripts/release/mock-kimi-hook.mjs")).href);
   const HEADER = m.TURN_CONTEXT_HEADER;
   let seed = Number(process.env.SB_SEED ?? 7);
   const next = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };

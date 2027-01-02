@@ -278,7 +278,7 @@ async function run(name: string, op: string, input: World, call: (world: World) 
   state.world = world;
   events = [];
   for (const key of ENV) delete process.env[key];
-  Object.assign(process.env, ownEnv, JSON.parse(JSON.stringify(world["vars"] ?? {}).replaceAll("<home>", home)));
+  Object.assign(process.env, ownEnv, JSON.parse(JSON.stringify(world["vars"] ?? {}).replaceAll("<home>", () => inJson(home))));
   writeFileSync(join(fake, "which.out"), world["which"]?.out?.replaceAll("<fake>", fake) ?? (world["which"] === false ? "" : `${fake}/ffmpeg\n`));
   writeFileSync(join(fake, "which.code"), String(world["which"]?.code ?? (world["which"] === false ? 1 : 0)));
   writeFileSync(join(fake, "ffmpeg.mode"), world["ffmpeg"]?.mode ?? "copy");
