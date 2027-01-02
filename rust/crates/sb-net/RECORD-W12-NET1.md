@@ -10,11 +10,11 @@ its head how it is run.
 
 | Id | End | Proof |
 | --- | --- | --- |
-| F59.6, W2-NET.6 | repaired | `src/net/tls.rs`; `tests/w12_net1_tls.rs` against `tls.json` |
-| F89.3, W2-NET.2 | repaired | `src/net/tls.rs` (`NODE_TLS_REJECT_UNAUTHORIZED` read at each connection, one warning), used by fetch, the pinned client, Slack, Telegram and Discord; `tests/w12_net1_tls_unchecked.rs` |
+| F59.6, W2-NET.6 | repaired | `src/net/tls.rs`; `tests/w12_net1_tls.rs` against `tls.json`; a certificate's name and the chains that end in `NODE_EXTRA_CA_CERTS`: `tests/w12_net1_trust.rs` against `trust.json`; Slack's clients: `sb-channels/tests/w12_net1_slack_tls.rs` |
+| F89.3, W2-NET.2 | repaired | `src/net/tls.rs` (`NODE_TLS_REJECT_UNAUTHORIZED` read at each connection, one warning), used by fetch, the pinned client, Slack, Telegram and Discord; `tests/w12_net1_tls_unchecked.rs`, and the one warning `tests/w12_net1_warning.rs` |
 | W2-NET.1 | decided difference: HTTP/1.1 only | `tests/w12_net1_tls.rs`, cases `h2 or http/1.1` (reached) and `h2 only` (refused) |
 | F148.3 | repaired | `sb-channels` `slack/bolt/dial.rs`; `tests/w12_net1_slack_refused.rs` (Linux) against `refused.json` |
-| F513.2, W10-CMP3.8 | repaired | `sb-channels` `slack/bolt/console.rs`; `tests/w12_net1_bolt_lines.rs` against `bolt-lines.json` |
+| F513.2, W10-CMP3.8 | repaired | `sb-channels` `slack/bolt/console.rs`; `tests/w12_net1_bolt_lines.rs` against `bolt-lines.json`, `tests/w12_net1_bolt_lines_more.rs` against `bolt-lines-more.json` |
 | F513.3, W10-CMP3.9 | repaired | `slack/bolt/web.rs` `answer`; `tests/w12_net1_slack_compress.rs` against `compress.json` |
 | F515.1 | repaired | `slack/bolt/web.rs` `post_following`; `tests/w12_net1_slack_response_url.rs` against `response-url.json` |
 | F120.2, W3-CH1.2 | test repaired | `sb-channels/tests/telegram_bot_test.rs` asks `sb_goals`' `detect_command` |
@@ -32,8 +32,17 @@ its head how it is run.
   `http/1.1` only, as here). A server that speaks nothing but HTTP/2 is not reached: the error is
   `ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL`. Every provider in use answers HTTP/1.1.
 - TLS: the OpenSSL thread id and source positions inside a recorded message are printed as
-  constants. A TLS fault none of the recorded cases shows is coded `ERR_SSL_PROTOCOL_ERROR` with
-  the library's text. The pinned client's errors carry no `cause`.
+  constants. A handshake fault none of the recorded cases shows is coded
+  `ERR_SSL_PROTOCOL_ERROR` with the library's text. The pinned client's errors carry no `cause`.
+- Certificates both sides refuse, but for which Node has a name of its own: an intermediate that is
+  no authority (`INVALID_PURPOSE`), too long a path (`PATH_LENGTH_EXCEEDED`), an unknown critical
+  extension, a name constraint, a key too weak (`UNSPECIFIED`). Here they are called by what the
+  chain looks like, mostly `SELF_SIGNED_CERT_IN_CHAIN`. Alternative names other than DNS, address,
+  URI and mail are all printed `othername:<unsupported>`.
+- The warning of `NODE_TLS_REJECT_UNAUTHORIZED=0` comes once a connection is open; Node gives it
+  before it connects, so also for an address that refuses.
+- More than six warnings in one Slack answer: Node prints the list in columns, here it is one a
+  line.
 - A Slack address that never answers: Node goes on to the next address after 250 ms; the Web
   API's first attempt waits the system's connect timeout. The error words are the same, later.
 - Turns: a Claude call takes fewer here (chat stream 6 for the original's 73, chat 7 for 27: the
