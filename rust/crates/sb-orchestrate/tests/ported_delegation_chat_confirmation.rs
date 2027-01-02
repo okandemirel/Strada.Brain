@@ -330,6 +330,10 @@ impl IChannelInteractive for Telegram {
         asked.open.set(asked.open.get() + 1);
         asked.most.set(asked.most.get().max(asked.open.get()));
         if asked.after_ms > 0.0 {
+            // A late answer is waited for in virtual time, from the question on. Up to here the
+            // write judge has run `git`, which the virtual clock cannot see: it would jump to
+            // the end of the sub-agent's budget while git was still answering.
+            sb_rt::use_virtual_time();
             pause(asked.after_ms).await;
         }
         asked.open.set(asked.open.get() - 1);
@@ -657,8 +661,7 @@ fn are_asked_about_when_a_run_answering_a_message_delegates_and_its_no_holds() {
 // The channel's own limit bounds a question, not what is left of the sub-agent's time.
 #[test]
 fn wait_for_the_sender_past_the_sub_agent_s_time_budget_and_run_on_a_late_yes() {
-    // Real time, as the original: with a budget this short, virtual time sometimes jumps to its
-    // end while the run waits on something outside the loop, before anything is asked.
+    // Starts on the real clock; the question turns it virtual (see `request_confirmation`).
     run_case(false, async || {
         let t = setup("Yes", 6_000.0, 5_000.0);
         let result = t
