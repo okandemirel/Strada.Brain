@@ -260,7 +260,6 @@ fn spoken(folder: &str) -> Vec<(String, &'static str, Vec<u8>)> {
                 "ogg" => "audio/ogg",
                 "webm" => "audio/webm",
                 "m4a" => "audio/mp4",
-                "flac" => "audio/flac",
                 other => panic!("{other}: no type for it"),
             };
             let bytes = std::fs::read(format!("{folder}/{name}")).expect("the audio");

@@ -151,7 +151,7 @@ fn apart(sections: Sections) -> Sections {
         // The rows of the retrievals are sorted by the measured time before it is masked, so
         // their order is the clock's.
         // The full-text table numbers its rows as the notes came: which of two the file watch
-        // meets first goes with the disk.
+        // meets first goes with which write comes first.
         if name.ends_with("_fts_content") || name.ends_with("_fts_docsize") {
             let mut number = sb_js::Regex::new(r"^\d+ \| ", "").unwrap();
             for line in &mut lines {
