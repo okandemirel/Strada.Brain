@@ -150,16 +150,20 @@ pub fn strict_eq(a: &Value, b: &Value) -> bool {
 }
 
 /// The bytes of a blob column, which `sb-sqlite` hands over as `JSON.stringify` shows a Buffer.
-fn blob_text(value: &Value) -> Option<String> {
+pub fn blob_bytes(value: &Value) -> Option<Vec<u8>> {
     if !is_str(prop(value, "type"), "Buffer") {
         return None;
     }
     let data = prop(value, "data").as_array()?;
-    let bytes: Vec<u8> = data
-        .iter()
-        .map(|b| b.as_number().map_or(0, |n| n as u8))
-        .collect();
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    Some(
+        data.iter()
+            .map(|b| b.as_number().map_or(0, |n| n as u8))
+            .collect(),
+    )
+}
+
+fn blob_text(value: &Value) -> Option<String> {
+    blob_bytes(value).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// `` `${value}` ``.

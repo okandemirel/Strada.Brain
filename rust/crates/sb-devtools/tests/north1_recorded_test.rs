@@ -70,6 +70,12 @@ recorded_cases! {
     odd_no_git_on_path_and_a_brain_root_that_is_no_checkout => "odd: no git on PATH, and a brain root that is no checkout",
     odd_cache_hit_lines_with_wide_labels_large_and_fractional_numbers_and_inherited_names => "odd: cache-hit lines with wide labels, large and fractional numbers, and inherited names",
     odd_c_text_the_scan_must_keep_apart => "odd: C# text the scan must keep apart",
+    odd_an_admitted_acceptance_run_with_neither_a_total_nor_the_tests_it_expected => "odd: an admitted acceptance run with neither a total nor the tests it expected",
+    odd_a_campaign_whose_id_is_a_blob => "odd: a campaign whose id is a blob",
+    odd_a_campaign_whose_project_root_is_a_blob => "odd: a campaign whose project root is a blob",
+    odd_a_campaign_with_no_project_root => "odd: a campaign with no project root",
+    odd_a_numbering_gap_with_a_series_that_has_no_text_and_a_missing_list_that_is_none => "odd: a numbering gap with a series that has no text and a missing list that is none",
+    odd_vault_indexes_whose_embedding_mode_is_a_blob_a_number_and_nothing => "odd: vault indexes whose embedding mode is a blob, a number and nothing",
 }
 
 #[test]

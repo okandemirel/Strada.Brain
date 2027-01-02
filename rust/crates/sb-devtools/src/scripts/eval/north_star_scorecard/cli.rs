@@ -683,7 +683,7 @@ pub fn format_report(card: &Value) -> Result<JsString, ScoreError> {
     let proof = field(scope, "proofCampaign");
     let chosen = text(scope, "proofCampaignChosenBy")?;
     let chosen = if sb_js::json::truthy(proof) {
-        js!["campaign ", template(proof)?, ", ", chosen]
+        js!["campaign ", column_template(proof)?, ", ", chosen]
     } else {
         chosen
     };

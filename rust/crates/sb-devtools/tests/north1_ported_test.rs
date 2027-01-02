@@ -13,13 +13,30 @@ use sb_devtools::scripts::eval::north_star_scorecard::platform::{
 use sb_devtools::scripts::eval::north_star_scorecard::unity_readers::{
     Autorotate, screen_orientation_of,
 };
-use sb_devtools::scripts::eval::north_star_scorecard::vault_classifier::classify_vault_path;
+use sb_devtools::scripts::eval::north_star_scorecard::vault_classifier::{
+    classify_vault_path, path_argument,
+};
 use sb_js::JsString;
 use sb_js::json::{Value, parse};
 use sb_log::runtime_paths::{Env, Platform, RuntimePathOptions, resolve_runtime_paths};
 
 fn spec(text: &str) -> SpecPlatform {
     read_spec_platform(&JsString::from(text)).unwrap()
+}
+
+#[test]
+fn names_the_value_a_path_column_holds_in_place_of_text() {
+    let refused = |value: Value| path_argument("paths[1]", &value).unwrap_err().to_string();
+    let words = "TypeError [ERR_INVALID_ARG_TYPE]: The \"paths[1]\" argument must be of type string. Received";
+    assert_eq!(
+        refused(Value::Number(-0.0)),
+        format!("{words} type number (-0)")
+    );
+    assert_eq!(
+        refused(Value::Number(0.0)),
+        format!("{words} type number (0)")
+    );
+    assert_eq!(refused(Value::Null), format!("{words} null"));
 }
 
 #[test]

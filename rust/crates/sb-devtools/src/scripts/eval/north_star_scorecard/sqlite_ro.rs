@@ -5,10 +5,10 @@ use std::fs::File;
 use std::io::{self, Read};
 
 use rusqlite::MAIN_DB;
-use sb_js::json::Value;
+use sb_js::json::{Object, Value};
 use sb_sqlite::{Connection, DbError};
 
-use super::js::{ScoreError, column_number, template};
+use super::js::{ScoreError, blob_bytes, column_number, template};
 
 /// A database the card was told of: open, or the cause it is not.
 pub struct Source {
@@ -147,9 +147,35 @@ pub fn columns_of(db: &Connection, table: &str) -> Result<Vec<String>, ScoreErro
         .collect()
 }
 
+/// `db.prepare(sql).get(...params)` of parameters read from columns: a blob goes into the text as a
+/// literal, in the place of its `?`.
+pub fn get_bound(
+    db: &Connection,
+    sql: &str,
+    params: &[Value],
+) -> Result<Option<Object>, ScoreError> {
+    let mut pieces = sql.split('?');
+    let mut text = pieces.next().unwrap_or_default().to_owned();
+    let mut bound = Vec::new();
+    for (param, piece) in params.iter().zip(pieces) {
+        match blob_bytes(param) {
+            Some(bytes) => {
+                let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                text.push_str(&format!("x'{hex}'"));
+            }
+            None => {
+                text.push('?');
+                bound.push(param.clone());
+            }
+        }
+        text.push_str(piece);
+    }
+    Ok(sb_sqlite::get(db, &text, &bound)?)
+}
+
 /// `countOf`: the first column of the first row, as a number.
 pub fn count_of(db: &Connection, sql: &str, params: &[Value]) -> Result<f64, ScoreError> {
-    let row = sb_sqlite::get(db, sql, params)?;
+    let row = get_bound(db, sql, params)?;
     match row.as_ref().and_then(|r| r.iter().next()) {
         Some((_, value)) if !matches!(value, Value::Null) => column_number(value),
         _ => Ok(0.0),

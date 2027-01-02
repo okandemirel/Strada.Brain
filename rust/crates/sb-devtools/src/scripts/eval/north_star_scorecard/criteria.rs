@@ -16,7 +16,7 @@ use super::js::{
 };
 use super::platform::criterion_g;
 use super::rungs::{campaigns_cause, ledger_counts, measured, num, play_evidence, rung6, scanned};
-use super::sqlite_ro::{Source, columns_of, has_table, resolve};
+use super::sqlite_ro::{Source, columns_of, get_bound, has_table, resolve};
 use super::unity_readers::Registration;
 use super::vault_classifier::{path_argument, retrieval_line};
 use super::verdict::{Check, Id, Item, blocked, fail, holds, pass, unmeasured};
@@ -54,10 +54,14 @@ pub struct Proof<'a> {
     pub chosen_by: String,
 }
 
-/// `realpathSync(path)`, else `path.resolve(path)`.
-fn real_or_resolved(path: &str) -> String {
-    sb_log::node_fs::canonicalize(sb_js::path::named(path))
-        .map_or_else(|_| resolve(path), |p| p.to_string_lossy().into_owned())
+/// `realpathSync(path)`, which takes any value as its text, else `path.resolve(path)`, which
+/// takes a string only.
+fn real_or_resolved(path: &Value) -> Result<String, ScoreError> {
+    let text = column_template(path)?.to_string_lossy();
+    match sb_log::node_fs::canonicalize(sb_js::path::named(&text)) {
+        Ok(real) => Ok(real.to_string_lossy().into_owned()),
+        Err(_) => Ok(resolve(&path_argument("paths[0]", path)?.to_string_lossy())),
+    }
 }
 
 fn choose_proof_campaign(ctx: &Context) -> Result<Proof<'_>, ScoreError> {
@@ -82,11 +86,10 @@ fn choose_proof_campaign(ctx: &Context) -> Result<Proof<'_>, ScoreError> {
         return chosen(None, "campaigns.db holds no campaign");
     }
     if let Some(project) = &ctx.project_path {
-        let real = real_or_resolved(project);
+        let real = real_or_resolved(&Value::from(project.as_str()))?;
         let mut mine = None;
         for c in &store.all {
-            let root = path_argument("paths[0]", &c.project_root)?.to_string_lossy();
-            if real_or_resolved(&root) == real {
+            if real_or_resolved(&c.project_root)? == real {
                 mine = Some(c);
             }
         }
@@ -116,7 +119,7 @@ fn campaign_window_end(campaign: &Campaign, tasks: &Source) -> Result<f64, Score
     {
         let sql = "SELECT max(updated_at) AS at FROM tasks WHERE campaign_id = ?";
         // An unreadable tasks.db leaves the window where the campaign's own records put it.
-        if let Ok(row) = sb_sqlite::get(db, sql, std::slice::from_ref(&campaign.id)) {
+        if let Ok(row) = get_bound(db, sql, std::slice::from_ref(&campaign.id)) {
             let at = match row.as_ref().and_then(|r| r.get("at")) {
                 Some(at) if !nullish(at) => column_number(at)?,
                 _ => f64::NAN,
@@ -242,6 +245,7 @@ fn gap_text(gap: &Value) -> Result<JsString, ScoreError> {
             format!("Cannot read properties of {what} (reading 'series')"),
         ));
     }
+    let series = template(prop(gap, "series"))?;
     let missing = prop(gap, "missing");
     let missing = match missing {
         value if nullish(value) => js![""],
@@ -253,7 +257,7 @@ fn gap_text(gap: &Value) -> Result<JsString, ScoreError> {
             ));
         }
     };
-    Ok(js![template(prop(gap, "series"))?, " missing ", missing])
+    Ok(js![series, " missing ", missing])
 }
 
 fn criterion_b(run: &Campaign) -> Result<Item, ScoreError> {
@@ -401,11 +405,7 @@ fn run_problems(
     }
     let expected = prop(run, "expected").as_array().map(<[Value]>::len);
     let total = prop(run, "total");
-    let complete = match expected {
-        Some(n) => strict_eq(total, &num(n)),
-        None => matches!(total, Value::Null),
-    };
-    if !complete {
+    if expected.is_none_or(|n| !strict_eq(total, &num(n))) {
         let total = if nullish(total) {
             js!["unrecorded"]
         } else {
@@ -856,6 +856,10 @@ fn criterion_k(ctx: &Context) -> Result<Item, ScoreError> {
             }
         })
         .collect();
+    let shown_modes = modes
+        .iter()
+        .map(column_template)
+        .collect::<Result<Vec<_>, _>>()?;
     let notes = vec![
         js![
             "measured on ",
@@ -866,7 +870,7 @@ fn criterion_k(ctx: &Context) -> Result<Item, ScoreError> {
         ],
         js![
             "embedding mode per index: ",
-            join_values(&modes, ", ")?,
+            join(&shown_modes, ", "),
             "; ",
             embeddings,
             " embedding rows"

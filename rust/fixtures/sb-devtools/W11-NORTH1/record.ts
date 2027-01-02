@@ -1244,6 +1244,44 @@ record("odd: C# text the scan must keep apart", (root) => {
   return card(root, ORCHARD);
 });
 
+/** A home whose campaigns.db holds one delivered campaign, written as SQL: any column takes any value. */
+function plainHome(root: string, row: { id?: string; projectRoot?: string; requirements?: unknown; input?: unknown }): void {
+  const memory = join(root, "home", ".strada-memory");
+  mkdirSync(memory, { recursive: true });
+  mkdirSync(join(root, "Mill", "Assets"), { recursive: true });
+  const id = row.id ?? "'c0'";
+  const text = (v: unknown) => `'${JSON.stringify(v).replaceAll("'", "''")}'`;
+  const requirements = row.requirements === undefined ? "NULL" : text(row.requirements);
+  replaceDb(
+    join(memory, "campaigns.db"),
+    `CREATE TABLE campaigns (id, chat_id, project_root, state, milestones_json, requirements_json, created_at, updated_at, delivery_reported, scope_gate_since);
+     CREATE TABLE campaign_judgements (seq INTEGER PRIMARY KEY, campaign_id, milestone_id, at, mode, green, basis, revision, input_json);
+     INSERT INTO campaigns VALUES (${id}, 'chat', ${row.projectRoot ?? "'/invented/mill'"}, 'done', ${text([{ id: "m1", status: "green" }])}, ${requirements}, ${T0}, ${T0 + HOUR}, 1, ${T0});
+     INSERT INTO campaign_judgements VALUES (1, ${id}, 'm1', ${T0}, 'on', 1, 'proven', 'rev-b', ${text(row.input ?? {})});`,
+  );
+  replaceDb(
+    join(memory, "tasks.db"),
+    `CREATE TABLE tasks (id, chat_id, parent_id, campaign_id, origin, status, created_at, updated_at, completed_at);
+     INSERT INTO tasks VALUES ('t1', 'chat', NULL, ${id}, NULL, 'completed', ${T0}, ${T0 + 3 * HOUR}, NULL);`,
+  );
+}
+const plain = (name: string, row: Parameters<typeof plainHome>[1], extra: string[] = []) =>
+  record(name, (root) => {
+    plainHome(root, row);
+    return card(root, extra);
+  });
+plain("odd: an admitted acceptance run with neither a total nor the tests it expected", { input: { run: { admitted: true, revision: "rev-b", total: null }, sources: [{ writer: WRITER }] } });
+plain("odd: a campaign whose id is a blob", { id: "x'633000ff'" });
+plain("odd: a campaign whose project root is a blob", { projectRoot: "x'4d696c6c'" }, ["--project", "<ROOT>/Mill"]);
+plain("odd: a campaign with no project root", { projectRoot: "NULL" }, ["--project", "<ROOT>/Mill"]);
+plain("odd: a numbering gap with a series that has no text and a missing list that is none", { requirements: { rows: [], numberingGaps: [{ series: { toString: 1 }, missing: "3" }] } });
+record("odd: vault indexes whose embedding mode is a blob, a number and nothing", (root) => {
+  for (const [name, mode] of [["a", "x'4142'"], ["b", "5"], ["c", "NULL"]]) {
+    replaceDb(join(root, `${name}.db`), `CREATE TABLE vault_files (path); INSERT INTO vault_files VALUES ('${name}.cs'); CREATE TABLE vault_meta (key, value); INSERT INTO vault_meta VALUES ('embedding_mode', ${mode});`);
+  }
+  return card(root, ["a", "b", "c"].flatMap((name) => ["--vault", `<ROOT>/${name}.db`]));
+});
+
 /* --- single functions -------------------------------------------------------- */
 
 const calls: unknown[] = [];

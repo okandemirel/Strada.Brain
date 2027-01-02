@@ -119,12 +119,13 @@ pub struct Vault {
 /// `The "paths[1]" argument must be of type string`, of a column that holds none.
 fn not_a_string(argument: &str, value: &Value) -> Result<ScoreError, ScoreError> {
     let received = match value {
+        Value::Number(n) if *n == 0.0 && n.is_sign_negative() => "type number (-0)".to_owned(),
         Value::Number(_) => format!("type number ({})", template(value)?.to_string_lossy()),
         Value::Object(_) => "an instance of Buffer".to_owned(),
         other => template(other)?.to_string_lossy(),
     };
     Ok(ScoreError::thrown(
-        "TypeError",
+        "TypeError [ERR_INVALID_ARG_TYPE]",
         format!("The \"{argument}\" argument must be of type string. Received {received}"),
     ))
 }
