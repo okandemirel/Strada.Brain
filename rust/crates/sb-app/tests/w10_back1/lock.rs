@@ -23,7 +23,11 @@ fn masked(text: &str) -> String {
 }
 
 fn start(place: &Place, engine: Engine, web: u16) -> Process {
-    Process::spawn(place.command(engine, "project", web, &["start", "--channel", "web"]))
+    let mut command = place.command(engine, "project", web, &["start", "--channel", "web"]);
+    // A start asks whether its ports are free before it asks for the lock: two starts at one moment
+    // that shared a dashboard port would each see the other's question.
+    command.env("DASHBOARD_PORT", free_port().to_string());
+    Process::spawn(command)
 }
 
 /// The start of `engine` that is refused: what it said on standard error.
