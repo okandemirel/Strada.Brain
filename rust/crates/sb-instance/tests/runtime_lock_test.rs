@@ -6,7 +6,7 @@
 #[path = "common/child.rs"]
 mod child;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
@@ -159,6 +159,37 @@ const STALE: &str =
 
 fn lock_of(pid: u32, channel: &str) -> String {
     format!(r#"{{"pid":{pid},"startedAtIso":"2026-01-01T00:00:00Z","channel":"{channel}"}}"#)
+}
+
+#[test]
+fn a_release_waits_for_the_system_over_turns_of_the_loop() {
+    let turns = block(async {
+        let roots = Roots::new();
+        let release = release_of(&roots.acquire("web").await).unwrap();
+        let done = Rc::new(Cell::new(false));
+        let settled = done.clone();
+        let released = start(async move {
+            release.release().await.unwrap();
+            settled.set(true);
+        });
+        for _ in 0..100 {
+            sb_rt::yield_now().await;
+        }
+        assert!(
+            !done.get(),
+            "the queue of promises alone does not settle it"
+        );
+        let mut turns = 0;
+        while !done.get() {
+            sb_rt::set_immediate().await;
+            turns += 1;
+        }
+        released.await;
+        assert!(!exists(&roots.lock_path()) && !exists(&roots.legacy_path()));
+        turns
+    });
+    // The rename, the read and the removal, of the lock and then of its copy for older builds.
+    assert_eq!(turns, 6);
 }
 
 #[test]

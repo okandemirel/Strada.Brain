@@ -31,6 +31,8 @@ pub use cancel::{
     CancelReason, CancelToken, Registration, ScopeLevel, TokenResource, VerdictCause,
 };
 pub use emitter::{Bus, BusListener, Emit, Event, Handled, ListenerError, NodeEmitter};
+#[cfg(feature = "test-hooks")]
+pub use exec::move_clock;
 pub use exec::{
     Hooks, date_now, detach, idle, pass_virtual_time, process_uptime, run, run_with, start,
     uncaught, use_virtual_time,

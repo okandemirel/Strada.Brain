@@ -144,6 +144,8 @@ pub fn product_host(options: HostOptions) -> Result<BootHost, AppError> {
         env: channel_env,
         hub_owners: Rc::new(|| OwnerStoreOption::Default),
     };
+    #[cfg(any(test, feature = "test-hooks"))]
+    let channel_host = crate::core::test_edges::fake_chat::replaced(channel_host, &env);
 
     let deps_host = DepsHost {
         env: env.clone(),

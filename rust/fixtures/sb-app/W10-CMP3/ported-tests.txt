@@ -1,0 +1,4 @@
+W10-CMP3 ports no original test file: the comparison is new test code with no original lines.
+No earlier unit's ported-tests.txt lists a case as left for this unit. The cases earlier units
+left "until W10" (`is what bootstrap actually supplies`, and its retrieval-matcher form) were
+closed by W10-BOOT2 in `sb-app/tests/w10_boot2_source_wiring.rs`.

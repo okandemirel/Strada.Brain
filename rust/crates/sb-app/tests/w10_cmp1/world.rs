@@ -203,7 +203,7 @@ pub fn strada_project() -> Vec<(String, Seed)> {
 }
 
 /// Where `node` is: the original and what it starts find it there.
-fn node_folder() -> String {
+pub fn node_folder() -> String {
     let path = std::env::var("PATH").unwrap_or_default();
     path.split(':')
         .find(|folder| std::path::Path::new(folder).join("node").is_file())

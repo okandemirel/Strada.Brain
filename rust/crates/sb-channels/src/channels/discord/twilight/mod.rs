@@ -283,7 +283,7 @@ impl DiscordClient for TwilightClient {
     ) -> Call<'a> {
         Box::pin(async move {
             // A `REST` of its own, as the original makes one.
-            let rest = Rest::new(token, self.0.host.as_deref());
+            let rest = Rest::alone(token, self.0.host.as_deref());
             let path = match guild_id {
                 Some(guild) => {
                     format!("applications/{application_id}/guilds/{guild}/commands")

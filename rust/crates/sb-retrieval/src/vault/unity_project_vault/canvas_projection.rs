@@ -1,12 +1,13 @@
 //! `graph.canvas`: written from the store, read back for the portal.
 
-use std::future::ready;
 use std::rc::Rc;
 
 use sb_contracts::AppError;
 use sb_js::json::{self, Object, Value};
 use sb_rt::common::atomic_file::{AtomicWriteOptions, write_file_atomic};
 use sb_rt::start;
+
+use crate::vault::discovery::answered;
 
 use super::super::canvas_generator::build_canvas;
 use super::super::node;
@@ -74,7 +75,7 @@ pub(crate) async fn regenerate(core: Rc<VaultCore>) -> Result<(), AppError> {
 
 /// `readCanvas`: an empty graph where the file cannot be read.
 pub(crate) async fn read_canvas(core: Rc<VaultCore>) -> Result<Value, AppError> {
-    let parsed = ready(node::read_utf8(&core.canvas_path))
+    let parsed = answered(node::read_utf8(&core.canvas_path))
         .await
         .ok()
         .and_then(|raw| json::parse(&raw).ok());

@@ -87,9 +87,11 @@ impl LogEntry {
 pub type Clock = Box<dyn Fn() -> f64 + Send + Sync>;
 
 fn system_clock() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
+    sb_js::test_clock::wall(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64),
+    )
 }
 
 /// What a logger is made of. [`LoggerConfig::new`] gives the process's clock, zone and stdout.

@@ -1,7 +1,8 @@
 //! `createShutdownHandler` of `core/bootstrap-wiring.ts`: one order, one time limit.
 //!
 //! The collaborators are given as steps: what `await step()` awaits in the original. A step
-//! that answers at once costs the one turn `await` of a plain value costs.
+//! that answers at once costs the one tick `await` of a plain value costs, and each step one
+//! more, by which `await runStep(..)` goes on.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -18,10 +19,30 @@ use super::super::shutdown_handlers::{Failure, ShutdownStep};
 /// What a step answered: at once, or by a promise that has already started.
 pub enum StepRun {
     Done(Result<(), String>),
-    Pending(sb_rt::Task<Result<(), String>>),
+    Pending(Task<Result<(), String>>),
+    /// A promise that never rejects.
+    Settling(Task<()>),
+}
+
+impl StepRun {
+    async fn answer(self) -> Result<(), String> {
+        match self {
+            StepRun::Done(result) => {
+                yield_now().await;
+                result
+            }
+            StepRun::Pending(task) => task.await,
+            StepRun::Settling(task) => {
+                task.await;
+                Ok(())
+            }
+        }
+    }
 }
 
 pub type Step = Box<dyn Fn() -> StepRun>;
+/// `server.stop()`.
+pub type StopServer = Box<dyn Fn() -> Task<Result<(), String>>>;
 /// `taskManager.failActiveTasksOnShutdown`.
 pub type FailTasks = Box<dyn Fn(&JsString) -> Result<(), String>>;
 
@@ -36,6 +57,14 @@ where
     F: Future<Output = Result<(), String>> + 'static,
 {
     Box::new(move || StepRun::Pending(start(run())))
+}
+
+/// A step that hands on a promise which its collaborator started.
+pub fn promise_step(run: impl Fn() -> Result<Task<()>, String> + 'static) -> Step {
+    Box::new(move || match run() {
+        Ok(promise) => StepRun::Settling(promise),
+        Err(error) => StepRun::Done(Err(error)),
+    })
 }
 
 /// An unfinished task of storage.
@@ -92,7 +121,7 @@ pub struct ShutdownOptions {
     pub task_manager: Option<FailTasks>,
     pub task_storage: Option<Rc<dyn ShutdownTaskStorage>>,
     /// The workspace bridges and listeners, stopped together.
-    pub stoppable_servers: Vec<Step>,
+    pub stoppable_servers: Vec<StopServer>,
     /// Whether the original was handed a list of servers at all.
     pub has_stoppable_servers: bool,
     pub event_bus: Option<Step>,
@@ -196,14 +225,11 @@ fn meta(entries: &[(&str, Value)]) -> Option<Meta> {
 
 /// Runs one disposal step in isolation: what it throws is logged and passed over.
 async fn run_step(logger: &Logger, name: &str, run: StepRun) {
-    let result = match run {
-        StepRun::Done(result) => {
-            yield_now().await;
-            result
-        }
-        StepRun::Pending(task) => task.await,
-    };
-    if let Err(error) = result {
+    finish_step(logger, name, run.answer()).await;
+}
+
+async fn finish_step(logger: &Logger, name: &str, run: impl Future<Output = Result<(), String>>) {
+    if let Err(error) = run.await {
         let _ = logger.warn(
             "Shutdown step failed (continuing)",
             meta(&[
@@ -212,6 +238,8 @@ async fn run_step(logger: &Logger, name: &str, run: StepRun) {
             ]),
         );
     }
+    // The promise of `runStep` itself.
+    yield_now().await;
 }
 
 async fn optional_step(logger: &Logger, name: &str, step: Option<&Step>) {
@@ -287,21 +315,8 @@ async fn graceful_shutdown(logger: &'static Logger, o: Rc<ShutdownOptions>) -> R
     }
 
     if o.has_stoppable_servers {
-        let mut pending = Vec::new();
-        let mut failed = None;
-        for stop in &o.stoppable_servers {
-            match stop() {
-                StepRun::Done(Err(error)) if failed.is_none() => failed = Some(error),
-                StepRun::Done(_) => {}
-                StepRun::Pending(task) => pending.push(task),
-            }
-        }
-        let run = match failed {
-            // `map` threw: nothing after it was called, and the step fails with it.
-            Some(error) => StepRun::Done(Err(error)),
-            None => StepRun::Pending(start(all_of(pending))),
-        };
-        run_step(logger, "stoppableServers", run).await;
+        let stopping = o.stoppable_servers.iter().map(|stop| stop()).collect();
+        finish_step(logger, "stoppableServers", all_of(stopping)).await;
     }
 
     // Drain the event bus and the learning queue before the pipeline stops.

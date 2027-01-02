@@ -1,7 +1,5 @@
 //! One file brought into the store and the vector index.
 
-use std::future::ready;
-
 use sb_contracts::AppError;
 use sb_contracts::vault::symbol_extractor::symbol_extractor_interface::{
     ExtractInput, ExtractLang, ExtractOutput,
@@ -12,6 +10,8 @@ use sb_js::json::Value;
 use sb_rt::{date_now, set_immediate, start};
 
 use sb_codeintel::vault::symbol_extractor::index::get_extractor_for;
+
+use crate::vault::discovery::answered;
 
 use super::super::chunker::chunk_file;
 use super::super::embedding_adapter::ChunkToEmbed;
@@ -118,8 +118,7 @@ pub(super) async fn reindex_file_internal(
             lang,
         } => (abs_path, rel_path, size, mtime_ms, lang),
     };
-    let read = ready(node::read_utf8(&abs_path)).await;
-    set_immediate().await;
+    let read = answered(node::read_utf8(&abs_path)).await;
     let body = match read {
         Ok(body) => body,
         // Only a vanished file loses its rows; a failed read leaves them.
