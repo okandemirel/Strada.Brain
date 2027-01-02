@@ -1,8 +1,5 @@
 //! `channels/discord/bot.attachments.test.ts`: the real media validation, and the mention policy.
 //!
-//! `campaign/campaign-intake.ts` is not ported: what intake makes of the message is left to it,
-//! and what it is given is asserted here.
-
 #![allow(clippy::unwrap_used)]
 
 mod common;
@@ -13,9 +10,11 @@ use std::rc::Rc;
 
 use common::*;
 use discord_common::*;
+use sb_campaign::campaign::campaign_intake::{CampaignIntent, detect_campaign_intent};
 use sb_channels::channels::discord::bot::DiscordChannel;
 use sb_channels::channels::discord::bot::client::MessageAttachment;
 use sb_contracts::channels::channel_messages_interface::{AttachmentType, IncomingMessage};
+use sb_js::JsString;
 
 const CAPTION: &str = "build the game in this GDD";
 
@@ -77,6 +76,11 @@ fn a_shared_pdf_gdd_reaches_intake_with_its_bytes_so_the_campaign_builds_that_do
         assert_eq!(attachment.r#type, AttachmentType::Document);
         assert_eq!(attachment.name, "PacMan_GDD.pdf");
         assert_eq!(attachment.data.as_ref(), Some(&pdf));
+        // Without the bytes this was `gdd-from-docs`: a different game.
+        assert!(matches!(
+            detect_campaign_intent(&got[0]).unwrap(),
+            Some(CampaignIntent::GddAttachment { source_name, .. }) if source_name == JsString::from("PacMan_GDD.pdf")
+        ));
     });
 }
 
