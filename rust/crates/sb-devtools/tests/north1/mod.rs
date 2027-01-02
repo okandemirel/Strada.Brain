@@ -26,10 +26,10 @@ pub fn recorded() -> Value {
 }
 
 pub fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .map_or(&[], |list| &list[..])
+    match value.get(key).and_then(Value::as_array) {
+        Some(list) => list,
+        None => &[],
+    }
 }
 
 pub fn text(value: &Value, key: &str) -> String {
@@ -151,11 +151,11 @@ pub struct Ran {
 
 fn without_clock(text: &str) -> String {
     for mark in ["North-star scorecard, ", "\"generatedAt\": \""] {
-        if let Some(at) = text.find(mark) {
-            let from = at + mark.len();
-            if let Some(rest) = text.get(from + 24..) {
-                return format!("{}<NOW>{rest}", &text[..from]);
-            }
+        // `2027-01-02T09:00:00.000Z` is 24 characters.
+        if let Some((before, after)) = text.split_once(mark)
+            && let Some(rest) = after.get(24..)
+        {
+            return format!("{before}{mark}<NOW>{rest}");
         }
     }
     text.to_owned()

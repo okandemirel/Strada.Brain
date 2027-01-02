@@ -163,6 +163,9 @@ fn classifies_a_vault_path_the_same_way_whichever_separator_it_arrives_with() {
 
 const HOME_DIR: &str = "/invented-user";
 
+/// An environment, the install root and the platform.
+type Root<'a> = (Vec<(&'a str, &'a str)>, &'a str, &'a str);
+
 /// A Brain install root: a source checkout when it holds .git.
 fn install_root(work: &north1::Folder, name: &str, checkout: bool) -> String {
     let dir = work.0.join(name);
@@ -201,7 +204,7 @@ fn agrees_with_resolve_runtime_paths_on_the_config_root() {
     let installed = install_root(&work, "installed", false);
     let elsewhere = format!("{}/elsewhere", work.path());
     let appdata = format!("{}/appdata", work.path());
-    let cases: [(Vec<(&str, &str)>, &str, &str); 8] = [
+    let cases: [Root; 8] = [
         (vec![], &checkout, "darwin"),
         (vec![("STRADA_HOME", &elsewhere)], &checkout, "linux"),
         (
