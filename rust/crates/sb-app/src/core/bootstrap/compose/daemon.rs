@@ -628,3 +628,7 @@ pub async fn compose_daemon(
         agents,
     })
 }
+
+#[cfg(test)]
+#[path = "daemon_tests.rs"]
+mod tests;
