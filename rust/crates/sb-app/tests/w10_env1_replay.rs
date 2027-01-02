@@ -255,6 +255,11 @@ fn every_reader_sees_what_the_original_sees() {
         let got = std::fs::read_to_string(&out)
             .unwrap()
             .replace(quoted.trim_matches('"'), "<ca>");
+        // The `sh` of Git for Windows gives an empty TMPDIR as the case's folder and `/=`.
+        let got = match msys(&root) {
+            Some(folder) => got.replace(&format!("||{folder}/="), "||"),
+            None => got,
+        };
         let got = json::parse(&got).unwrap();
         let Outcome::Ok(expected) = &case.expect else {
             panic!("{}: not a value", case.name)
@@ -272,6 +277,13 @@ fn every_reader_sees_what_the_original_sees() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// The folder as the `sh` of Git for Windows writes it: `C:\a` is `/c/a`.
+fn msys(folder: &std::path::Path) -> Option<String> {
+    let text = folder.to_str()?.replace('\\', "/");
+    let (drive, below) = text.split_once(':').filter(|_| cfg!(windows))?;
+    Some(format!("/{}{below}", drive.to_ascii_lowercase()))
+}
+
 /// What the original answers otherwise on Windows, where these were recorded on Linux:
 /// `os.tmpdir()` with neither `TEMP` nor `TMP`, the separator of `path.join`, and
 /// `os.homedir()`, which reads `USERPROFILE` and never `HOME`.
@@ -281,13 +293,12 @@ fn on_windows(expected: &Value) -> Value {
     };
     let mut windows = expected.clone();
     if let Value::Object(answers) = &mut windows {
-        answers.insert("tmpdir", Value::from(format!(r"{root}\temp").as_str()));
-        let invented = answers.get("homedir").and_then(Value::as_str);
+        if answers.get("tmpdir").is_some() {
+            answers.insert("tmpdir", Value::from(format!(r"{root}\temp").as_str()));
+        }
+        let asked = answers.get("homedir").and_then(Value::as_str);
         let profile = std::env::var("USERPROFILE").ok();
-        if let (true, Some(profile)) = (
-            invented.is_some_and(|h| h.to_string_lossy().starts_with("/invented")),
-            profile,
-        ) {
+        if let (true, Some(profile)) = (asked.is_some(), profile) {
             answers.insert("homedir", Value::from(profile.as_str()));
         }
         if let Some(catalog) = answers.get("catalog").and_then(Value::as_str) {

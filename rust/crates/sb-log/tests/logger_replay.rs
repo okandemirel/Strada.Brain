@@ -303,15 +303,8 @@ fn run_broken(spec: &[Value]) -> Value {
             (failed, logger.ring_buffer().len())
         }
     };
-    // The recording is of a system whose `path.join` writes `/`.
-    let shown = |e: String| {
-        let e = e.replace(&folder, "$D");
-        if cfg!(windows) {
-            e.replace('\\', "/")
-        } else {
-            e
-        }
-    };
+    // On Windows the recording of the original there holds the paths as that system writes them.
+    let shown = |e: String| e.replace(&folder, "$D");
     list([
         failed.map_or(Value::Null, |e| shown(e).into()),
         (ring as f64).into(),

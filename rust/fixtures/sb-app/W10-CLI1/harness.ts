@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import Database from "better-sqlite3";
 import { operatorCredentialPath } from "../../../../src/core/operator-credential.js";
@@ -25,6 +25,7 @@ import { LearningStorage } from "../../../../src/learning/storage/learning-stora
 import { MigrationRunner } from "../../../../src/learning/storage/migrations/index.js";
 import { migration001CrossSessionProvenance } from "../../../../src/learning/storage/migrations/001-cross-session-provenance.js";
 import { MetricsStorage } from "../../../../src/metrics/metrics-storage.js";
+import { lay, windows } from "../W10-SET1/windows.js";
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const preload = (path: string): string => pathToFileURL(join(repository, path)).href;
@@ -136,7 +137,11 @@ export async function run(setup: Setup): Promise<unknown> {
     place(".strada/.env", `ANTHROPIC_API_KEY=${KEY}\nUNITY_PROJECT_PATH=<home>/unity\n${dashboard}${setup.env ?? ""}`, 0o600);
   }
   for (const [path, content] of Object.entries(setup.files ?? {})) place(path, content, 0o644);
-  for (const [path, content] of Object.entries(setup.programs ?? {})) place(path, content, 0o755);
+  for (const [path, content] of Object.entries(setup.programs ?? {})) {
+    place(path, content, 0o755);
+    // A spawn on Windows finds a program, never a script.
+    lay(join(home, path));
+  }
   if (setup.credential !== undefined) {
     const content = setup.credential === "ok"
       ? `${JSON.stringify({ baseUrl: "http://127.0.0.1:<port>", pid: 4242, token: TOKEN })}\n`
@@ -159,6 +164,19 @@ export async function run(setup: Setup): Promise<unknown> {
     STRADA_LAUNCH_CWD: home,
     SB_PORT: port,
   };
+  // `os.homedir()` reads USERPROFILE, which Windows would otherwise hand on from this process.
+  if (windows) {
+    const path = process.env["PATH"]!.split(delimiter);
+    const git = path.find((dir) => dir !== "" && existsSync(join(dir, "git.exe")));
+    Object.assign(env, {
+      PATH: [join(home, "bin"), git].filter(Boolean).join(delimiter),
+      USERPROFILE: home,
+      LOCALAPPDATA: home,
+      STRADA_HOME: join(home, ".strada"),
+      TEMP: scratch,
+      TMP: scratch,
+    });
+  }
   for (const [key, value] of Object.entries(setup.processEnv ?? {})) env[key] = fill(value);
   if (setup.columns !== undefined) env["SB_COLUMNS"] = String(setup.columns);
   if (setup.errColumns !== undefined) env["SB_ERR_COLUMNS"] = String(setup.errColumns);
