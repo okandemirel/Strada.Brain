@@ -41,3 +41,20 @@
 - `sb-unity`'s `record.ts` runs the original with one disk thread. With Node's four, many of the
   overlapping calls came back in another order on a loaded machine.
 - `W10-WEB1/record.ts` and its replay learnt a step's `until`: wait for the client to be answered.
+
+## Gates
+
+Linux, Node 26.15.0, on the base `feat/rust-next` at `ba4385169` merged into this branch.
+
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: pass.
+- `src/tests/provider-key-literals.test.ts`: passes.
+- `ci/shard.py` 1 and 3 of 4: pass (4292 and 4617 tests).
+- Shard 2: 5270 tests passed; `xtask --test fix_guarded_rewrite_test` (3 tests) fails, as do 3
+  tests of `src/tests/fix-guarded.test.ts`: this machine's git is 2.43, older than 2.44.
+- Shard 0: 3922 tests passed; `sb-app --test w10_back1` and `--test w10_cmp2_shadow` fail, and
+  fail alike on `71ef97b1`, without this unit. The first differs in the numbers the comparison
+  gives campaign ids, the second in how it masks the host's name.
+- Shards 0 and 1 ran before the last commit, which changes no behaviour in their crates.
+- `w10_web1_scenarios`, `outgoing attachments`, failed once: a file id drawn at random was
+  taken for a key by the log's redaction. It passed run again.
+- End: Sat Jan  2 17:19:11 UTC 2027
