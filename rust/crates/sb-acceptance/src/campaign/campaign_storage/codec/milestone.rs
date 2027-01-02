@@ -24,7 +24,7 @@ pub fn decode_milestone(value: &Value) -> CampaignMilestone {
     CampaignMilestone {
         spec: MilestoneSpec {
             id: string(value, "id").unwrap_or_default(),
-            title: js(value, "title").unwrap_or_default(),
+            title: printed(value, "title"),
             prompt: js(value, "prompt").unwrap_or_default(),
             coverage_gap: js(value, "coverageGap"),
             from_audit: flag(value, "fromAudit"),
@@ -46,6 +46,17 @@ pub fn write_milestone(milestone: &CampaignMilestone) -> Value {
     match &milestone.stored.0 {
         Some(raw) => merge(raw, &encode_milestone(&decode_milestone(raw)), &mine),
         None => mine,
+    }
+}
+
+/// A text the chat and the report print: `${value}` of whatever the row holds.
+fn printed(value: &Value, key: &str) -> JsString {
+    match value.get(key) {
+        Some(Value::Number(n)) => sb_js::number::number_to_string(*n).as_str().into(),
+        Some(Value::Bool(b)) => b.to_string().as_str().into(),
+        Some(Value::Null) => "null".into(),
+        None | Some(Value::Undefined) => "undefined".into(),
+        _ => js(value, key).unwrap_or_default(),
     }
 }
 

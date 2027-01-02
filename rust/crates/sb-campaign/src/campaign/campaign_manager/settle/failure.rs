@@ -254,6 +254,9 @@ impl CampaignManager {
             return Ok(false);
         };
         self.close_spent(campaign, milestone_id, &ending.output)?;
+        let Some(milestone) = milestone_of(campaign, milestone_id) else {
+            return Ok(true);
+        };
         campaign.with(|c| c.current_milestone += 1.0);
         self.persist(campaign, false)?;
         let id = campaign.with(|c| c.id.clone());
@@ -265,9 +268,6 @@ impl CampaignManager {
                 ("next", next_id.into()),
             ],
         );
-        let Some(milestone) = milestone_of(campaign, milestone_id) else {
-            return Ok(true);
-        };
         let line = joined(&[
             "❌ ".into(),
             milestone.spec.title,
@@ -467,6 +467,9 @@ impl CampaignManager {
         let left = rest.len();
         campaign.with(|c| c.delivery.pending_coverage_gaps = (!rest.is_empty()).then_some(rest));
         self.close_spent(campaign, milestone_id, output)?;
+        let Some(milestone) = milestone_of(campaign, milestone_id) else {
+            return Ok(());
+        };
         let mut sprints = Vec::new();
         for (i, item) in taken.iter().enumerate() {
             let snapshot = campaign.with(|c| c.campaign.clone());
@@ -490,9 +493,6 @@ impl CampaignManager {
                 ("stillQueued", (left as f64).into()),
             ],
         );
-        let Some(milestone) = milestone_of(campaign, milestone_id) else {
-            return Ok(());
-        };
         let line = joined(&[
             "⚠️ ".into(),
             milestone.spec.title,
@@ -600,6 +600,9 @@ impl CampaignManager {
         output: &JsString,
     ) -> Result<(), Error> {
         self.close_spent(campaign, milestone_id, output)?;
+        let Some(milestone) = milestone_of(campaign, milestone_id) else {
+            return Ok(());
+        };
         // THE FINAL PROOF RUNS LAST.
         let final_id = campaign.with(|c| {
             let at = pending as usize;
@@ -629,9 +632,6 @@ impl CampaignManager {
                 ("milestone", final_id.into()),
             ],
         );
-        let Some(milestone) = milestone_of(campaign, milestone_id) else {
-            return Ok(());
-        };
         let line = joined(&[
             "⚠️ ".into(),
             milestone.spec.title,

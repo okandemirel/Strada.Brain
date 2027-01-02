@@ -368,7 +368,7 @@ impl CampaignManager {
         outage_wait_ms: f64,
     ) -> Result<(), Error> {
         let delay_ms = outage_wait_ms + 60_000.0;
-        set(campaign, milestone_id, &[], |m| {
+        set(campaign, milestone_id, &["status"], |m| {
             m.status = MilestoneStatus::Pending;
         });
         let Some(milestone) = milestone_of(campaign, milestone_id) else {

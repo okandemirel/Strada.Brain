@@ -75,7 +75,9 @@ pub fn is_outage_caused_settle(
 }
 
 /// The keys a revival assigns, in the original's order.
-const REVIVE_ASSIGNS: [&str; 12] = [
+const REVIVE_ASSIGNS: [&str; 14] = [
+    "attempts",
+    "status",
     "visualEvidenceBounced",
     "noWorkBounced",
     "deliveryVerificationBounced",

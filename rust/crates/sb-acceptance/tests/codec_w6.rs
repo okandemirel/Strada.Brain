@@ -160,13 +160,14 @@ fn a_change_is_written_over_the_stored_keys_in_their_order() {
     mine[0].budgets.attempts = 1.0;
     mine[0].evidence.parked.as_mut().expect("parked").at_ms = 2.0;
     // A milestone put between the two, as a time-box split does.
+    // Its title is the printed one of a row that has none.
     let mut split = mine[1].clone();
     split.spec.id = "m1b".to_owned();
     mine.insert(1, split);
     let mine = Value::Array(mine.iter().map(encode_milestone).collect());
     assert_eq!(
         text(&merge(&raw, &Value::Array(base), &mine)),
-        r#"[{"status":"running","extra":1,"id":"m1","parked":{"atMs":2,"reasons":[],"queued":[],"note":"kept"},"odd":"2","attempts":1,"commitNote":"done"},{"id":"m1b","title":"","prompt":"","status":"pending","attempts":0},{"id":"m2","attempts":"3","later":true}]"#
+        r#"[{"status":"running","extra":1,"id":"m1","parked":{"atMs":2,"reasons":[],"queued":[],"note":"kept"},"odd":"2","attempts":1,"commitNote":"done"},{"id":"m1b","title":"undefined","prompt":"","status":"pending","attempts":0},{"id":"m2","attempts":"3","later":true}]"#
     );
 }
 

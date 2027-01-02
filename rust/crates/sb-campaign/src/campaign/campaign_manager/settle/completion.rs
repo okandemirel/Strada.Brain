@@ -527,11 +527,11 @@ impl CampaignManager {
                 m.evidence.structure_findings = Some(structure.lines);
             });
         }
-        campaign.with(|c| c.current_milestone += 1.0);
-        self.persist(campaign, false)?;
         let Some(milestone) = milestone_of(campaign, milestone_id) else {
             return Ok(());
         };
+        campaign.with(|c| c.current_milestone += 1.0);
+        self.persist(campaign, false)?;
         let entry = crate::units::units("The entry scene ");
         let entry_line = milestone
             .evidence

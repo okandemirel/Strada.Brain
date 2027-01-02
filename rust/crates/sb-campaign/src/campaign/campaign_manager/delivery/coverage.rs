@@ -1,7 +1,7 @@
 //! `coverage`: the gap sprints, where they go in the ladder, and which coverage requirements
 //! are still open.
 
-use crate::campaign::campaign_manager::transition::{held_index, held_mut};
+use crate::campaign::campaign_manager::assign::assign_at;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -50,12 +50,8 @@ const MAX_GAP_SPRINTS_PER_ROUND: usize = 4;
 /// Resolver windows one closure pass may ask back to back.
 const MAX_COVERAGE_WINDOWS_PER_PASS: usize = 5;
 
-/// The keys a closure pass assigns, in the original's order.
-const CLOSURE_ASSIGNS: [&str; 3] = [
-    "coverageJudgedAtMs",
-    "coverageClosed",
-    "coverageClosedRevision",
-];
+/// The keys a closure assigns, in the original's order.
+const CLOSURE_ASSIGNS: [&str; 2] = ["coverageClosed", "coverageClosedRevision"];
 
 /// The tree a closure may be bound to right now.
 #[derive(Clone, Debug, PartialEq)]
@@ -150,22 +146,20 @@ fn planner_ladder(campaign: &Campaign) -> Vec<CoverageMilestone> {
         .collect()
 }
 
-/// The milestone the closure pass holds, found again by its id.
-fn milestone_mut<'a>(campaign: &'a mut Campaign, id: &str) -> Option<&'a mut CampaignMilestone> {
-    held_mut(campaign, id)
-}
+/// A milestone a closure pass holds, with its place: two of them can carry one id.
+type HeldRepair = (usize, CampaignMilestone);
 
-/// Keep the stored key order around the assignments of a closure pass.
-fn assigning(campaign: &CampaignCell, id: &str, assign: impl FnOnce(&mut CampaignMilestone)) {
+/// Assign `keys` of the milestone at `at`, and keep the stored key order.
+fn assigning(
+    campaign: &CampaignCell,
+    at: usize,
+    keys: &[&str],
+    assign: impl FnOnce(&mut CampaignMilestone),
+) {
     campaign.with(|c| {
-        let at = held_index(c, id);
-        c.freeze_milestone_order();
-        if let Some(m) = milestone_mut(&mut c.campaign, id) {
-            assign(m);
-        }
-        if let Some(at) = at {
-            c.order_milestone_keys(at, &CLOSURE_ASSIGNS);
-        }
+        assign_at(c, at, keys, |c| {
+            c.campaign.milestones.get_mut(at).map(assign);
+        });
     });
 }
 
@@ -431,18 +425,18 @@ impl CampaignManager {
         &self,
         campaign: &CampaignCell,
     ) -> Result<OpenRequirements, Error> {
-        let repairs: Vec<CampaignMilestone> = campaign.with(|c| {
+        let repairs: Vec<HeldRepair> = campaign.with(|c| {
             c.milestones
                 .iter()
-                .filter(|m| m.spec.id.starts_with("mcov"))
                 .cloned()
+                .enumerate()
+                .filter(|(_, m)| m.spec.id.starts_with("mcov"))
                 .collect()
         });
         let ledger: Option<RequirementLedger> =
             campaign.with(|c| closing_ledger(c, Some(self.scope_gate_mode)).cloned());
-        let repair_ids: Vec<String> = repairs.iter().map(|m| m.spec.id.clone()).collect();
         let Some(ledger) = ledger else {
-            return start_resolver(self, campaign, repair_ids).await;
+            return start_resolver(self, campaign, repairs).await;
         };
         let tree = self.tree_for_closure().await?;
         let revision = tree.for_closure.clone();
@@ -450,16 +444,16 @@ impl CampaignManager {
             .iter()
             .map(|row| row.encoded.clone())
             .collect();
-        let mut unbound: Vec<String> = Vec::new();
+        let mut unbound: Vec<HeldRepair> = Vec::new();
         let mut restamped = false;
-        for m in &repairs {
+        for (at, m) in &repairs {
             let rows = rows_carried_by(
                 &ledger,
                 m.spec.requirement_ids.as_deref(),
                 m.spec.coverage_gap.as_ref(),
             )?;
             if rows.is_empty() {
-                unbound.push(m.spec.id.clone());
+                unbound.push((*at, m.clone()));
                 continue;
             }
             // The sprint's closure is its rows', and a closure the word match stamped
@@ -473,7 +467,7 @@ impl CampaignManager {
                 && (evidence.coverage_closed != Some(true)
                     || evidence.coverage_closed_revision.as_deref() != Some(revision.as_str()))
             {
-                assigning(campaign, &m.spec.id, |m| {
+                assigning(campaign, *at, &CLOSURE_ASSIGNS, |m| {
                     m.evidence.coverage_closed = Some(true);
                     m.evidence.coverage_closed_revision = Some(revision.clone());
                 });
@@ -482,7 +476,7 @@ impl CampaignManager {
                 && (evidence.coverage_closed.is_some()
                     || evidence.coverage_closed_revision.is_some())
             {
-                assigning(campaign, &m.spec.id, |m| {
+                assigning(campaign, *at, &CLOSURE_ASSIGNS, |m| {
                     m.evidence.coverage_closed = None;
                     m.evidence.coverage_closed_revision = None;
                 });
@@ -549,19 +543,14 @@ impl CampaignManager {
     pub(crate) async fn open_requirements_by_resolver(
         &self,
         campaign: &CampaignCell,
-        failed_repairs: &[String],
+        repairs: &[HeldRepair],
     ) -> Result<OpenRequirements, Error> {
         let tree_before = self.tree_for_closure().await?;
         let revision = tree_before.for_closure.clone();
         // EVERY COVERAGE SPRINT IS AN OBLIGATION, whatever created it and however it settled.
-        let repairs: Vec<CampaignMilestone> = campaign.with(|c| {
-            failed_repairs
-                .iter()
-                .filter_map(|id| c.milestones.iter().find(|m| m.spec.id == *id).cloned())
-                .collect()
-        });
         let unclosed: Vec<CampaignMilestone> = repairs
             .iter()
+            .map(|(_, m)| m)
             .filter(|m| {
                 !closure_holds(
                     m.evidence.coverage_closed,
@@ -583,7 +572,7 @@ impl CampaignManager {
             })
         });
         let judged = self
-            .judge_repairs(campaign, &repairs, &unclosed, &tree_before, gdd)
+            .judge_repairs(campaign, repairs, &unclosed, &tree_before, gdd)
             .await;
         match judged {
             Ok(answer) => Ok(answer),
@@ -612,7 +601,7 @@ impl CampaignManager {
     async fn judge_repairs(
         &self,
         campaign: &CampaignCell,
-        repairs: &[CampaignMilestone],
+        repairs: &[HeldRepair],
         unclosed: &[CampaignMilestone],
         tree_before: &TreeForClosure,
         gdd: Option<JsString>,
@@ -629,12 +618,12 @@ impl CampaignManager {
             }
         };
         // ONE QUESTION PER REQUIREMENT, over every sibling row for it.
-        let mut by_requirement: Vec<(JsString, Vec<&CampaignMilestone>)> = Vec::new();
-        for m in repairs {
-            let key = requirement_key(&coverage_gap_of(m)?)?;
+        let mut by_requirement: Vec<(JsString, Vec<&HeldRepair>)> = Vec::new();
+        for repair in repairs {
+            let key = requirement_key(&coverage_gap_of(&repair.1)?)?;
             match by_requirement.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, ms)) => ms.push(m),
-                None => by_requirement.push((key, vec![m])),
+                Some((_, ms)) => ms.push(repair),
+                None => by_requirement.push((key, vec![repair])),
             }
         }
         let mut needs_judging: HashSet<JsString> = HashSet::new();
@@ -642,14 +631,14 @@ impl CampaignManager {
             needs_judging.insert(requirement_key(&coverage_gap_of(m)?)?);
         }
         // THE WORDING THE DOCUMENT ASKS FOR NOW: the newest row's.
-        let current_gap = |ms: &[&CampaignMilestone]| match ms.last() {
-            Some(m) => coverage_gap_of(m),
+        let current_gap = |ms: &[&HeldRepair]| match ms.last() {
+            Some((_, m)) => coverage_gap_of(m),
             None => Ok(JsString::new()),
         };
         // THE LEAST RECENTLY ASKED FIRST.
-        let asked_at = |ms: &[&CampaignMilestone]| {
+        let asked_at = |ms: &[&HeldRepair]| {
             ms.iter()
-                .map(|m| m.evidence.coverage_judged_at_ms.unwrap_or(0.0))
+                .map(|(_, m)| m.evidence.coverage_judged_at_ms.unwrap_or(0.0))
                 .fold(f64::INFINITY, |a, b| {
                     if a.is_nan() || b.is_nan() {
                         f64::NAN
@@ -658,7 +647,7 @@ impl CampaignManager {
                     }
                 })
         };
-        let mut candidates: Vec<&(JsString, Vec<&CampaignMilestone>)> = by_requirement
+        let mut candidates: Vec<&(JsString, Vec<&HeldRepair>)> = by_requirement
             .iter()
             .filter(|(key, _)| needs_judging.contains(key))
             .collect();
@@ -730,8 +719,8 @@ impl CampaignManager {
             if !asked_keys.contains(key) {
                 continue;
             }
-            for m in ms {
-                assigning(campaign, &m.spec.id, |m| {
+            for (at, _) in ms {
+                assigning(campaign, *at, &["coverageJudgedAtMs"], |m| {
                     m.evidence.coverage_judged_at_ms = Some(asked_now);
                 });
             }
@@ -760,22 +749,22 @@ impl CampaignManager {
             }
             // Never a key the answer names on both sides.
             let is_closed = same_revision && closed.contains(key) && !still_open.contains(key);
-            for m in ms {
+            for (at, m) in ms {
                 // …and only where the requirement is an IDENTITY.
                 if is_closed && coverage_requirement_of(m)?.identified {
-                    assigning(campaign, &m.spec.id, |m| {
+                    assigning(campaign, *at, &CLOSURE_ASSIGNS, |m| {
                         m.evidence.coverage_closed = Some(true);
                         m.evidence.coverage_closed_revision = Some(revision.clone());
                     });
                     continue;
                 }
                 // A CLOSURE THE AUDIT HAS JUST WITHDRAWN is not a closure.
-                assigning(campaign, &m.spec.id, |m| {
-                    if m.evidence.coverage_closed == Some(true) {
+                if m.evidence.coverage_closed == Some(true) {
+                    assigning(campaign, *at, &CLOSURE_ASSIGNS, |m| {
                         m.evidence.coverage_closed = None;
                         m.evidence.coverage_closed_revision = None;
-                    }
-                });
+                    });
+                }
             }
         }
         self.persist(campaign, false)?;
@@ -816,7 +805,7 @@ impl CampaignManager {
                 continue;
             }
             let mut identified = false;
-            for m in ms {
+            for (_, m) in ms {
                 if coverage_requirement_of(m)?.identified {
                     identified = true;
                     break;
@@ -1086,7 +1075,7 @@ impl CampaignManager {
 async fn start_resolver(
     manager: &CampaignManager,
     campaign: &CampaignCell,
-    repairs: Vec<String>,
+    repairs: Vec<HeldRepair>,
 ) -> Result<OpenRequirements, Error> {
     let (this, campaign) = (manager.rc(), campaign.clone());
     start(async move {

@@ -481,6 +481,23 @@ fn active_states() -> (String, Vec<Value>) {
     (placeholders, states)
 }
 
+/// A stored value of another type reads as absent, or as the type's default, so an assignment of
+/// that same value does not show as a change: the assigned keys are taken as they are now.
+fn take_assigned(now: &mut Object, mine: &Value, assigned: &[&str]) {
+    for key in assigned {
+        match mine.get(key) {
+            Some(Value::Array(_) | Value::Object(_)) => {}
+            Some(value) => {
+                now.insert(*key, value.clone());
+            }
+            None if now.contains_key(*key) => {
+                now.insert(*key, Value::Undefined);
+            }
+            None => {}
+        }
+    }
+}
+
 impl StoredCampaign {
     /// The original writes a milestone's keys in the order they were first assigned. Call this
     /// before assigning keys it may not have yet, and [`Self::order_milestone_keys`] after.
@@ -495,22 +512,32 @@ impl StoredCampaign {
     ///
     /// An assignment of `undefined` leaves the key where it is, or adds it: a key that was
     /// frozen, or is in `assigned`, and now holds nothing keeps its place for the next value.
-    /// It is not written while it holds nothing.
+    /// It is not written while it holds nothing. What was assigned also takes the place of a
+    /// stored value of another type, which reads as absent and so does not look changed.
     pub fn order_milestone_keys(&mut self, index: usize, assigned: &[&str]) {
-        self.order_keys(assigned, |at| at == index);
+        self.order_keys(assigned, |at| at == index, true);
     }
 
     /// [`Self::order_milestone_keys`] for every milestone, each against the one frozen ladder.
     pub fn order_ladder_keys(&mut self, assigned: &[&str]) {
-        self.order_keys(assigned, |_| true);
+        self.order_keys(assigned, |_| true, false);
     }
 
-    fn order_keys(&mut self, assigned: &[&str], chosen: impl Fn(usize) -> bool) {
+    /// `all_assigned`: each chosen milestone was assigned every key of `assigned`.
+    fn order_keys(
+        &mut self,
+        assigned: &[&str],
+        chosen: impl Fn(usize) -> bool,
+        all_assigned: bool,
+    ) {
         for (at, milestone) in self.campaign.milestones.iter_mut().enumerate() {
             let mut now = codec::write_milestone(milestone);
             if chosen(at)
                 && let Value::Object(now) = &mut now
             {
+                if all_assigned {
+                    take_assigned(now, &codec::encode_milestone(milestone), assigned);
+                }
                 let before = milestone.stored.0.as_deref().and_then(Value::as_object);
                 let held = before.into_iter().flat_map(json::Object::iter);
                 let held = held.map(|(key, _)| key.clone());

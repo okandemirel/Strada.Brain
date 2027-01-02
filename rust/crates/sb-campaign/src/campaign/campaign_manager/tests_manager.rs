@@ -1442,6 +1442,9 @@ mod w12_order;
 #[path = "tests_w12_branches.rs"]
 mod w12_branches;
 
+#[path = "tests_w12_damaged_manager.rs"]
+mod w12_damaged_manager;
+
 #[path = "tests_ported.rs"]
 mod ported;
 
