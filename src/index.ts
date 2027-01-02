@@ -117,7 +117,6 @@ program
   .option("--telegram", "Start the Telegram channel directly")
   .option("--discord", "Start the Discord channel directly")
   .option("--slack", "Start the Slack channel directly")
-  .option("--teams", "Start the Teams channel directly")
   .command("start")
   .description("Start Strada Brain")
   .option(
@@ -811,13 +810,13 @@ async function runRootLauncher(options: RootLaunchOptions): Promise<void> {
     return;
   }
 
-  const defaultChannel = getConfiguredDefaultChannel();
   const quickAction = resolveQuickLaunchAction(options);
   if (quickAction) {
     await runLauncherAction(quickAction);
     return;
   }
 
+  const defaultChannel = getConfiguredDefaultChannel(process.env, { refuseRemoved: true });
   if (options.daemon) {
     await runLauncherAction({
       kind: "start",
@@ -1025,7 +1024,7 @@ async function runRestartCommand(
   const inspection = await updater.inspectLocalRuntimes();
   const lockHolder = await readThisInstallRuntimeLockHolder();
   const matchingRuntimes = getMatchingLocalRuntimeProcesses(inspection, process.pid, lockHolder);
-  const defaultChannel = getConfiguredDefaultChannel();
+  const defaultChannel = getConfiguredDefaultChannel(process.env, { refuseRemoved: !channelType });
   const inferredChannel = matchingRuntimes[0]
     ? inferChannelFromRuntimeCommand(matchingRuntimes[0].command, defaultChannel)
     : defaultChannel;

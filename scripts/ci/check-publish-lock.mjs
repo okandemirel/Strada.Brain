@@ -6,7 +6,7 @@
  * npm applies `overrides` only to the root project of an install. Installed
  * from a source checkout (the supported flow today) they hold; installed as a
  * published package (`npm install -g strada-brain`), the consumer's tree is
- * resolved without them, so the uuid pins for the botbuilder chain and the
+ * resolved without them, so the onnxruntime-node pin and the
  * esbuild/undici/protobufjs/sharp floors would all be lost with no error. An
  * `npm-shrinkwrap.json` is the one lockfile a published package carries into
  * its consumers' installs, so a publish needs one that matches this release.

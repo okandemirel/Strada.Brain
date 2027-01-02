@@ -565,7 +565,7 @@ export class NotificationRouter {
    *    and delivers, false means the owner's channel is not configured;
    *  - a single-channel runtime hands the daemon the RAW adapter, which has no
    *    bindOwner(). Its own name IS its channelType for every adapter
-   *    (cli/web/telegram/slack/discord/teams all set `name` to the string they
+   *    (cli/web/telegram/slack/discord all set `name` to the string they
    *    stamp on incoming messages), so ownership is proven by that name and by
    *    nothing else;
    *  - anything that can neither be asked nor identified is refused with a

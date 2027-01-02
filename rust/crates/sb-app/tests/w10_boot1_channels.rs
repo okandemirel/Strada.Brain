@@ -1,6 +1,5 @@
 //! `bootstrap-channels.test.ts`. The original mocks the channel classes and reads the arguments
 //! they were built with; here the real channels are built over stand-ins for what they reach.
-//! Its Teams case is left: this product has no Teams channel.
 
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 

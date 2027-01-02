@@ -390,6 +390,18 @@ fn infers_channel_from_runtime_command() {
 }
 
 #[test]
+fn does_not_swap_the_default_in_for_a_removed_channel() {
+    let infer = infer_channel_from_runtime_command;
+    for (command, expected) in [
+        ("node dist/index.js start --channel teams", "teams"),
+        ("node dist/index.js start --channel web,teams", "web,teams"),
+        ("node dist/index.js --teams --daemon", "teams"),
+    ] {
+        assert_eq!(infer(command, "web"), expected, "{command}");
+    }
+}
+
+#[test]
 fn falls_back_to_default_channel_for_invalid_channel_values() {
     let infer = infer_channel_from_runtime_command;
     assert_eq!(

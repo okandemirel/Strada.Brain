@@ -9,5 +9,5 @@ globs: src/channels/**
 - Channel code stays in `src/channels/{name}/`
 - Web channel: 127.0.0.1 only (security)
 - Media: SSRF protection + magic byte validation
-- 9 channels: web, telegram, discord, slack, whatsapp, cli, matrix, irc, teams
+- 8 channels: web, telegram, discord, slack, whatsapp, cli, matrix, irc
 - No channel-specific deps in shared code

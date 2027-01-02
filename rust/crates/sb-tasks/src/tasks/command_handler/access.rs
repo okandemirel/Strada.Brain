@@ -203,7 +203,6 @@ pub fn chat_channel_access_from_config(config: &Config) -> BTreeMap<String, Chat
     let telegram = &config.telegram;
     let discord = &config.discord;
     let slack = &config.slack;
-    let teams = &config.teams;
     BTreeMap::from(
         [
             ("web", ChatChannelAccess::Gated),
@@ -230,14 +229,6 @@ pub fn chat_channel_access_from_config(config: &Config) -> BTreeMap<String, Chat
                     slack.allowed_user_ids.clone().unwrap_or_default(),
                     None,
                     slack.owner_user_ids.clone().unwrap_or_default(),
-                ),
-            ),
-            (
-                "teams",
-                roster(
-                    teams.allowed_user_ids.clone(),
-                    Some(teams.allow_open_access),
-                    teams.owner_user_ids.clone().unwrap_or_default(),
                 ),
             ),
         ]

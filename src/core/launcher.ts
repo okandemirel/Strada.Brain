@@ -2,7 +2,8 @@
 import * as readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { CHANNEL_DEFAULTS, type SupportedChannelType } from "../common/constants.js";
-import { describeChannelSpec, formatChannelSpec, isValidChannelSpec, parseChannelSpec } from "../channels/channel-spec.js";
+import { AppError } from "../common/errors.js";
+import { describeChannelSpec, formatChannelSpec, isValidChannelSpec, namesRemovedChannel, parseChannelSpec } from "../channels/channel-spec.js";
 
 /** A channel type, or several joined by commas: "web,telegram". */
 export type ChannelSpec = string;
@@ -15,7 +16,6 @@ export interface RootLaunchOptions {
   readonly telegram?: boolean;
   readonly discord?: boolean;
   readonly slack?: boolean;
-  readonly teams?: boolean;
 }
 
 export interface LauncherMenuContext {
@@ -47,11 +47,11 @@ const QUICK_LAUNCH_FLAGS: ReadonlyArray<{
   { option: "telegram", channelType: "telegram" },
   { option: "discord", channelType: "discord" },
   { option: "slack", channelType: "slack" },
-  { option: "teams", channelType: "teams" },
 ];
 
 export function getConfiguredDefaultChannel(
   env: NodeJS.ProcessEnv = process.env,
+  options: { readonly refuseRemoved?: boolean } = {},
 ): ChannelSpec {
   const raw = env["DEFAULT_CHANNEL"]?.trim().toLowerCase();
   if (!raw) {
@@ -61,6 +61,16 @@ export function getConfiguredDefaultChannel(
   // "web,telegram" is a valid default: both channels boot behind one hub.
   if (isValidChannelSpec(raw)) {
     return formatChannelSpec(parseChannelSpec(raw));
+  }
+
+  // A launch that would use a removed channel stops here; the web fallback below
+  // would start without it and say nothing.
+  if (options.refuseRemoved && namesRemovedChannel(raw)) {
+    throw new AppError(
+      `Invalid channel type in DEFAULT_CHANNEL: ${raw}. Supported: ${CHANNEL_DEFAULTS.SUPPORTED_TYPES.join(", ")}`,
+      "INVALID_CHANNEL_TYPE",
+      400,
+    );
   }
 
   return CHANNEL_DEFAULTS.DEFAULT_TYPE;

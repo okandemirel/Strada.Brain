@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # Supervisor siempre activo con reinicio automatico
 strada supervise --channel web
@@ -454,7 +453,7 @@ Consulta **[docs/vault.es.md](docs/vault.es.md)** para la referencia completa (a
 ```
 +-----------------------------------------------------------------+
 |  Canales de Chat + Portal Web (4 modos, shadcn/ui + Magic UI)    |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     Interfaz IChannelAdapter
@@ -884,14 +883,6 @@ Strada no le devuelve al usuario los siguientes pasos obvios. Si un proveedor de
 | `ALLOWED_SLACK_USER_IDS` | IDs de usuario separados por comas (**abierto a todos si esta vacio**) |
 | `ALLOWED_SLACK_WORKSPACES` | IDs de workspace separados por comas (**abierto a todos si esta vacio**) |
 
-**Teams:**
-| Variable | Descripcion |
-|----------|-------------|
-| `TEAMS_APP_ID` | ID de la app de Microsoft Teams |
-| `TEAMS_APP_PASSWORD` | Contrasena de la app de Microsoft Teams |
-| `TEAMS_ALLOWED_USER_IDS` | IDs de usuario de Teams separados por comas con permiso para enviar mensajes al bot |
-| `TEAMS_ALLOW_OPEN_ACCESS` | Poner `true` para permitir trafico Teams entrante sin lista de usuarios |
-
 ### Funcionalidades
 
 | Variable | Por Defecto | Descripcion |
@@ -1088,7 +1079,6 @@ Todos los canales implementan streaming con edicion in situ. La respuesta del ag
 - **Telegram**: Bloquea todo por defecto. Se debe configurar `ALLOWED_TELEGRAM_USER_IDS`.
 - **Discord**: Bloquea todo por defecto. Se debe configurar `ALLOWED_DISCORD_USER_IDS` o `ALLOWED_DISCORD_ROLE_IDS`.
 - **Slack**: **Abierto por defecto.** Si `ALLOWED_SLACK_USER_IDS` esta vacio, cualquier usuario de Slack puede acceder al bot. Configura la lista de permitidos para produccion.
-- **Teams**: Bloquea todo por defecto. Configura `TEAMS_ALLOWED_USER_IDS` o `TEAMS_ALLOW_OPEN_ACCESS=true`.
 
 ---
 
@@ -1265,7 +1255,6 @@ src/
     telegram/           # Bot basado en Grammy
     discord/            # Bot discord.js con comandos slash
     slack/              # Slack Bolt (modo socket) con Block Kit
-    teams/              # Canal Bot Framework (CloudAdapter)
     web/                # Canal web Express + WebSocket
     cli/                # REPL Readline
   web-portal/           # UI de chat React + Vite (tema oscuro/claro, carga de archivos, streaming, pestana dashboard, panel lateral)

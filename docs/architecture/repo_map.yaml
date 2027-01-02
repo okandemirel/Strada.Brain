@@ -119,7 +119,7 @@ nodes:
       - "the worker's turn inside a task → agents"
 
   channels:
-    purpose: "The user-facing channels (web, Telegram, Discord, Slack, CLI, Teams) behind one Channel interface, plus message chunking, queueing and streaming."
+    purpose: "The user-facing channels (web, Telegram, Discord, Slack, CLI) behind one Channel interface, plus message chunking, queueing and streaming."
     entrypoints: ["src/channels/channel.interface.ts", "src/channels/channel-messages.interface.ts", "src/channels/web/channel.ts"]
     depends_on: ["common", "config", "core", "learning", "memory", "security", "tasks", "utils"]
     contracts: ["file-size", "path-containment"]

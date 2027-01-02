@@ -188,7 +188,6 @@ strada start --channel web --daemon
 strada start --channel telegram
 strada start --channel discord
 strada start --channel slack
-strada start --channel teams
 
 # Staendiger Supervisor mit automatischem Neustart
 strada supervise --channel web
@@ -396,7 +395,7 @@ Das Web-Portal bietet unter `/admin/skills` einen **Marktplatz**-Tab, ueber den 
 ```
 +-----------------------------------------------------------------+
 |  Chat-Kanaele + Web-Portal (4-Modi, shadcn/ui + Magic UI)        |
-|  Web | Telegram | Discord | Slack | CLI | Teams                 |
+|  Web | Telegram | Discord | Slack | CLI                         |
 +------------------------------+----------------------------------+
                                |
                     IChannelAdapter-Interface
@@ -833,14 +832,6 @@ Strada gibt offensichtliche naechste Schritte nicht an den Benutzer zurueck. Wen
 | `ALLOWED_SLACK_USER_IDS` | Kommagetrennte Benutzer-IDs (**offen fuer alle wenn leer**) |
 | `ALLOWED_SLACK_WORKSPACES` | Kommagetrennte Workspace-IDs (**offen fuer alle wenn leer**) |
 
-**Teams:**
-| Variable | Beschreibung |
-|----------|-------------|
-| `TEAMS_APP_ID` | Microsoft Teams App-ID |
-| `TEAMS_APP_PASSWORD` | Microsoft Teams App-Passwort |
-| `TEAMS_ALLOWED_USER_IDS` | Kommagetrennte Teams-Benutzer-IDs, die dem Bot schreiben duerfen |
-| `TEAMS_ALLOW_OPEN_ACCESS` | Auf `true` setzen, um Teams-Eingangsverkehr ohne Benutzer-Erlaubnisliste zuzulassen |
-
 ### Funktionen
 
 | Variable | Standard | Beschreibung |
@@ -1038,7 +1029,6 @@ Alle Kanaele implementieren In-Place-Streaming. Die Antwort des Agenten erschein
 - **Telegram**: Standardmaessig alles blockiert. `ALLOWED_TELEGRAM_USER_IDS` muss gesetzt werden.
 - **Discord**: Standardmaessig alles blockiert. `ALLOWED_DISCORD_USER_IDS` oder `ALLOWED_DISCORD_ROLE_IDS` muss gesetzt werden.
 - **Slack**: **Standardmaessig offen.** Wenn `ALLOWED_SLACK_USER_IDS` leer ist, kann jeder Slack-Benutzer auf den Bot zugreifen. Setzen Sie die Erlaubnisliste fuer die Produktion.
-- **Teams**: Standardmaessig alles blockiert. `TEAMS_ALLOWED_USER_IDS` oder `TEAMS_ALLOW_OPEN_ACCESS=true` setzen.
 
 ---
 
@@ -1216,7 +1206,6 @@ src/
     telegram/           # Grammy-basierter Bot
     discord/            # discord.js-Bot mit Slash-Befehlen
     slack/              # Slack Bolt (Socket-Modus) mit Block Kit
-    teams/              # Bot-Framework-Kanal (CloudAdapter)
     web/                # Express + WebSocket Web-Kanal
     cli/                # Readline-REPL
   web-portal/           # React + Vite Chat-UI (Dunkel-/Hell-Theme, Datei-Upload, Streaming, Dashboard-Tab, Seitenpanel)

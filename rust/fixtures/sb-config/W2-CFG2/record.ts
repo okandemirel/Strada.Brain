@@ -557,6 +557,8 @@ function catalogCases(): void {
   }
   const source = readFileSync(new URL("../../../../src/config/config-catalog.ts", import.meta.url), "utf8");
   const keys = [...source.matchAll(/^  "?([A-Za-z][\w.]*)"?: \{$/gm), ...source.matchAll(/prefix: "([\w.]+)"/g)].map((m) => m[1]!);
+  // The prefix of the removed Teams channel stays in the inputs, where it stood.
+  keys.splice(keys.indexOf("dashboard."), 0, "teams.");
   keys.forEach((key, i) => {
     rec.case(`describe ${i}`, "describe", { key }, () => describeConfigEntry(key));
     rec.case(`describe below ${i}`, "describe", { key: `${key}x` }, () => describeConfigEntry(`${key}x`));

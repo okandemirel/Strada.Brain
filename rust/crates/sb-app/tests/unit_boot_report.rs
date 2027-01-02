@@ -50,7 +50,6 @@ impl World {
         config.telegram.bot_token = None;
         config.discord.bot_token = None;
         config.slack.bot_token = None;
-        config.teams.app_id = None;
         config.dashboard.enabled = true;
         config.rag.enabled = true;
         config.vault.enabled = false;

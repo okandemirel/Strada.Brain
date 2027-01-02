@@ -142,8 +142,6 @@
   },
   "optionalDependencies": {
     "@huggingface/transformers": "^3.4.0",
-    "botbuilder": "^4.23.0",
-    "botframework-connector": "^4.23.0",
     "hnswlib-node": "^3.0.0",
     "wavefile": "^11.0.0"
   },
@@ -169,24 +167,6 @@
         ".": "1.23.2",
         "adm-zip": "^0.6.1"
       }
-    },
-    "@azure/msal-node": {
-      "uuid": "^11.1.1"
-    },
-    "botbuilder": {
-      "uuid": "^11.1.1"
-    },
-    "htmlparser2": {
-      "domutils": "^4.1.0"
-    },
-    "botbuilder-core": {
-      "uuid": "^11.1.1"
-    },
-    "botframework-schema": {
-      "uuid": "^11.1.1"
-    },
-    "botframework-streaming": {
-      "uuid": "^11.1.1"
     }
   }
 }

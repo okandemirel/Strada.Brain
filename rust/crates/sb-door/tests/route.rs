@@ -32,6 +32,8 @@ fn preset_is_the_only_command_that_stays() {
         "--web",
         "--config preset",
         "--web=1 preset",
+        // The flag of the removed channel is no root flag: Node refuses it.
+        "--teams preset list",
         "-- preset",
         "presets list",
         "help preset",
