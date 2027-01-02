@@ -98,4 +98,8 @@ anything of this unit (`cargo test -p sb-app --test <name>`). They belong to tho
 left as they are.
 
 The shards ran before the last changes, which are all in this unit's own test files and
-recordings; `cargo fmt --check`, clippy on the test and `w12_live1_shadow` were run again after them.
+recordings. Run again at the final code: the provider-key test, `cargo fmt --check`, the
+workspace-wide clippy, `cargo test -p xtask` (only `fix_guarded_rewrite_test` fails) and
+`w12_live1_shadow`.
+
+- End: Sat Jan  2 17:52:34 UTC 2027
