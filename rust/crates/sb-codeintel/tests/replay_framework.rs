@@ -385,16 +385,7 @@ fn the_framework_replays() {
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
     sb_log::node_fs::set_mode(&git, 0o755).unwrap();
-    let path = format!(
-        "{}:{}",
-        bin.path(),
-        std::env::var("PATH").unwrap_or_default()
-    );
-    // SAFETY: this test binary has one test, and nothing else reads the environment yet.
-    #[allow(unsafe_code, clippy::disallowed_methods)]
-    unsafe {
-        std::env::set_var("PATH", path);
-    }
+    win_git::first_on_path(&bin);
     create_logger("error", &bin.join("w3ci2.log")).unwrap();
 
     assert_replay(&fixtures().join("drift.json"), |case| {

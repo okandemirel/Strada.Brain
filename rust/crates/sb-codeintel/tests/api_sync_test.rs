@@ -8,7 +8,6 @@ mod fw_support;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::OnceLock;
-#[cfg(unix)]
 use std::time::{Duration, SystemTime};
 
 use fw_support::*;
@@ -31,6 +30,20 @@ mkdir -p "$dest/.git"
 if [ -f "$top/clone-fails" ]; then echo "network unreachable" >&2; exit 128; fi
 printf 'fresh clone' > "$dest/marker"
 "#;
+
+/// Gives a folder this modification time.
+fn set_folder_time(dir: &str, then: SystemTime) {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(not(windows))]
+    options.read(true);
+    // A folder is opened for writing only with the flag that names it as one.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        options.write(true).custom_flags(0x0200_0000);
+    }
+    options.open(dir).unwrap().set_modified(then).unwrap();
+}
 
 struct Silent;
 
@@ -60,7 +73,6 @@ impl Cache {
         write(&self.top.join("clone-fails").to_string(), "");
     }
 
-    #[cfg(unix)] // 
     fn clone_calls(&self) -> usize {
         std::fs::read_to_string(self.top.join("clones")).map_or(0, |t| t.lines().count())
     }
@@ -72,14 +84,12 @@ impl Cache {
             .collect()
     }
 
-    #[cfg(unix)] // 
     fn leftovers(&self) -> Vec<String> {
         let mut names = self.names();
         names.retain(|n| n.contains(".clone-"));
         names
     }
 
-    #[cfg(unix)] // 
     fn existing_clone(&self, state: &str, age: Duration) -> String {
         let dir = format!("{}/core", self.root());
         write(&format!("{dir}/marker"), "older clone");
@@ -89,10 +99,7 @@ impl Cache {
         if state == "no-head" {
             write(&format!("{dir}/.git/no-head"), "");
         }
-        std::fs::File::open(&dir)
-            .unwrap()
-            .set_modified(SystemTime::now() - age)
-            .unwrap();
+        set_folder_time(&dir, SystemTime::now() - age);
         dir
     }
 
@@ -115,12 +122,10 @@ impl Cache {
     }
 }
 
-#[cfg(unix)] // 
 fn marker(dir: &str) -> String {
     std::fs::read_to_string(format!("{dir}/marker")).unwrap()
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn reuses_a_fresh_valid_clone_without_cloning() {
     let cache = Cache::new();
@@ -129,7 +134,6 @@ fn reuses_a_fresh_valid_clone_without_cloning() {
     assert_eq!(cache.clone_calls(), 0);
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn replaces_a_leftover_directory_that_is_not_a_checkout() {
     let cache = Cache::new();
@@ -139,7 +143,6 @@ fn replaces_a_leftover_directory_that_is_not_a_checkout() {
     assert!(cache.leftovers().is_empty());
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn replaces_a_clone_whose_head_does_not_resolve() {
     let cache = Cache::new();
@@ -149,7 +152,6 @@ fn replaces_a_clone_whose_head_does_not_resolve() {
     assert_eq!(marker(&dir), "fresh clone");
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn refreshes_a_day_old_clone_and_keeps_serving_it_when_the_refresh_fails() {
     let cache = Cache::new();

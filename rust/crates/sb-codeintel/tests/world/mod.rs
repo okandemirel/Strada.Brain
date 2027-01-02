@@ -3,6 +3,9 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
+#[path = "../win_git/mod.rs"]
+pub mod win_git;
+
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -36,16 +39,7 @@ pub fn fake_git() -> TempDir {
     let git = bin.join("git");
     std::fs::write(&git, GIT).unwrap();
     sb_log::node_fs::set_mode(&git, 0o755).unwrap();
-    let path = format!(
-        "{}:{}",
-        bin.path(),
-        std::env::var("PATH").unwrap_or_default()
-    );
-    // SAFETY: the callers are test binaries with one test, before any other thread.
-    #[allow(unsafe_code, clippy::disallowed_methods)]
-    unsafe {
-        std::env::set_var("PATH", path);
-    }
+    win_git::first_on_path(&bin);
     bin
 }
 
@@ -115,20 +109,6 @@ pub fn write_tree(root: &str, files: &Value) {
     }
 }
 
-/// Whether a world is answered by the `/bin/sh` fake git: a commit of a `.githash` file, or a
-/// clone. Windows runs no such script, and a real git would go to the network.
-fn needs_fake_git(case: &sb_replay::Case) -> bool {
-    let input = sb_js::json::stringify(&case.input).unwrap();
-    [
-        ".githash",
-        "\"repos/",
-        "\"gitFallback\":true",
-        "\"gitFallbackEnabled\":true",
-    ]
-    .iter()
-    .any(|mark| input.contains(mark))
-}
-
 /// `odd TypeScript` has classes in folders named outside ASCII, which NTFS does not list by
 /// their bytes as the recorded walk did. The classes come in that order, and the content hash
 /// is over them: on Windows that case is compared with both left out.
@@ -195,7 +175,7 @@ fn as_windows_errors(value: &Value) -> Value {
     }
 }
 
-/// `assert_replay`, less the worlds of the fake git on Windows.
+/// `assert_replay`, with the recording read as Windows words it there.
 pub fn replay_worlds(
     path: &std::path::Path,
     run: impl FnMut(&sb_replay::Case) -> sb_replay::Outcome,
@@ -203,7 +183,6 @@ pub fn replay_worlds(
     let mut cases = sb_replay::load_here(path).unwrap();
     assert!(!cases.is_empty(), "{}: no cases", path.display());
     if cfg!(windows) {
-        cases.retain(|case| !needs_fake_git(case));
         for case in &mut cases {
             if let sb_replay::Outcome::Ok(expected) = &mut case.expect {
                 *expected = as_windows_errors(expected);

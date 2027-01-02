@@ -5,31 +5,20 @@
 
 mod fw_support;
 
-#[cfg(unix)]
 use std::cell::Cell;
-#[cfg(unix)]
 use std::rc::Rc;
-#[cfg(unix)]
 use std::sync::OnceLock;
 
-#[cfg(unix)]
 use fw_support::*;
-#[cfg(unix)]
 use sb_codeintel::intelligence::framework::framework_knowledge_store::FrameworkKnowledgeStore;
-#[cfg(unix)]
 use sb_codeintel::intelligence::framework::framework_sync_pipeline::*;
-#[cfg(unix)]
 use sb_codeintel::intelligence::framework::framework_types::FrameworkSyncConfig;
-#[cfg(unix)]
 use sb_config::config::strada_deps::StradaDepsStatus;
-#[cfg(unix)]
 use sb_replay::TempDir;
-#[cfg(unix)]
 use sb_rt::Task;
 
 /// A clone takes a while, then fails, or writes a Core-shaped tree when the folder above the
 /// cache says so. Each one that ends is noted there.
-#[cfg(unix)]
 const GIT: &str = r#"#!/bin/sh
 [ "$1" = "clone" ] || exit 128
 dest="$6"
@@ -45,10 +34,8 @@ printf 'namespace Strada.Core.ECS { public abstract class SystemBase { public ab
 printf fresh > "$dest/MARKER"
 "#;
 
-#[cfg(unix)]
 struct NoWatch;
 
-#[cfg(unix)]
 impl WatchFactory for NoWatch {
     fn watch(&self, _: &[String], _: fn(&str) -> bool, _: bool, _: bool) -> Rc<dyn PackageWatcher> {
         struct Closed;
@@ -64,13 +51,11 @@ impl WatchFactory for NoWatch {
     }
 }
 
-#[cfg(unix)]
 struct Setup {
     _dir: TempDir,
     root: String,
 }
 
-#[cfg(unix)]
 impl Setup {
     /// A stale cache of Core.
     fn new() -> Self {
@@ -131,7 +116,6 @@ impl Setup {
     }
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn a_failed_re_clone_keeps_the_stale_cache_and_serves_it() {
     let setup = Setup::new();
@@ -151,7 +135,6 @@ fn a_failed_re_clone_keeps_the_stale_cache_and_serves_it() {
     });
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn the_clone_does_not_block_the_event_loop() {
     let setup = Setup::new();
@@ -172,7 +155,6 @@ fn the_clone_does_not_block_the_event_loop() {
     });
 }
 
-#[cfg(unix)] // needs the /bin/sh fake git.
 #[test]
 fn a_successful_re_clone_replaces_the_cache() {
     let setup = Setup::new();

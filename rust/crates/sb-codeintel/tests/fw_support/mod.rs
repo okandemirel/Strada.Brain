@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used, dead_code)]
 
+#[path = "../win_git/mod.rs"]
+mod win_git;
+
 use std::rc::Rc;
 
 use sb_codeintel::intelligence::framework::framework_knowledge_store::FrameworkKnowledgeStore;
@@ -103,17 +106,7 @@ pub fn install_git(script: &str) -> TempDir {
     let git = bin.join("git");
     std::fs::write(&git, script).unwrap();
     sb_log::node_fs::set_mode(&git, 0o755).unwrap();
-    let path = format!(
-        "{}:{}",
-        bin.path(),
-        std::env::var("PATH").unwrap_or_default()
-    );
-    // SAFETY: every test of the binary waits here, through one `OnceLock`, before it reads
-    // the environment.
-    #[allow(unsafe_code, clippy::disallowed_methods)]
-    unsafe {
-        std::env::set_var("PATH", path);
-    }
+    win_git::first_on_path(&bin);
     bin
 }
 
