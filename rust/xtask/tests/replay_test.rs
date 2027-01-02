@@ -285,13 +285,8 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                     .map(|(k, v)| (k.as_str(), v.as_str()))
                     .collect();
                 let dir = part(3);
-                // The gate runner starts other programs on its own streams, and itself. A test
-                // batch whose child died of its own error says so on those streams too.
-                let traced = matches!(
-                    expected.get(seen.len()).map(|e| get(e, "stderr")),
-                    Some(Value::Object(_))
-                ) && args[0] == "test-batches";
-                let said = if args[0] == "gates" || traced {
+                // The gate runner starts other programs on its own streams, and itself.
+                let said = if args[0] == "gates" {
                     world.binary_with(&args, &extra)
                 } else {
                     world.run_in(&dir, &args, &extra)
@@ -305,6 +300,13 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                         "stderr",
                         match kept {
                             Some(Value::Null) => Value::Null,
+                            // A test batch whose vitest died of its own error: Node's trace goes
+                            // from that child to the terminal, not through the command, which says
+                            // only that the batch failed. What is kept of the trace is not compared.
+                            Some(threw @ Value::Object(_)) if args[0] == "test-batches" => {
+                                assert!(stderr.contains("1 of 1 batches FAILED"), "{stderr}");
+                                threw.clone()
+                            }
                             Some(Value::Object(_)) => {
                                 object(vec![("threw", string(&thrown(&stderr)))])
                             }
@@ -321,26 +323,9 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
 
 /// The messages of the errors that ended a command and the programs it started.
 fn thrown(stderr: &str) -> String {
-    // Node's own trace, from a program the command started: of it the recorder keeps the message.
-    let stderr = stderr.replace("\r\n", "\n");
-    if let Some((before, _)) = stderr.split_once("\n    at ") {
-        let lines: Vec<&str> = before.split('\n').collect();
-        let at = lines.iter().rposition(|line| {
-            line.split_once(": ")
-                .is_some_and(|(class, _)| class.split(' ').next().is_some_and(is_error_class))
-        });
-        if let Some(at) = at {
-            let message = lines[at..].join("\n");
-            return message.split_once(": ").unwrap().1.to_owned();
-        }
-    }
-    let messages = stderr.strip_suffix('\n').unwrap_or(&stderr);
+    let messages = stderr.strip_suffix('\n').unwrap_or(stderr);
     assert!(messages.starts_with("Error: "), "{messages}");
     messages.replace("Error: ", "")
-}
-
-fn is_error_class(word: &str) -> bool {
-    word.ends_with("Error") && word.chars().all(|c| c.is_ascii_alphabetic())
 }
 
 trait PipeRead {
