@@ -27,6 +27,8 @@ fn named(path: &str) -> String {
         (r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<uuid>"),
         (r"^[0-9a-f]{16}\.", "<hash>."),
         (r"^[0-9a-f]{8}$", "<hash>"),
+        // A delegate's note: what was asked, and a hash that holds the time.
+        (r"-[0-9a-f]{8}(?=\.md$)", "-<hash>"),
         (r"(?<=^strada-.*-)[A-Za-z0-9]{6}$", "<drawn>"),
         (r"^task-[0-9a-f]{8}-", "task-<id>-"),
         (r"(\.\d+)+(\.[0-9a-f]{8})?\.tmp$", ".<drawn>.tmp"),

@@ -46,6 +46,8 @@ function named(path) {
     .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "<uuid>")
     .replace(/^[0-9a-f]{16}\./, "<hash>.")
     .replace(/^[0-9a-f]{8}$/, "<hash>")
+    // A delegate's note: what was asked, and a hash that holds the time.
+    .replace(/-[0-9a-f]{8}(?=\.md$)/, "-<hash>")
     .replace(/^(strada-.*-)[A-Za-z0-9]{6}$/, "$1<drawn>")
     .replace(/^task-[0-9a-f]{8}-/, "task-<id>-")
     .replace(/(\.\d+)+(\.[0-9a-f]{8})?\.tmp$/, ".<drawn>.tmp")
