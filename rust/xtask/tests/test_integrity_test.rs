@@ -271,8 +271,10 @@ fn can_read_every_pin_it_guards_from_the_tree_as_it_is() {
             && entries.is_empty()
         {
             // An empty record is read only where the source spells the empty literal.
-            let mut literal =
-                xtask::support::re(&format!(r"const {}\b[^=]*=\s*\{{\s*\}}", pin.name), "");
+            let mut literal = xtask::support::re(
+                &format!(r"const {}\b[^=]*=\s*(?:\{{\s*\}}|&\[\s*\])", pin.name),
+                "",
+            );
             assert!(
                 xtask::support::matches(&mut literal, &text),
                 "{} {}",

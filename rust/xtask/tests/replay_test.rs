@@ -469,6 +469,7 @@ fn run(case: &Case) -> Outcome {
                     path: text(get(c, "path")),
                     old_path: text(get(c, "oldPath")),
                     code_changed: get(c, "codeChanged").as_bool(),
+                    inline_tests: false,
                 })
                 .collect();
             plan_value(fix_guarded::plan_fix_commit(

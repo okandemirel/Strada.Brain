@@ -4,11 +4,13 @@
 pub mod audit_gate;
 pub mod batch_policy;
 pub mod dist_build;
+pub mod fix_cargo;
 pub mod fix_guarded;
 pub mod gates;
 pub mod hooks;
 pub mod publish_lock;
 pub mod ratchets;
+pub mod rust_tests;
 pub mod shrinkwrap;
 pub mod support;
 pub mod test_batches;

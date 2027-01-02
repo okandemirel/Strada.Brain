@@ -27,6 +27,17 @@ a gate that runs before the push.
 
 ## Single producer
 
+`cargo xtask fix-guarded` (`rust/xtask/src/fix_guarded.rs`, `fix_cargo.rs`) is the gate that also
+sees Rust; it judges TypeScript as the script below does. For Rust:
+
+- A `.rs` file of a package under `rust/` is a test when it lies under `tests/`, is named
+  `*_test.rs`, `*_tests.rs`, `tests.rs` or `tests_*.rs`; otherwise it is source. A source whose
+  inline `#[cfg(test)]` or `#[test]` items the commit changed is its own guard too: its revert
+  puts the parent's code back and keeps the commit's top-level test items.
+- A change of comments or doc comments only changes no code.
+- The test programs that hold the touched test files run with `cargo test` (a file in `src/`:
+  the package's unit tests), with the commit as it is and with each source file put back.
+
 `scripts/ci/check-fix-guarded.mjs` judges the fix commits in a range.
 `scripts/ci/gates.mjs` runs it as the "fix guarded" gate over
 `<base>..HEAD` (`--base`, default `origin/main`). For each commit:

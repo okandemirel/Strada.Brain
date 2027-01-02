@@ -7,6 +7,8 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::fix_cargo::run_tests;
+use crate::rust_tests;
 use crate::support::{
     Ctx, Env, Failure, Result, arg_value, command, fs_failure, matches, mkdtemp, re, spawn_failure,
 };
@@ -25,6 +27,10 @@ const CODE: &str = r"\.(?:[cm]?[jt]sx?|sh)$";
 const OTHER_PACKAGE: &str = r"^web-portal\/";
 /// vitest.config.ts include, read in this repository.
 const RUNNABLE_TEST: &str = r"^(?:src|tests)\/.+\.test\.ts$";
+/// A Rust file of a package: what `cargo test` builds and runs.
+const RUST_PACKAGE_FILE: &str = r"^rust\/(?:crates\/[^/]+|xtask)\/.+\.rs$";
+/// A file of a package of the Rust workspace, which `cargo test` runs.
+const RUNNABLE_RUST_TEST: &str = r"^rust\/(?:crates\/[^/]+|xtask)\/(?:src|tests)\/.+\.rs$";
 
 #[must_use]
 pub fn is_fix_subject(subject: &str) -> bool {
@@ -55,7 +61,8 @@ impl Kind {
 
 #[must_use]
 pub fn classify_path(file: &str) -> Kind {
-    if is_test_path(file) {
+    let rust = matches(&mut re(RUST_PACKAGE_FILE, ""), file);
+    if is_test_path(file) || rust && rust_tests::is_test_file(file) {
         Kind::Test
     } else if matches(&mut re(DOC, "i"), file) {
         Kind::Doc
@@ -63,7 +70,7 @@ pub fn classify_path(file: &str) -> Kind {
         Kind::Config
     } else if matches(&mut re(OTHER_PACKAGE, ""), file) {
         Kind::Other
-    } else if matches(&mut re(CODE, ""), file) {
+    } else if matches(&mut re(CODE, ""), file) || rust {
         Kind::Source
     } else {
         Kind::Other
@@ -72,7 +79,7 @@ pub fn classify_path(file: &str) -> Kind {
 
 #[must_use]
 pub fn is_runnable_test(file: &str) -> bool {
-    matches(&mut re(RUNNABLE_TEST, ""), file)
+    matches(&mut re(RUNNABLE_TEST, ""), file) || matches(&mut re(RUNNABLE_RUST_TEST, ""), file)
 }
 
 /// The script that asks TypeScript itself what a source text emits: file name as its argument,
@@ -133,6 +140,8 @@ pub struct Change {
     pub path: String,
     pub old_path: String,
     pub code_changed: Option<bool>,
+    /// A Rust source whose inline tests the commit changed: it is its own guard.
+    pub inline_tests: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,6 +185,9 @@ pub fn plan_fix_commit(subject: &str, message: &str, changes: &[Change]) -> Plan
         } else if kind == Kind::Source
             || (c.old_path != c.path && classify_path(&c.old_path) == Kind::Source)
         {
+            if !deleted && c.inline_tests && is_runnable_test(&c.path) {
+                tests.push(c.path.clone());
+            }
             if deleted {
                 skipped.push((c.path.clone(), "deleted"));
             } else if c.code_changed == Some(false) {
@@ -224,8 +236,13 @@ pub fn plan_fix_commit(subject: &str, message: &str, changes: &[Change]) -> Plan
     }
     if tests.is_empty() {
         let paths: Vec<&str> = sources.iter().map(|s| s.path.as_str()).collect();
+        let cargo = if paths.iter().any(|p| rust_tests::is_rust(p)) {
+            " and no Rust test cargo runs"
+        } else {
+            ""
+        };
         return Plan::Finding(format!(
-            "changes {} and touches no test file vitest runs (src/ or tests/)",
+            "changes {} and touches no test file vitest runs (src/ or tests/){cargo}",
             paths.join(", ")
         ));
     }
@@ -317,21 +334,30 @@ pub fn run_vitest(
     node_modules: &Path,
     timeout: Duration,
 ) -> RunResult {
-    let spawned = command("node", &child_env(env))
+    let mut vitest = command("node", &child_env(env));
+    vitest
         .arg(node_modules.join("vitest").join("vitest.mjs"))
         .arg("run")
         .args(tests)
         .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
-    let mut child = match spawned {
+        .stderr(Stdio::piped());
+    run_program(vitest, "node", timeout)
+}
+
+/// One run of a test program: ok when it ended with 0.
+pub(crate) fn run_program(
+    mut command: std::process::Command,
+    program: &str,
+    timeout: Duration,
+) -> RunResult {
+    let mut child = match command.spawn() {
         Ok(child) => child,
         Err(e) => {
             return RunResult {
                 ok: false,
-                output: spawn_failure(&e, "spawnSync", "node"),
+                output: spawn_failure(&e, "spawnSync", program),
             };
         }
     };
@@ -403,6 +429,7 @@ pub fn read_commit(root: &Path, repo: &Path, env: &Env, sha: &str) -> Result<Com
                 old_path: first.to_owned(),
                 path: if renamed { second } else { first }.to_owned(),
                 code_changed: None,
+                inline_tests: false,
             };
             if classify_path(&change.path) == Kind::Source
                 || classify_path(&change.old_path) == Kind::Source
@@ -421,10 +448,19 @@ pub fn read_commit(root: &Path, repo: &Path, env: &Env, sha: &str) -> Result<Com
                 } else {
                     try_git(repo, env, &["show", &format!("{sha}:{}", change.path)])
                 };
-                change.code_changed = Some(
-                    emitted_code(root, env, before.as_deref(), &change.old_path)?
-                        != emitted_code(root, env, after.as_deref(), &change.path)?,
-                );
+                if rust_tests::is_rust(&change.path) {
+                    let read = |text: &Option<String>| {
+                        rust_tests::read(text.as_deref().unwrap_or_default(), false)
+                    };
+                    let (b, a) = (read(&before), read(&after));
+                    change.code_changed = Some(b.product != a.product);
+                    change.inline_tests = a.has_tests() && a.tests != b.tests;
+                } else {
+                    change.code_changed = Some(
+                        emitted_code(root, env, before.as_deref(), &change.old_path)?
+                            != emitted_code(root, env, after.as_deref(), &change.path)?,
+                    );
+                }
             }
             changes.push(change);
         }
@@ -446,21 +482,38 @@ fn remove_file(path: &Path) -> Result<()> {
     }
 }
 
-/// Puts one source file back as the parent had it, in the worktree.
+/// Puts one source file back as the parent had it, in the worktree. A Rust file keeps the
+/// inline tests of the commit.
 fn revert_file(env: &Env, dir: &Path, parent: &str, source: &Source) -> Result<()> {
-    if !source.added {
-        let before = git(
+    let head = if rust_tests::is_rust(&source.path) {
+        std::fs::read_to_string(dir.join(&source.path)).ok()
+    } else {
+        None
+    };
+    let keep = |before: String| match &head {
+        Some(head) => rust_tests::keep_tests(&before, head),
+        None => before,
+    };
+    // An added file is gone, unless it brought tests of its own.
+    let before = if source.added {
+        Some(keep(String::new())).filter(|kept| !kept.is_empty())
+    } else {
+        Some(keep(git(
             dir,
             env,
             &["show", &format!("{parent}:{}", source.old_path)],
-        )?;
+        )?))
+    };
+    let mut written = None;
+    if let Some(before) = before {
         let target = dir.join(&source.old_path);
         if let Some(up) = target.parent() {
             std::fs::create_dir_all(up)?;
         }
         std::fs::write(&target, before).map_err(|e| fs_failure(&e, "open", &target))?;
+        written = Some(source.old_path.as_str());
     }
-    if source.added || source.old_path != source.path {
+    if written != Some(source.path.as_str()) {
         remove_file(&dir.join(&source.path))?;
     }
     Ok(())
@@ -733,9 +786,7 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         ctx.log(&format!("  {} {subject}", sb_js::slice16(sha, 0, Some(8))));
         let verdict = judge.judge(
             sha,
-            &mut |dir, tests, node_modules| {
-                run_vitest(&env, dir, tests, node_modules, VITEST_TIMEOUT)
-            },
+            &mut |dir, tests, node_modules| run_tests(&env, &repo, dir, tests, node_modules),
             &mut |line| ctx.log(line),
         )?;
         seconds += verdict.seconds;

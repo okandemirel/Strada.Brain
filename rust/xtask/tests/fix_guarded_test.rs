@@ -73,6 +73,7 @@ fn change(status: &str, path: &str, old_path: &str) -> Change {
         path: path.to_owned(),
         old_path: old_path.to_owned(),
         code_changed: None,
+        inline_tests: false,
     }
 }
 

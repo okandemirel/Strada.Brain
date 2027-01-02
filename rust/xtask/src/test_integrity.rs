@@ -5,6 +5,7 @@ use std::path::Path;
 use sb_js::json::Value;
 use sb_js::jsre::RegExp;
 
+use crate::rust_tests;
 use crate::support::{
     Ctx, Env, Result, arg_value, count, git, matches, re, split, text, try_git, units,
 };
@@ -24,7 +25,7 @@ const SKIP: &str = r"(?<![\w$.])(?:it|test|describe|suite)\.(?:skip|todo|fails|o
 /// A commented-out case or assertion: code shapes only, not prose.
 const COMMENTED_TEST: &str = r#"^\s*(?:\/\/|\*|\/\*)\s*(?:(?:it|test|describe)(?:\.\w+(?:\([^)]*\))?)*\(\s*['"`]|(?:expect|assert)(?:\.\w+)?\()"#;
 /// The files that enforce the rules (docs/contracts/governance.md).
-const GOVERNED: [&str; 8] = [
+const GOVERNED: [&str; 9] = [
     r"^scripts\/ci\/check-test-integrity\.mjs$",
     r"^scripts\/ci\/check-fix-guarded\.mjs$",
     r"^scripts\/git-hooks\/",
@@ -33,6 +34,8 @@ const GOVERNED: [&str; 8] = [
     r"^docs\/contracts\/(?!README\.md$)[^/]+\.md$",
     r"^src\/contracts\.test\.ts$",
     r"^scripts\/repo-map-doctor\.mjs$",
+    // The Rust gates, less their port records.
+    r"^rust\/xtask\/(?!RECORD[^/]*\.md$)",
 ];
 
 /// The message's trailer block, as git reads one: its last paragraph, when that is not the subject
@@ -115,8 +118,15 @@ pub struct FileChange {
 pub fn find_weakening(files: &[FileChange], source_changed: bool) -> Vec<String> {
     let mut found = Vec::new();
     for f in files {
-        let b = f.before.as_deref().map(measure_test_text);
-        let Some(a) = f.after.as_deref().map(measure_test_text) else {
+        let measure = |text: &str| {
+            if rust_tests::is_rust(&f.path) {
+                rust_tests::measure(&f.path, text)
+            } else {
+                measure_test_text(text)
+            }
+        };
+        let b = f.before.as_deref().map(measure);
+        let Some(a) = f.after.as_deref().map(measure) else {
             if let Some(b) = b
                 && (b.cases > 0 || b.assertions > 0)
             {
@@ -167,6 +177,8 @@ pub fn find_weakening(files: &[FileChange], source_changed: bool) -> Vec<String>
 pub enum Shape {
     Record,
     Number,
+    /// A `const` of a Rust file: a number, a list of pairs or a struct literal.
+    Rust,
 }
 
 /// Which way is looser.
@@ -193,7 +205,7 @@ const fn pin(file: &'static str, name: &'static str, shape: Shape, direction: Di
     }
 }
 
-pub const PINS: [Pin; 7] = [
+pub const PINS: [Pin; 14] = [
     pin(
         "src/path-containment-ratchet.test.ts",
         "BASELINE",
@@ -236,7 +248,60 @@ pub const PINS: [Pin; 7] = [
         Shape::Record,
         Direction::Up,
     ),
+    pin(
+        "rust/xtask/src/ratchets/size_baseline.rs",
+        "SIZE_BASELINE",
+        Shape::Rust,
+        Direction::Up,
+    ),
+    pin(
+        "rust/xtask/src/ratchets/containment_baseline.rs",
+        "BASELINE",
+        Shape::Rust,
+        Direction::Up,
+    ),
+    pin(
+        "rust/xtask/tests/rust_skip_ratchet_test.rs",
+        "SKIP_BASELINE",
+        Shape::Rust,
+        Direction::Up,
+    ),
+    pin(
+        "rust/crates/sb-goals/tests/gate_askers_test.rs",
+        "PINNED_NONE",
+        Shape::Rust,
+        Direction::Up,
+    ),
+    pin(
+        "rust/xtask/src/ratchets/contracts.rs",
+        "PINNED",
+        Shape::Rust,
+        Direction::Down,
+    ),
+    pin(
+        "rust/xtask/tests/wall_clock_assertions_test.rs",
+        "WALL_CLOCK_BASELINE",
+        Shape::Rust,
+        Direction::Up,
+    ),
+    pin(
+        "rust/xtask/tests/wall_clock_assertions_test.rs",
+        "WALL_CLOCK_FROZEN_MARKS",
+        Shape::Rust,
+        Direction::Up,
+    ),
 ];
+
+/// The Rust tree's size pin.
+#[must_use]
+pub fn rust_size_pin() -> Pin {
+    pin(
+        "rust/xtask/src/ratchets/size_baseline.rs",
+        "SIZE_BASELINE",
+        Shape::Rust,
+        Direction::Up,
+    )
+}
 
 /// The pin the size layer reads.
 #[must_use]
@@ -291,6 +356,9 @@ fn number(digits: &[u16]) -> f64 {
 /// A pin's value in a file's text, `None` when absent.
 #[must_use]
 pub fn read_pin(file: Option<&str>, pin: &Pin) -> Option<PinValue> {
+    if pin.shape == Shape::Rust {
+        return rust_tests::read_const(file?, pin.name);
+    }
     let file = units(file?);
     let name = pin.name;
     if pin.shape == Shape::Number {
@@ -542,7 +610,8 @@ impl Repo<'_> {
             if new_path != old_path {
                 changed_paths.push(old_path.to_owned());
             }
-            if !(is_test_path(new_path) || is_test_path(old_path)) {
+            let rust = rust_tests::is_rust(new_path) || rust_tests::is_rust(old_path);
+            if !(rust || is_test_path(new_path) || is_test_path(old_path)) {
                 if !matches(&mut not_source, new_path) {
                     source_changed = true;
                 }
@@ -558,6 +627,24 @@ impl Repo<'_> {
             } else {
                 self.show_at(sha, new_path)
             };
+            if rust && !(is_test_path(new_path) || is_test_path(old_path)) {
+                let (holds_tests, product_changed) =
+                    rust_sides((old_path, before.as_deref()), (new_path, after.as_deref()));
+                source_changed |= product_changed;
+                if holds_tests {
+                    let removed_assertions = match (&before, &after) {
+                        (Some(b), Some(a)) => rust_tests::rewritten_assertions(new_path, b, a),
+                        _ => 0,
+                    };
+                    files.push(FileChange {
+                        path: new_path.to_owned(),
+                        before,
+                        after,
+                        removed_assertions,
+                    });
+                }
+                continue;
+            }
             let both = before.as_ref().is_some_and(|s| !s.is_empty())
                 && after.as_ref().is_some_and(|s| !s.is_empty());
             let diff = if both {
@@ -597,6 +684,16 @@ impl Repo<'_> {
             changed_paths,
         }))
     }
+}
+
+/// Whether either side of a changed Rust file holds tests, and whether its code outside them
+/// changed.
+fn rust_sides(before: (&str, Option<&str>), after: (&str, Option<&str>)) -> (bool, bool) {
+    let read = |(path, text): (&str, Option<&str>)| {
+        rust_tests::read(text.unwrap_or_default(), rust_tests::is_test_file(path))
+    };
+    let (b, a) = (read(before), read(after));
+    (b.has_tests() || a.has_tests(), b.product != a.product)
 }
 
 /// The command, over the repository of the current directory.
@@ -685,12 +782,16 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         .map(|s| sb_js::trim(&s).to_owned())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| base.clone());
-    let size = size_pin();
-    let grown = baseline_growth(
-        read_pin(repo.show_at(&size_base, size.file).as_deref(), &size).as_ref(),
-        |file| repo.show_at(&size_base, file),
-        |file| repo.show_at(&head, file),
-    );
+    let grown: Vec<_> = [size_pin(), rust_size_pin()]
+        .iter()
+        .flat_map(|size| {
+            baseline_growth(
+                read_pin(repo.show_at(&size_base, size.file).as_deref(), size).as_ref(),
+                |file| repo.show_at(&size_base, file),
+                |file| repo.show_at(&head, file),
+            )
+        })
+        .collect();
     let mut unsaid_growth = 0;
     for (file, from, to) in &grown {
         let said = judged

@@ -204,6 +204,8 @@ export const GOVERNED = [
   /^docs\/contracts\/(?!README\.md$)[^/]+\.md$/,
   /^src\/contracts\.test\.ts$/,
   /^scripts\/repo-map-doctor\.mjs$/,
+  // The Rust gates, less their port records.
+  /^rust\/xtask\/(?!RECORD[^/]*\.md$)/,
 ];
 export const GOVERNANCE_TRAILER = /^Governance-Change:[ \t]*\S.{9,}$/m;
 
