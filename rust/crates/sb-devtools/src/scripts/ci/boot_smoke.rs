@@ -155,7 +155,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
     }
     // Only the tree this run created is its to delete: an overridden home or install root
     // carries what the next acceptance scenario reads.
-    let cleanup = || support::remove_all(&root);
+    let cleanup = || support::remove(&root);
     let version = sb_js::path::join(&[&unity, "ProjectSettings", "ProjectVersion.txt"]);
     fs::write(&version, "m_EditorVersion: 6000.0.0f1\n")
         .map_err(|e| support::fs_error(&e, "open", &version))?;
@@ -220,7 +220,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
             text(port),
             text(pre.status)
         ));
-        cleanup();
+        cleanup()?;
         return Ok(1);
     }
 
@@ -264,7 +264,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         if daemon.exited.is_none() {
             let _ = daemon.child.kill();
         }
-        cleanup();
+        cleanup()?;
         Ok(1)
     };
 
@@ -341,7 +341,7 @@ async fn smoke(env: Env, checkout: Checkout, console: Rc<dyn Console>) -> Result
         "boot-smoke: clean shutdown (code {code_text}, signal {signal_text}) in {} s total",
         seconds(started)
     ));
-    cleanup();
+    cleanup()?;
     Ok(0)
 }
 
