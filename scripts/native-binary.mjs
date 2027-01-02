@@ -240,6 +240,8 @@ function tunnel(proxy, url, signal) {
   });
 }
 
+const REDIRECTS = [301, 302, 303, 307, 308];
+
 /**
  * `fetch` through the proxy the environment names: Node's own follows none unless
  * NODE_USE_ENV_PROXY is set. Redirects are followed, as a release download has them.
@@ -249,7 +251,15 @@ async function proxiedFetch(address, { signal }, env) {
   if ((env.NODE_USE_ENV_PROXY ?? "").trim()) return fetch(url, { signal });
   for (let followed = 0; followed <= 20; followed++) {
     const proxy = proxyFor(url, env);
-    if (!proxy) return fetch(url, { signal });
+    if (!proxy) {
+      // Hop by hop: where this one leads to may be behind the proxy.
+      const response = await fetch(url, { signal, redirect: "manual" });
+      const location = response.headers.get("location");
+      if (!REDIRECTS.includes(response.status) || !location) return response;
+      await response.body?.cancel();
+      url = new URL(location, url);
+      continue;
+    }
     try {
       const socket = await tunnel(proxy, url, signal);
       const secure = url.protocol === "https:";
@@ -259,6 +269,8 @@ async function proxiedFetch(address, { signal }, env) {
       const response = await new Promise((resolve, reject) => {
         const asked = (secure ? https : http).request(url, {
           signal,
+          // Without an agent Node takes 80, and names it in `Host`.
+          defaultPort: secure ? 443 : 80,
           createConnection: () => (secure ? tls.connect(over) : socket),
         });
         asked.once("response", resolve);
@@ -266,7 +278,7 @@ async function proxiedFetch(address, { signal }, env) {
         asked.end();
       });
       const { statusCode: status, headers } = response;
-      if ([301, 302, 303, 307, 308].includes(status) && headers.location) {
+      if (REDIRECTS.includes(status) && headers.location) {
         socket.destroy();
         url = new URL(headers.location, url);
         continue;
