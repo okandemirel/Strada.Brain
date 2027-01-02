@@ -2,11 +2,10 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::future::ready;
 
 use sb_js::path::{self, win32};
 use sb_js::{JsError, trim_start};
-use sb_rt::start;
+use sb_rt::{set_immediate, start};
 
 use super::Lru;
 use super::lease_redirect::redirect_real_checkout_path;
@@ -249,10 +248,17 @@ fn realpath_of_nearest(p: &str) -> String {
     }
 }
 
+/// What a disk call found, a loop turn after it was asked for: as `await` of `fs/promises` has
+/// it. Calls that check paths side by side go on in the order that gives.
+async fn after_a_turn<T>(found: T) -> T {
+    set_immediate().await;
+    found
+}
+
 /// The real path of the root, cached while the root names the same directory. `None` where
 /// the original throws: the root does not exist.
 async fn resolve_real_root(project_root: String) -> Option<String> {
-    let current = ready(fs::metadata(sb_log::node_fs::named(&project_root))).await;
+    let current = after_a_turn(fs::metadata(sb_log::node_fs::named(&project_root))).await;
     let Ok(current) = current else {
         REAL_ROOTS.with_borrow_mut(|cache| cache.0.remove(&project_root));
         return None;
@@ -267,7 +273,7 @@ async fn resolve_real_root(project_root: String) -> Option<String> {
     {
         return Some(cached.real);
     }
-    let real = ready(real_path(&project_root)).await?;
+    let real = after_a_turn(real_path(&project_root)).await?;
     let entry = RealRoot {
         real: real.clone(),
         dev,
@@ -291,7 +297,7 @@ fn is_inside_or_equal(root: &str, candidate: &str) -> bool {
 async fn deepest_existing_ancestor(from: String) -> Option<(String, String)> {
     let mut current = from;
     loop {
-        if let Some(real) = ready(real_path(&current)).await {
+        if let Some(real) = after_a_turn(real_path(&current)).await {
             return Some((current, real));
         }
         let parent = resolve(&[&current, ".."]);
@@ -340,12 +346,12 @@ pub async fn validate_path(
 
     // `real_full_path` is what the caller gets; `real_target` is where it lands in real form,
     // which containment is judged on.
-    let (real_full_path, real_target) = match ready(real_path(&raw_full_path)).await {
+    let (real_full_path, real_target) = match after_a_turn(real_path(&raw_full_path)).await {
         Some(real) => (real.clone(), real),
         None => {
             // A target that is not there yet: judge its parent.
             let parent_dir = resolve(&[&raw_full_path, ".."]);
-            match ready(real_path(&parent_dir)).await {
+            match after_a_turn(real_path(&parent_dir)).await {
                 Some(real_parent) => {
                     if real_parent != real_root
                         && !real_parent.starts_with(&format!("{real_root}{}", path::SEP))

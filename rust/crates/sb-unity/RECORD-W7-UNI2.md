@@ -75,14 +75,11 @@ caller of the last one resumes (`runner_inference::the_next_inference_starts_bef
 - The default console's `question` reads standard input on the loop thread (nothing else runs
   during `assets-local-setup`). A closed input leaves the question unanswered, as `readline` does.
 
-## Open: the order between tool calls that overlap
+## The order between tool calls that overlap (closed by W12-WEB1)
 
-In 28 of the other 152 cases the port draws in another order than the original, which is stable
-there. Each call alone matches. The cause is `sb_security`'s `validate_path`: its disk calls are
-ready at once, where Node comes back from each in a later turn of the loop. The microtasks an
-`await import` takes do not matter: 1, 6 (plain Node) and 7 (under `tsx`) all leave 28. With two
-turns of the loop before `validate_path`, and a third for a target that is missing, none is left.
-That belongs in `validate_path` itself, so it is not imitated here.
+`sb_security`'s `validate_path` gives up a loop turn after each of its disk calls, as the
+original's `await` of `fs/promises` does. The `overlap` cases of `cases.json` and `heldout.json`
+start several calls together and compare the order of what reaches their runners.
 
 ## Proof
 
@@ -96,7 +93,7 @@ That belongs in `validate_path` itself, so it is not imitated here.
 ## Not done
 
 - macOS: nothing was run there.
-- Real generation (below) and the order of overlapping calls (above).
+- Real generation (below).
 
 ## Gates
 

@@ -584,4 +584,57 @@ if (existsSync(join(bin, "python3"))) {
   for (const answer of ["", "  ", "1", " 2 ", "0", "99", "sd15", "SD15", "1.0", "99999999999999999999"]) await setupCase([], 16, true, {}, answer);
 }
 
+// ---- calls that overlap ----------------------------------------------------------------------------
+// Several tool calls started together over one log of what reaches their runners: the order in it is
+// the order their path checks came back in. Each is a world of its own. A case is kept only where
+// five runs of the original agree; elsewhere the order is the disk's.
+type Job = { world: Entry[]; input: Record<string, unknown>; available: boolean; script?: Script; spec?: string };
+const drawn: Script = { installed: true, draws: [{ ok: true, detail: "ok", write: "art1" }], batch: false };
+const batched: Script = { installed: true, draws: [], batch: true, batches: [{ ok: true, detail: "", writes: ["art1", "art2"] }] };
+const JOBS: Job[] = [
+  { world: BASE, input: { name: "Door" }, available: true, spec: "sd15", script: drawn },
+  { world: BASE, input: { name: "Coin", path: "Assets/New/Deeper" }, available: true, spec: "sd15", script: drawn },
+  { world: [["Assets/Art/Generated/", ""]], input: { name: "Lamp" }, available: true, spec: "sd15", script: drawn },
+  { world: art(gen, "Door", "art3"), input: { name: "Door" }, available: true, spec: "sd15", script: drawn },
+  { world: art("Assets/Modules/A/Art", "Door", "flat"), input: { name: "Door", size: 16 }, available: true, spec: "sd15", script: drawn },
+  { world: BASE, input: { batch: [{ name: "Door" }, { name: "Coin" }] }, available: true, spec: "sd15", script: batched },
+  { world: BASE, input: { batch: [{ name: "Jar" }, { name: "Tree", path: "Assets/X/Y" }] }, available: true, spec: "sd15", script: drawn },
+  { world: BASE, input: { name: "Tree", size: 16 }, available: false },
+];
+async function together(jobs: Job[]) {
+  const calls: unknown[] = [];
+  const before = Math.random;
+  Math.random = () => 0.25;
+  const set = jobs.map((job, i) => {
+    const root = build(job.world);
+    const log = { push: (call: unknown[]) => calls.push([i, ...(JSON.parse(JSON.stringify(call).replaceAll(root, "$T")) as unknown[])]) } as unknown as unknown[];
+    const tool = new SpriteGenerateTool({
+      localAvailable: (kind) => (log.push(["available", kind]), job.available),
+      runner: fakeRunner(root, job.script ?? drawn, log),
+      ...(job.spec === undefined ? { device: { totalRamGb: 16, appleSilicon: true } } : { specFor: () => getModelSpec(job.spec!) }),
+    });
+    return { tool, root };
+  });
+  try {
+    await Promise.all(set.map(async ({ tool, root }, i) => {
+      const out = await tool.execute(jobs[i]!.input, { projectPath: root, workingDirectory: root, readOnly: false } as never);
+      calls.push([i, "done", out.isError ?? null]);
+    }));
+  } finally {
+    Math.random = before;
+  }
+  return calls;
+}
+const overlapping = new Set<string>();
+for (let i = 0; i < 200 && overlapping.size < (heldOut ? 40 : 60); i++) {
+  const picked = Array.from({ length: 2 + int(3) }, () => int(JOBS.length));
+  const jobs = picked.map((at) => JOBS[at]!);
+  const first = JSON.stringify(await together(jobs));
+  let same = true;
+  for (let again = 0; again < 4 && same; again++) same = JSON.stringify(await together(jobs)) === first;
+  if (!same || overlapping.has(picked.join())) continue;
+  overlapping.add(picked.join());
+  await record.caseAsync(next("overlap"), "overlap", { jobs }, async () => JSON.parse(first));
+}
+
 record.write();

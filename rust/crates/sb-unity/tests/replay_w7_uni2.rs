@@ -287,9 +287,31 @@ struct Fake {
     root: String,
     script: Value,
     blobs: Rc<HashMap<String, Vec<u8>>>,
-    calls: Rc<RefCell<Vec<Value>>>,
+    calls: Log,
     at: Cell<usize>,
     batch_at: Cell<usize>,
+}
+
+/// Where a case's calls are kept: its own list, or one several calls share, each entry led by
+/// the number of the call and masked for its world.
+#[derive(Clone, Default)]
+struct Log {
+    list: Rc<RefCell<Vec<Value>>>,
+    tag: Option<(usize, Rc<World>)>,
+}
+
+impl Log {
+    fn push(&self, call: Value) {
+        let call = match &self.tag {
+            None => call,
+            Some((at, world)) => {
+                let mut tagged = vec![n(*at as f64)];
+                tagged.extend(items(&world.value(&call)).iter().cloned());
+                a(tagged)
+            }
+        };
+        self.list.borrow_mut().push(call);
+    }
 }
 
 impl Fake {
@@ -317,7 +339,7 @@ fn ready<T: Clone + 'static>(value: T) -> Task<T> {
 
 impl LocalRunnerLike for Fake {
     fn is_model_installed(&self, id: &str) -> bool {
-        self.calls.borrow_mut().push(a([s("installed"), s(id)]));
+        self.calls.push(a([s("installed"), s(id)]));
         match get(&self.script, "installed") {
             Some(Value::Array(ids)) => ids.iter().any(|x| str_of(x) == id),
             _ => flag(&self.script, "installed"),
@@ -331,7 +353,7 @@ impl LocalRunnerLike for Fake {
         out_path: String,
         options: ImageOptions,
     ) -> Task<Result<Drew, RunnerError>> {
-        self.calls.borrow_mut().push(a([
+        self.calls.push(a([
             s("t2i"),
             s(&spec.id),
             js(&prompt),
@@ -380,7 +402,7 @@ impl LocalRunnerLike for Fake {
                 or_null(j.seed.map(n)),
             ])
         }));
-        self.calls.borrow_mut().push(a([
+        self.calls.push(a([
             s("batch"),
             s(&spec.id),
             listed,
@@ -414,9 +436,13 @@ impl LocalRunnerLike for Fake {
     }
 }
 
-fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
-    let world = build(list(input, "world"));
-    let calls: Rc<RefCell<Vec<Value>>> = Rc::default();
+/// The tool of one call over a fake runner that logs what reaches it.
+fn tool_of(
+    input: &Value,
+    root: &str,
+    blobs: Rc<HashMap<String, Vec<u8>>>,
+    calls: &Log,
+) -> SpriteGenerateTool {
     let script = get(input, "script").cloned().unwrap_or_else(|| {
         json::parse(
             r#"{"installed":true,"draws":[{"ok":true,"detail":"ok","write":"art1"}],"batch":false}"#,
@@ -424,25 +450,26 @@ fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
         .unwrap()
     });
     let fake = Fake {
-        root: world.root.clone(),
+        root: root.to_owned(),
         script,
         blobs,
-        calls: Rc::clone(&calls),
+        calls: calls.clone(),
         at: Cell::new(0),
         batch_at: Cell::new(0),
     };
     let available = flag(input, "available");
-    let heard = Rc::clone(&calls);
+    let heard = calls.clone();
     let spec_for: Option<SpecFor> = get(input, "spec").map(|spec| {
         let spec = match spec {
             Value::String(id) => Some(id.to_string_lossy()),
             _ => None,
         };
-        let heard = Rc::clone(&calls);
+        let heard = calls.clone();
         let answer: SpecFor = Rc::new(move |kind, id| {
-            heard
-                .borrow_mut()
-                .push(a([s("specFor"), s(kind.as_str()), or_null(id.map(s))]));
+            // The overlap cases record no lookup of a spec.
+            if heard.tag.is_none() {
+                heard.push(a([s("specFor"), s(kind.as_str()), or_null(id.map(s))]));
+            }
             spec.as_deref().and_then(get_model_spec).cloned()
         });
         answer
@@ -451,17 +478,21 @@ fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
         total_ram_gb: 16.0,
         apple_silicon: true,
     });
-    let tool = SpriteGenerateTool::new(GeneratorOptions {
+    SpriteGenerateTool::new(GeneratorOptions {
         local_available: Rc::new(move |kind| {
-            heard
-                .borrow_mut()
-                .push(a([s("available"), s(kind.as_str())]));
+            heard.push(a([s("available"), s(kind.as_str())]));
             available
         }),
         runner: Some(Rc::new(fake)),
         spec_for,
         device,
-    });
+    })
+}
+
+fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
+    let world = build(list(input, "world"));
+    let calls = Log::default();
+    let tool = tool_of(input, &world.root, blobs, &calls);
     let given = get(input, "input").unwrap().as_object().unwrap().clone();
     let context = ToolContext {
         project_path: world.root.clone(),
@@ -487,9 +518,50 @@ fn tool_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
             ("name", s(&error.name)),
         ]),
     };
-    let calls = world.value(&a(calls.borrow().clone()));
+    let calls = world.value(&a(calls.list.borrow().clone()));
     let files = tree_of(&world.root, &|t| world.masked(t));
     object([("result", result), ("calls", calls), ("tree", files)])
+}
+
+/// Several calls started together: what reaches their runners, in the order it does.
+fn overlap_case(input: &Value, blobs: Rc<HashMap<String, Vec<u8>>>) -> Value {
+    let all: Rc<RefCell<Vec<Value>>> = Rc::default();
+    set_random(Some(0.25));
+    let prepared: Vec<_> = list(input, "jobs")
+        .iter()
+        .enumerate()
+        .map(|(at, job)| {
+            let world = Rc::new(build(list(job, "world")));
+            let log = Log {
+                list: Rc::clone(&all),
+                tag: Some((at, Rc::clone(&world))),
+            };
+            let tool = tool_of(job, &world.root, Rc::clone(&blobs), &log);
+            let given = get(job, "input").unwrap().as_object().unwrap().clone();
+            (world, log, tool, given)
+        })
+        .collect();
+    sb_rt::run(async move {
+        let calls: Vec<_> = prepared
+            .into_iter()
+            .map(|(world, log, tool, given)| {
+                start(async move {
+                    let context = ToolContext {
+                        project_path: world.root.clone(),
+                        ..ToolContext::default()
+                    };
+                    let out = tool.execute(given, context).await.unwrap();
+                    log.push(a([s("done"), or_null(out.is_error.map(b))]));
+                })
+            })
+            .collect();
+        for call in calls {
+            call.await;
+        }
+    })
+    .unwrap();
+    set_random(None);
+    a(all.borrow().clone())
 }
 
 // ---- the runner over a fake spawn ------------------------------------------------------------------
@@ -954,6 +1026,7 @@ fn run(case: &Case, blobs: &Rc<HashMap<String, Vec<u8>>>) -> Outcome {
         }
         "lock" => lock_case(input),
         "tool" => tool_case(input, Rc::clone(blobs)),
+        "overlap" => overlap_case(input, Rc::clone(blobs)),
         "negative" => {
             let world = build(list(input, "world"));
             let (root, keep) = (world.root.clone(), flag(input, "keep"));
