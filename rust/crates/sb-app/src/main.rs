@@ -32,6 +32,8 @@ fn main() -> ExitCode {
 
 /// The root commands in this process.
 fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
+    // Windows' listing of running runtimes finds none by command line.
+    #[cfg(unix)]
     name_as_the_app(root, args);
     ignore_file_size_signal();
     let args: Vec<String> = args
