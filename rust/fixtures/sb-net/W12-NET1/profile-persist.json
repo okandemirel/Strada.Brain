@@ -1,0 +1,238 @@
+[
+ [
+  "load",
+  1
+ ],
+ [
+  "initialized",
+  []
+ ],
+ [
+  "flushed with nothing to save",
+  []
+ ],
+ [
+  "ingested",
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ],
+ [
+  "save",
+  1,
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ],
+ [
+  "after the save that failed",
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ],
+ [
+  "save",
+  2,
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ],
+ [
+  "after the save that took",
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ],
+ [
+  "with nothing left",
+  [
+   {
+    "key": "claude",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "toolCallReliability",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   },
+   {
+    "key": "claude::claude-opus-4-8",
+    "dimension": "codeRefactoring",
+    "ema": 1,
+    "samples": 1,
+    "updatedAt": 1000,
+    "observations": 1
+   }
+  ]
+ ]
+]
