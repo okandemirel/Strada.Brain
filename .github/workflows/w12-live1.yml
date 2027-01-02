@@ -29,7 +29,7 @@ jobs:
           node-version: 26.15.0
           cache: npm
       - run: npm ci
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -82,6 +82,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/report"
           set -o pipefail
           cargo test -p sb-app --test w12_live1_shadow 2>&1 | tee "$RUNNER_TEMP/report/test.log"
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: w12-live1-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

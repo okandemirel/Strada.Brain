@@ -54,11 +54,13 @@ fn main() {
         let mut names = args.iter().filter(|a| !a.starts_with('-')).peekable();
         names.peek().is_none() || names.any(|a| a == name)
     };
-    for (name, script) in scripts::ALL {
-        if wanted(name) {
-            script(name);
-        }
-    }
+    // Every script runs, so that one report tells of all of them.
+    let failed: Vec<&str> = scripts::ALL
+        .iter()
+        .filter(|(name, script)| wanted(name) && std::panic::catch_unwind(|| script(name)).is_err())
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(failed.is_empty(), "failed: {failed:?}");
 }
 
 #[cfg(not(unix))]

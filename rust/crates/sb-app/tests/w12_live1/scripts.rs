@@ -151,7 +151,10 @@ fn talk(bench: &Bench, web: u16, name: &str, input: &Input, booted: &[&str], tur
         let effects = bench.drive(&side, input, |running| {
             running.wait_for("the boot's detached work", |r| {
                 let log = r.stdout();
+                // The project's vault, the framework's and the knowledge vault: the prompt
+                // is written anew where one ends after it was first written.
                 booted.iter().all(|line| log.contains(line))
+                    && log.matches("async init complete").count() >= 3
             })?;
             let mut client = Web::open(running, web)?;
             client.rest(running)?;
@@ -175,7 +178,6 @@ fn started(name: &str, calls: &'static [Call]) -> (Bench, u16) {
 }
 
 const INDEXED: &str = "Initial RAG indexing complete";
-const KNOWLEDGE: &str = "async init complete for knowledge:";
 
 fn index_search(name: &str) {
     let (bench, web) = started(name, CALLS);
@@ -185,7 +187,7 @@ fn index_search(name: &str) {
         said("[find] How is a service registered?"),
         said("[recall] What did I ask about the player?"),
     ];
-    talk(&bench, web, name, &input, &[INDEXED, KNOWLEDGE], &turns);
+    talk(&bench, web, name, &input, &[INDEXED], &turns);
 }
 
 /// Bytes that pass for a WAV file by its first twelve.
@@ -214,7 +216,7 @@ fn voice_disabled(name: &str) {
         voice("", "Voice transcription is disabled"),
         voice("With words beside it.", "Recorded reply."),
     ];
-    talk(&bench, web, name, &input, &[KNOWLEDGE], &turns);
+    talk(&bench, web, name, &input, &[], &turns);
 }
 
 fn voice_cloud_without_a_key(name: &str) {
@@ -228,7 +230,7 @@ fn voice_cloud_without_a_key(name: &str) {
         voice("", "Voice transcription is unavailable"),
         voice("With words beside it.", "Recorded reply."),
     ];
-    talk(&bench, web, name, &input, &[KNOWLEDGE], &turns);
+    talk(&bench, web, name, &input, &[], &turns);
 }
 
 /// The spoken files of `SB_LIVE1_AUDIO`, by name, with the type their ending stands for.
@@ -295,7 +297,7 @@ fn voice_local(name: &str) {
         until: "Recorded reply.",
     });
     turns.push(voice("", "Voice transcription is unavailable"));
-    talk(&bench, web, name, &input, &[KNOWLEDGE], &turns);
+    talk(&bench, web, name, &input, &[], &turns);
 }
 
 /// The store, made by the original, as bytes: the same for both sides.
@@ -380,5 +382,5 @@ fn learning(name: &str) {
         said("[look] What do the notes say about PlayerSpawner?"),
         said("Thanks, that worked."),
     ];
-    talk(&bench, web, name, &input, &[INDEXED, KNOWLEDGE], &turns);
+    talk(&bench, web, name, &input, &[INDEXED], &turns);
 }
