@@ -48,9 +48,18 @@ createLogger("error", join(root, "..", `brw-live-${process.pid}.log`));
 const { BrowserAutomationTool } = await import("../../../../src/agents/tools/browser-automation.js");
 const tool = new BrowserAutomationTool();
 const cases: string[] = [];
+const made: number[] = [];
 const steps = JSON.parse(readFixtureText(new URL("./steps.json", import.meta.url)));
 for (const [at, input] of steps.entries()) {
   const calls: [string, any][] = input.together ?? [["live", input]];
+  // The tool refuses a 61st call of a minute: a quick machine waits, as the port's test does.
+  for (let i = 0; i < calls.length; i++) {
+    if (made.length >= 60) {
+      const left = made.shift()! + 61_000 - Date.now();
+      if (left > 0) await new Promise((r) => setTimeout(r, left));
+    }
+    made.push(Date.now());
+  }
   const all = await Promise.all(calls.map(([chatId, one]) =>
     tool.execute(one, { projectPath: root, workingDirectory: root, readOnly: false, chatId } as never)));
   await new Promise((r) => setTimeout(r, 300));

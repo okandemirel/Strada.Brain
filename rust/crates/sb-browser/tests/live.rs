@@ -126,8 +126,19 @@ fn a_real_browser_answers_as_the_original_does() {
             .expect("the tool"),
         );
         let mut differences = Vec::new();
+        // The tool refuses a 61st call of a minute. A run that is quick enough to make one is
+        // measuring its own speed: the calls are spaced as a slower machine spaces them.
+        let mut made: std::collections::VecDeque<std::time::Instant> = Default::default();
         for case in &cases {
             let together = case.input.get("together").and_then(Value::as_array);
+            for _ in 0..together.map_or(1, <[_]>::len) {
+                if made.len() >= 60 {
+                    let first = made.pop_front().expect("sixty calls");
+                    let left = std::time::Duration::from_secs(61).saturating_sub(first.elapsed());
+                    sleep(left.as_secs_f64() * 1000.0).await;
+                }
+                made.push_back(std::time::Instant::now());
+            }
             let calls: Vec<Task<ToolExecutionResult>> = match together {
                 Some(calls) => calls
                     .iter()
