@@ -21,28 +21,6 @@ pub mod node_stdio;
 pub mod skills;
 pub mod storage_world;
 
-/// `shouldRunFromSource` of `source-launcher.mjs`: with no argument, or one of these among
-/// them, the launcher tells the app it is a source checkout, unless `STRADA_SOURCE_CHECKOUT`
-/// denies it.
-const RUNS_FROM_SOURCE: [&str; 16] = [
-    "start",
-    "cli",
-    "setup",
-    "doctor",
-    "update",
-    "version-info",
-    "kill",
-    "stop",
-    "restart",
-    "status",
-    "--help",
-    "-h",
-    "--version",
-    "-V",
-    "--web",
-    "--terminal",
-];
-
 /// What the launcher adds to the environment of the app it starts, for a command of the install
 /// at `install_root`.
 pub fn launcher_env(env: &mut Env, install_root: &str, args: &[String], cwd: &str) {
@@ -54,7 +32,7 @@ pub fn launcher_env(env: &mut Env, install_root: &str, args: &[String], cwd: &st
         .to_owned();
     env.insert("STRADA_LAUNCH_CWD".to_owned(), launch_cwd);
     env.insert("STRADA_INSTALL_ROOT".to_owned(), install_root.to_owned());
-    if args.is_empty() || args.iter().any(|a| RUNS_FROM_SOURCE.contains(&a.as_str())) {
+    if sb_launcher::scripts::source_launcher::should_run_from_source(args) {
         let denied = env
             .get("STRADA_SOURCE_CHECKOUT")
             .is_some_and(|v| matches!(trim(v).to_lowercase().as_str(), "false" | "0" | "no"));

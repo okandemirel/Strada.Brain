@@ -1,0 +1,14 @@
+{"unit":"sb-app/W12-APP1/node-version","cases":[
+{"name":"18.19.1","op":"guard","in":{"version":"18.19.1"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 18.19.1"}},
+{"name":"19.9.0","op":"guard","in":{"version":"19.9.0"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 19.9.0"}},
+{"name":"20.0.0","op":"guard","in":{"version":"20.0.0"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 20.0.0"}},
+{"name":"20.18.3","op":"guard","in":{"version":"20.18.3"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 20.18.3"}},
+{"name":"20.19.0","op":"guard","in":{"version":"20.19.0"},"ok":{"code":0,"refusal":null}},
+{"name":"21.0.0","op":"guard","in":{"version":"21.0.0"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 21.0.0"}},
+{"name":"21.7.3","op":"guard","in":{"version":"21.7.3"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 21.7.3"}},
+{"name":"22.0.0","op":"guard","in":{"version":"22.0.0"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 22.0.0"}},
+{"name":"22.11.0","op":"guard","in":{"version":"22.11.0"},"ok":{"code":1,"refusal":"Strada Brain requires Node.js 20.19+ or 22.12+. Current: 22.11.0"}},
+{"name":"22.12.0","op":"guard","in":{"version":"22.12.0"},"ok":{"code":0,"refusal":null}},
+{"name":"23.0.0","op":"guard","in":{"version":"23.0.0"},"ok":{"code":0,"refusal":null}},
+{"name":"24.0.0","op":"guard","in":{"version":"24.0.0"},"ok":{"code":0,"refusal":null}}
+]}

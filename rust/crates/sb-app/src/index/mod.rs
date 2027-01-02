@@ -123,6 +123,21 @@ fn exit_code(code: i32) -> u8 {
     u8::try_from(code.rem_euclid(256)).unwrap_or(1)
 }
 
+/// Whether `src/index.ts` refuses this `process.versions.node`. An empty text, which is a Node
+/// that could not be asked, is not refused.
+fn refuses_node(version: &str) -> bool {
+    if version.is_empty() {
+        return false;
+    }
+    let mut parts = version.split('.').map(sb_js::number::to_number);
+    let major = parts.next().unwrap_or(0.0);
+    let minor = parts.next().unwrap_or(0.0);
+    (major == 20.0 && minor < 19.0)
+        || major == 21.0
+        || (major == 22.0 && minor < 12.0)
+        || major < 20.0
+}
+
 /// `prepare_environment` for the app as `node dist/index.js` starts it, with no launcher before it.
 fn prepare_app_env(
     mut env: Env,
@@ -181,6 +196,19 @@ pub fn run(install_root: &str, args: &[String], widths: Widths) -> u8 {
                 1
             }
         };
+    }
+    // The guard at the top of `src/index.ts`, before anything of the app runs. The supervisor's
+    // child was started by a program that asked already.
+    if runtime_paths::env_var_os(process::NODE_ASKED).is_some() {
+        runtime_paths::remove_env_var(process::NODE_ASKED);
+    } else {
+        let version = modules::node_version(&node);
+        if refuses_node(&version) {
+            output.error(&format!(
+                "Strada Brain requires Node.js 20.19+ or 22.12+. Current: {version}"
+            ));
+            return 1;
+        }
     }
     let from_source =
         !app_entry && sb_launcher::scripts::source_launcher::should_run_from_source(args);

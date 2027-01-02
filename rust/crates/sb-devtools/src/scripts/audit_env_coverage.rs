@@ -125,6 +125,10 @@ pub const RUST_ONLY_NOT_FOR_ENV_FILE: [(&str, &str); 19] = [
         "chooses the Rust or the Node program while both exist",
     ),
     (
+        "STRADA_NATIVE_NODE_ASKED",
+        "set by the Rust supervisor for its child",
+    ),
+    (
         "STRADA_NATIVE_ENTRY",
         "set by bin/dist/index.js for the Rust program it starts",
     ),

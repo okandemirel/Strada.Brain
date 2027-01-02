@@ -393,6 +393,9 @@ pub async fn supervise(cli: Rc<Cli>, channel: String) -> Result<(), Leave> {
     start(run_daemon(cli, channel)).await
 }
 
+/// Set on the supervisor's child, which takes it off again: the Node version was asked.
+pub(super) const NODE_ASKED: &str = "STRADA_NATIVE_NODE_ASKED";
+
 /// The supervisor's process. Where the package installed this program, every child is the program
 /// of the version installed then: an update under a running supervisor installs a new one beside it.
 #[cfg(unix)]
@@ -424,6 +427,8 @@ impl crate::gateway::daemon::DaemonProcess for Relaunch {
         let (program, mut all) =
             crate::native::child_program(&self.root, entry_point, self.installed, &self.node);
         all.extend_from_slice(args);
+        let mut env = env;
+        env.insert(NODE_ASKED.to_owned(), "1".to_owned());
         self.inner.fork(&program, &all, env, listener)
     }
 

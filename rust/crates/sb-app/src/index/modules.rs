@@ -240,6 +240,18 @@ pub async fn sync(_cli: Rc<Cli>, args: SyncArgs) -> Result<(), Leave> {
     finished(i32::from(failed))
 }
 
+/// What `node --version` answers, without its `v`: nothing when there is no Node to ask.
+pub(super) fn node_version(node: &str) -> String {
+    std::process::Command::new(node)
+        .arg("--version")
+        .output()
+        .map(|out| {
+            let text = String::from_utf8_lossy(&out.stdout);
+            sb_js::trim(&text).trim_start_matches('v').to_owned()
+        })
+        .unwrap_or_default()
+}
+
 pub async fn doctor(cli: Rc<Cli>) -> Result<(), Leave> {
     use sb_config::config::strada_deps::DepsHost;
     use sb_log::runtime_paths::Platform;
@@ -256,14 +268,7 @@ pub async fn doctor(cli: Rc<Cli>) -> Result<(), Leave> {
     let node = node(&cli);
     // `process.versions.node`: of a Node that runs before the `.env` is loaded, so it is given
     // the environment of the start. A `NODE_OPTIONS` of the `.env` could stop it.
-    let node_version = std::process::Command::new(&node)
-        .arg("--version")
-        .output()
-        .map(|out| {
-            let text = String::from_utf8_lossy(&out.stdout);
-            sb_js::trim(&text).trim_start_matches('v').to_owned()
-        })
-        .unwrap_or_default();
+    let node_version = node_version(&node);
     let spawn_sync = Rc::new(SystemSpawnSync);
     let providers = ProviderDeps {
         http: sb_providers::agents::providers::http::default_http(),
