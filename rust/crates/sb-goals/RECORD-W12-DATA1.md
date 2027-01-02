@@ -17,8 +17,8 @@ Recorded with Node 26.15.0.
 | F136.2 | test: the git tool and lease tests start git with no global or system configuration | `crates/sb-tools/tests/w6t2_git_support/real.rs`; checked with a logging `git` first on `PATH` |
 | W3-CI2.5 | test: the refusal of an unreadable folder below the framework (skips as root; run as another user) | `crates/sb-codeintel/src/intelligence/framework/framework_files_tests.rs` |
 | F3.22 | test: the command detector's parse is what gets classified | `crates/sb-security/tests/w2_sec2_instance_access.rs::classifies_what_the_detector_actually_parses_out_of_a_typed_line` |
-| W10-BOOT1.4 | repaired: a file with more than one name is watched as chokidar watches it | `crates/sb-retrieval/tests/w12_data1_hardlink.rs` (Linux), `hardlink.json` |
-| F69.3 | test: a watcher the system refuses (ENOSPC, EMFILE) warns once | `crates/sb-retrieval/tests/w12_data1_watch_refused.rs` |
+| W10-BOOT1.4 | repaired: a file with more than one name is watched as chokidar watches it | `crates/sb-retrieval/tests/w12_data1_hardlink.rs`, `hardlink.json`; `crates/sb-retrieval/tests/w12_data1_linked_steps.rs`, `linked-steps.json` (Linux) |
+| F69.3 | test: a watcher the system refuses (ENOSPC, EMFILE) warns once, and the vault still indexes what it is told of | `crates/sb-retrieval/tests/w12_data1_watch_refused.rs` |
 | W4-RET3.7 | test: a folder that may not be watched (Linux; skips as root) | `crates/sb-retrieval/tests/w12_data1_locked.rs`, `locked.json` |
 | F97.2 | test: an extractor that throws, in the Unity and the Obsidian index | `crates/sb-retrieval/tests/w12_data1_extractor.rs`, `extractor.json` |
 | F157.2 | test: the original's own hash inputs | `crates/sb-retrieval/tests/w12_data1_hash.rs` |
@@ -29,9 +29,9 @@ Recorded with Node 26.15.0.
 | F277.5 | done: a test clock drives the logger's stamp; delegations with a history and a refusal recorded (the note in `RECORD-W8-DEL1.md` that none can be is no longer true) | `crates/sb-orchestrate/tests/replay_delegation.rs`, `fixtures/sb-orchestrate/W8-DEL1/providers.json.zst` (2 new cases, the other 91 unchanged) |
 | F129.2 | test: two processes of the test program over one home and a token endpoint | `crates/sb-unity/tests/w12_data1_rotation_processes.rs` (what they do is held to `rotation.json`) |
 | W7-UNI3.4 | test: two and three clients over one link file, against the original | `crates/sb-unity/tests/w12_data1_rotation.rs`, `rotation.json` |
-| W7-UNI3.5 | repaired: `validate_path` (sb-security) takes a turn of the loop for each disk call. 32 overlapping cases recorded; 18 failed before | `crates/sb-unity/tests/replay_w7_uni3.rs` (op `overlap`), `fixtures/sb-unity/W7-UNI3/cases.json.zst` (the other 431 cases unchanged) |
+| W7-UNI3.5 | repaired: `validate_path` (sb-security) takes a turn of the loop for each disk call. 32 overlapping cases recorded; 18 failed before | `crates/sb-unity/tests/replay_w7_uni3.rs` (op `overlap`), `fixtures/sb-unity/W7-UNI3/cases.json.zst` (the other 431 cases unchanged); `crates/sb-browser/src/agents/tools/browser_automation/actions_tests.rs` (the download's check added a turn of its own) |
 | W7-UNI3.6 | test: no frames for thirty virtual minutes | `crates/sb-unity/tests/unity_prerender.rs::a_render_with_no_frames_is_given_up_after_thirty_minutes_and_reaped` |
-| F3.16 | ported: the reader of Core's surface and its three checks (framework block and code conventions, learning seeds, command buffer playback). With no Strada.Core checkout they run against a stand-in that declares what the texts name, so they hold the reader and the texts to each other, not to Core | `crates/sb-unity/tests/strada_core_api_fidelity.rs` |
+| F3.16 | ported: the reader of Core's surface, its three checks (framework block and code conventions, learning seeds, command buffer playback) and the cases that check the reader itself. With no Strada.Core checkout they run against a stand-in that declares what the texts name, so they hold the reader and the texts to each other, not to Core | `crates/sb-unity/tests/strada_core_api_fidelity.rs` |
 
 ## Bench (W4-RET1.6)
 
@@ -47,15 +47,25 @@ Recorded with Node 26.15.0.
 Each recording of this unit was made once more beside busy loops. All agreed with the committed
 cases; `ledger.json.zst` differs only in the time of the run and ages counted from it, which its replay allows for.
 
+## Independent check
+
+Compared with the original on other inputs and found equal: `strada learning` over 78 more cases of
+hexadecimal, infinite, fractional, negative and mixed times; `normalize` of 60,000 drawn texts in four
+forms; `cpSync` of a FIFO over an existing target, below a second folder, behind a link and filtered
+out. The two cases that root skips were run as another user.
+
 ## Cases that depend on the system
 
-- `hardlink.json`, `locked.json`: Linux only (`locked.json` recorded as a user other than root).
+- `hardlink.json`, `linked-steps.json`, `locked.json`: Linux only (`locked.json` recorded as a user other than root).
 - `crates/sb-log/tests/w12_data1_copy_owner.rs`: Linux, and runs only as root.
 
 ## Not done, not covered
 
 - W10-BOOT1.4: a second name made outside the watched folder for a file that is already tracked is
-  not noticed until the folder is scanned again. Windows is not covered.
+  not noticed until the folder is read again: a file is watched itself only once it has more than one
+  name, and its folder's watch does not hear of the new one. Until then an edit through that name is
+  missed; the original, which watches every file, reports a `change` for the linking and for the edit.
+  Windows is not covered.
 - W7-UNI3.5: of the overlapping cases only those whose order the original itself repeats are
   recorded; calls with equal disk work finish in the order Node's thread pool picks.
 
