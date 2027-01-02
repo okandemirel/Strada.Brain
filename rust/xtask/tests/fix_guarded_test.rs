@@ -2,7 +2,6 @@
 //! repository. The three cases that run the printed rewrites are in fix_guarded_rewrite_test.rs.
 
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 mod fix_world;

@@ -1,7 +1,6 @@
 //! Port of src/tests/unit/gates-dist-build.test.ts.
 
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 

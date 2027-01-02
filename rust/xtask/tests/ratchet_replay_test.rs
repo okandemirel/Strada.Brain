@@ -125,13 +125,11 @@ fn world(input: &Value) -> sb_replay::TempDir {
                 git.env_remove(key);
             }
         }
+        let said = git.args(args).current_dir(&root).output().unwrap();
         assert!(
-            git.args(args)
-                .current_dir(&root)
-                .output()
-                .unwrap()
-                .status
-                .success()
+            said.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&said.stderr)
         );
     };
     let entries = |key: &str| -> Vec<(String, String)> {
@@ -144,15 +142,21 @@ fn world(input: &Value) -> sb_replay::TempDir {
         }
     };
     git(&["init", "-q"]);
+    if cfg!(windows) {
+        git(&["config", "core.autocrlf", "false"]);
+        git(&["config", "core.symlinks", "true"]);
+    }
     for (rel, body) in entries("tracked") {
         write(&rel, body.as_bytes());
     }
     for (rel, body) in entries("packed") {
         write(&rel, &zstd::stream::encode_all(body.as_bytes(), 0).unwrap());
     }
-    #[cfg(unix)]
     for (rel, to) in entries("links") {
+        #[cfg(unix)]
         std::os::unix::fs::symlink(to, root.join(rel)).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(to, root.join(rel)).unwrap();
     }
     git(&["add", "-A"]);
     for (rel, body) in entries("untracked") {
@@ -315,7 +319,7 @@ fn run(case: &Case) -> Outcome {
             string(
                 &error
                     .to_string()
-                    .replace(&format!("{root}/{file}"), "<file>"),
+                    .replace(&sb_js::path::join(&[&root, &file]), "<file>"),
             )
         }
         "list_outside" => {

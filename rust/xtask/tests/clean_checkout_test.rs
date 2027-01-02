@@ -2,15 +2,18 @@
 //! no-runtime-entry-in-checkout. The original runs a child vitest under its worker setup; here
 //! `cargo xtask clean-checkout -- <program>` watches a run, and this runs it.
 
-#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 mod common;
 
 use common::World;
 
+fn shell() -> String {
+    common::shell().to_string_lossy().into_owned()
+}
+
 fn run(world: &World, script: &str) -> common::Said {
-    world.run(&["clean-checkout", "--", "sh", "-c", script])
+    world.run(&["clean-checkout", "--", &shell(), "-c", script])
 }
 
 #[test]
@@ -21,8 +24,9 @@ fn fails_naming_the_path_it_wrote_under_either_root_while_the_files_that_keep_to
     world.write(".strada/runtime.lock", "");
     std::fs::create_dir_all(world.root.join("work")).unwrap();
     let work = world.root.join("work");
+    let sh = shell();
     let in_work =
-        |script: &str| world.run_in("work", &["clean-checkout", "--", "sh", "-c", script], &[]);
+        |script: &str| world.run_in("work", &["clean-checkout", "--", &sh, "-c", script], &[]);
 
     // A database opened at a relative default resolves against the working directory.
     let leaks = in_work("mkdir -p .strada-memory && : > .strada-memory/probe.db");

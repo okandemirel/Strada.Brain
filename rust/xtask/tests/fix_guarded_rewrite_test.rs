@@ -3,7 +3,6 @@
 //! Ubuntu 24.04's are older, and both the original and the port fail these three there.
 
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 mod fix_world;
@@ -14,7 +13,7 @@ use fix_world::{Fixture, fixture, run_gate, test_of};
 
 /// One remedy line exactly as the gate printed it, in a shell, with no editor.
 fn shell(f: &Fixture, line: &str) {
-    let run = Command::new("sh")
+    let run = Command::new(common::shell())
         .args(["-c", line])
         .current_dir(&f.world.root)
         .env_clear()

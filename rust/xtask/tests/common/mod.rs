@@ -11,6 +11,30 @@ use std::time::{Duration, UNIX_EPOCH};
 use sb_replay::TempDir;
 use xtask::support::{Ctx, Env, dispatch};
 
+/// A POSIX shell. On Windows it is Git's own: `bash` found by name there may be WSL's.
+pub fn shell() -> PathBuf {
+    if !cfg!(windows) {
+        return PathBuf::from("sh");
+    }
+    let said = Command::new("git").arg("--exec-path").output().unwrap();
+    // `<git>/mingw64/libexec/git-core`.
+    PathBuf::from(String::from_utf8_lossy(&said.stdout).trim())
+        .ancestors()
+        .nth(3)
+        .unwrap()
+        .join("bin")
+        .join("bash.exe")
+}
+
+/// `canonicalize` without the `\\?\` it puts on Windows, which Node's `realpath` never does.
+fn real(path: &Path) -> PathBuf {
+    let path = std::fs::canonicalize(path).unwrap();
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) => PathBuf::from(plain),
+        None => path,
+    }
+}
+
 /// The repository the tests are built in: its scripts, tests and node_modules.
 pub fn repository() -> PathBuf {
     xtask::support::repository_root()
@@ -44,15 +68,15 @@ pub struct Said {
 impl World {
     pub fn new() -> World {
         let temp = TempDir::new().unwrap();
-        let base = std::fs::canonicalize(temp.path()).unwrap();
+        let base = real(Path::new(&temp.path()));
         let root = base.join("repo");
         let bin = base.join("bin");
         for dir in [&root, &bin, &base.join("tmp")] {
             std::fs::create_dir_all(dir).unwrap();
         }
-        let mut path = bin.into_os_string();
-        path.push(":");
-        path.push(std::env::var_os("PATH").unwrap());
+        let system = std::env::var_os("PATH").unwrap();
+        let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&system)))
+            .unwrap();
         let mut env: Env = GIT_IDENTITY
             .iter()
             .map(|(k, v)| (OsString::from(k), OsString::from(v)))
@@ -61,6 +85,17 @@ impl World {
         env.insert("HOME".into(), base.clone().into_os_string());
         env.insert("TMPDIR".into(), base.join("tmp").into_os_string());
         env.insert("LOG".into(), base.join("calls.log").into_os_string());
+        // What a program needs to start at all on Windows.
+        if cfg!(windows) {
+            for name in ["SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT"] {
+                if let Some(value) = std::env::var_os(name) {
+                    env.insert(name.into(), value);
+                }
+            }
+            env.insert("USERPROFILE".into(), base.clone().into_os_string());
+            env.insert("TEMP".into(), base.join("tmp").into_os_string());
+            env.insert("TMP".into(), base.join("tmp").into_os_string());
+        }
         World {
             base,
             root,
@@ -101,6 +136,15 @@ impl World {
 
     pub fn executable(&self, rel: &str, content: &str) {
         self.write(rel, content);
+        // Windows finds a program by its extension: a `.cmd` of the same name runs the script.
+        #[cfg(windows)]
+        if rel.starts_with("bin/") && content.starts_with("#!/bin/sh") {
+            let name = rel.trim_start_matches("bin/");
+            self.write(
+                &format!("{rel}.cmd"),
+                &format!("@\"{}\" \"%~dp0{name}\" %*\r\n", shell().display()),
+            );
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -128,6 +172,11 @@ impl World {
     pub fn init(&self) {
         if !self.root.join(".git").exists() {
             self.git(&["init", "-q", "-b", "main"]);
+            // Git for Windows would rewrite line ends and leave links out.
+            if cfg!(windows) {
+                self.git(&["config", "core.autocrlf", "false"]);
+                self.git(&["config", "core.symlinks", "true"]);
+            }
         }
     }
 
@@ -150,6 +199,12 @@ impl World {
     pub fn link_modules(&self) {
         #[cfg(unix)]
         std::os::unix::fs::symlink(
+            repository().join("node_modules"),
+            self.root.join("node_modules"),
+        )
+        .unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(
             repository().join("node_modules"),
             self.root.join("node_modules"),
         )

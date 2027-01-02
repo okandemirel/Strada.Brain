@@ -811,7 +811,10 @@ fn says_what_node_says_of_a_file_that_is_gone() {
     let error = wall_clock_bounds(&root, &["gone.rs"]).unwrap_err();
     assert_eq!(
         error.to_string(),
-        format!("ENOENT: no such file or directory, open '{root}/gone.rs'")
+        format!(
+            "ENOENT: no such file or directory, open '{}'",
+            sb_js::path::join(&[&root.to_string(), "gone.rs"])
+        )
     );
 }
 

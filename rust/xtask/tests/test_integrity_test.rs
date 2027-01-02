@@ -314,7 +314,8 @@ fn tree_counts() -> Vec<(String, Counts)> {
             f.strip_prefix(&root)
                 .unwrap()
                 .to_string_lossy()
-                .into_owned()
+                // The original's `relative(REPO, file).split(sep).join("/")`.
+                .replace(std::path::MAIN_SEPARATOR, "/")
         })
         .filter(|f| f != SELF)
         .map(|f| {

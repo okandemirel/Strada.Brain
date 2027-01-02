@@ -2,7 +2,6 @@
 //! outlives its time, a program that is not there.
 
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 

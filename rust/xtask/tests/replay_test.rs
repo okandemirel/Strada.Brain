@@ -242,9 +242,11 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                 std::fs::write(world.path(&part(1)), bytes).unwrap();
                 tracked.push(part(1));
             }
-            #[cfg(unix)]
             "link" => {
+                #[cfg(unix)]
                 std::os::unix::fs::symlink(part(2), world.path(&part(1))).unwrap();
+                #[cfg(windows)]
+                std::os::windows::fs::symlink_file(part(2), world.path(&part(1))).unwrap();
                 tracked.push(part(1));
             }
             "dir" => std::fs::create_dir_all(world.path(&part(1))).unwrap(),
