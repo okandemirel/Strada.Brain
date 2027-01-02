@@ -1,7 +1,5 @@
 //! `src/campaign/scope-settle.test.ts`: what the settle path does with a scope verdict. Invented
 //! rows only.
-//!
-//! `UNMEASURABLE_PROOF_RE` stands here as a copy until `campaign-manager` is ported.
 
 #![allow(clippy::unwrap_used)]
 
@@ -529,17 +527,6 @@ fn names_each_failing_row_its_test_and_what_the_check_said_and_how_to_dispute() 
     assert_eq!(again.split(SCOPE_GATE_MARKER).count(), 2);
 }
 
-/// `UNMEASURABLE_PROOF_RE` of `campaign-manager.ts`.
-fn unmeasurable(proof: &JsString) -> bool {
-    sb_js::Regex::new(
-        r"(?:the built player was never run on a machine that can run it|the GDD coverage audit did not run|no tool for it in this run|the compile check did not run|the player build did not run|no compile verifier is configured|no player builder is configured|no player runner is configured|unity_build_player is not registered|no test verifier is configured|unity_playmode_verify is not registered|the built player was never played to a verdict|system-written acceptance checks could not be made to work|the acceptance run was not admitted)",
-        "i",
-    )
-    .unwrap()
-    .test(&lossy(proof))
-    .unwrap()
-}
-
 #[test]
 fn names_the_failing_rows_the_check_faults_and_a_refused_run() {
     let r1 = row("EF-1", 10, None);
@@ -580,11 +567,9 @@ fn names_the_failing_rows_the_check_faults_and_a_refused_run() {
         .find(|p| lossy(p).starts_with(SCOPE_CHECKS_FAULTED_PROOF))
         .unwrap();
     assert!(lossy(faulted).contains("EF-2"));
-    // A check nobody could make work, and a run the system could not admit, revive twice and
-    // then ask a person; a failing row is the game's and does not.
-    assert!(unmeasurable(faulted));
-    assert!(unmeasurable(admitted));
-    assert!(!unmeasurable(&out.proofs[0]));
+    assert!(lossy(admitted).contains("(no-runner)"));
+    // Which of these revive twice and then ask a person is the manager's to say: asserted on
+    // these proofs in `sb-campaign`, `the_check_fault_wording_revives_twice_and_then_asks_a_person`.
 }
 
 #[test]

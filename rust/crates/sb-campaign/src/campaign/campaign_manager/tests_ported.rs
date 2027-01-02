@@ -6,9 +6,13 @@
 
 use super::*;
 use crate::campaign::campaign_manager::player_verification::unmeasurable_proof;
+use sb_acceptance::campaign::scope_settle::{
+    SCOPE_CHECKS_FAULTED_PROOF, SCOPE_NOT_ADMITTED_PROOF, ScopeDeliveryInput, scope_delivery_proofs,
+};
 use sb_acceptance::campaign::scope_types::{
     AcceptanceAuthorLike, AcceptanceCompileError, AcceptanceSource, AcceptanceWriteContext,
-    AcceptanceWriteResult, RequirementRow, SuiteAnswer,
+    AcceptanceWriteResult, GreenReason, GreenReasonCode, Judgement, ReasonClass, RequirementKind,
+    RequirementRow, RequirementSource, RequirementStatus, RowSpan, SuiteAnswer,
 };
 
 /// A manager on a fresh project, and a way to put rows under it.
@@ -200,6 +204,88 @@ fn the_check_fault_wording_revives_twice_and_then_asks_a_person() {
         "the acceptance run was not admitted: no acceptance runner is configured"
     ));
     assert!(!unmeasurable("2 GDD row(s) not passing on abcdef12: EF-1"));
+
+    // The same three wordings as the settle path writes them.
+    let (rows_failing, faulted, refused) = the_settle_s_own_proofs();
+    assert!(unmeasurable(&faulted), "{faulted}");
+    assert!(unmeasurable(&refused), "{refused}");
+    assert!(!unmeasurable(&rows_failing), "{rows_failing}");
+}
+
+/// What `scope_delivery_proofs` holds against a final milestone with a failing row, a check at
+/// fault and a run the system could not admit: one proof of each.
+fn the_settle_s_own_proofs() -> (String, String, String) {
+    let (failing, at_fault) = (proof_row("EF-1", 10.0), proof_row("EF-2", 20.0));
+    let reason = |reason_class, code, detail: &str, rid: Option<String>| GreenReason {
+        reason_class,
+        code,
+        detail: detail.into(),
+        rid,
+        test_name: None,
+        terminal: None,
+    };
+    let verdict = Judgement::NotGreen {
+        state: ReasonClass::Red,
+        reasons: vec![
+            reason(
+                ReasonClass::Red,
+                GreenReasonCode::RowFailing,
+                "EF-1 fails",
+                Some(failing.rid.clone()),
+            ),
+            reason(
+                ReasonClass::Unmeasurable,
+                GreenReasonCode::RunNotAdmitted,
+                "the acceptance run was not admitted (no-runner)",
+                None,
+            ),
+        ],
+    };
+    let out = scope_delivery_proofs(&ScopeDeliveryInput {
+        verdict: Some(&verdict),
+        revision: "0123456789abcdef",
+        rows: &[failing, at_fault.clone()],
+        check_fault_rows: &[at_fault],
+    });
+    let starting = |with: &str| {
+        let found = out.proofs.iter().map(JsString::to_string_lossy);
+        found.into_iter().find(|p| p.starts_with(with)).unwrap()
+    };
+    (
+        starting("1 GDD row(s) not passing on 01234567: EF-1"),
+        starting(SCOPE_CHECKS_FAULTED_PROOF),
+        starting(SCOPE_NOT_ADMITTED_PROOF),
+    )
+}
+
+fn proof_row(label: &str, line: f64) -> RequirementRow {
+    RequirementRow {
+        rid: format!("req-{label}"),
+        encoded: label.into(),
+        label: Some(label.into()),
+        text: format!("{label}: the lantern must glow when the ferry docks.").into(),
+        section: "Ferry Rules".into(),
+        section_path: None,
+        section_number: None,
+        line,
+        span: RowSpan {
+            start: line,
+            end: line + 10.0,
+        },
+        kind: RequirementKind::Rule,
+        source: RequirementSource::Extracted,
+        bounds: None,
+        owner: None,
+        ownership: Vec::new(),
+        status: RequirementStatus::Open,
+        excluded_because: None,
+        waiver: None,
+        checks: Vec::new(),
+        last: None,
+        gdd_sha256: "sha".into(),
+        gdd_revision: 1.0,
+        stored: Default::default(),
+    }
 }
 
 #[test]
