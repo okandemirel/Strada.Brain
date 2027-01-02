@@ -39,3 +39,29 @@ jobs:
         with:
           name: windows-recordings
           path: ${{ runner.temp }}/recorded-windows
+  test:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 140
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      # The golden runs as the original answers them here, in the place of the Linux recordings.
+      - run: |
+          node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-testkit/W10-ITG2/record.ts rust/fixtures/sb-testkit/W10-ITG2/golden.json
+          node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-testkit/W10-ITG2/heldout-record.ts rust/fixtures/sb-testkit/W10-ITG2/heldout.json
+          git status --short rust/fixtures
+        timeout-minutes: 10
+      - working-directory: rust
+        timeout-minutes: 120
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo test --no-fail-fast -p sb-testkit -p sb-verify -p sb-backup -p sb-extensions -p sb-instance -p sb-security -p sb-net -p sb-speech -p sb-unity -p sb-config -p sb-devtools -p sb-workspace < /dev/null
