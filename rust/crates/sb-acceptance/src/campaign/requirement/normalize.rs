@@ -108,23 +108,6 @@ pub fn stem_word(word: &str) -> String {
     w
 }
 
-/// `text.normalize("NFKC")` as Node 26.15 has it: a code point its Unicode (17.0) does not assign
-/// stays as it is and composes with nothing, while the normalizer's own tables are newer.
-fn nfkc(text: &[u16]) -> Result<String, JsError> {
-    let part = |start: usize, end: usize| {
-        String::from_utf16_lossy(text.get(start..end).unwrap_or_default())
-    };
-    let mut out = String::new();
-    let mut from = 0;
-    for unassigned in &re!(r"\p{Cn}+", "gu").all_u(text)? {
-        out.push_str(&normalize(&part(from, unassigned.index), Form::Nfkc));
-        out.push_str(&part(unassigned.index, unassigned.end));
-        from = unassigned.end;
-    }
-    out.push_str(&normalize(&part(from, text.len()), Form::Nfkc));
-    Ok(out)
-}
-
 /// The wording, stripped of everything that is not the ask: the identity tail, markdown
 /// decoration, a numbered-list prefix, the audit's verdict suffix, a run-specific tail, curly
 /// punctuation, repeated whitespace, and case. Half a surrogate pair may come in as U+FFFD: no
@@ -143,7 +126,7 @@ pub fn normalize_wording(text: &str) -> Result<String, JsError> {
         "i"
     );
 
-    let w = nfkc(requirement_text(text)?.units())?;
+    let w = normalize(&requirement_text(text)?.to_string_lossy(), Form::Nfkc);
     let w = re!("[‘’‛′]", "gu").replace(&w, "'")?;
     let w = re!("[“”″]", "gu").replace(&w, "\"")?;
     let w = re!("[‐-―−]", "gu").replace(&w, "-")?;

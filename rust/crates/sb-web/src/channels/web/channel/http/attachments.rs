@@ -1,11 +1,11 @@
 //! The files handed to a chat: registration, the signed link, who may read it and the download.
 
-use icu_normalizer::DecomposingNormalizerBorrowed;
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
 use sb_js::json::Object;
 use sb_js::json::Value;
 use sb_js::number::to_fixed;
 use sb_js::path::extname;
+use sb_js::unicode::{Form, normalize};
 use sb_js::uri::{SearchParams, encode_uri_component};
 use sb_js::{JsString, to_lower_case};
 use sb_security::channels::web::instance_access::{
@@ -33,7 +33,7 @@ fn is_local_path(url: &str) -> bool {
 
 /// A `Content-Disposition` any file name fits in: an ASCII fallback and the exact name.
 fn content_disposition(kind: &str, name: &str) -> String {
-    let decomposed = DecomposingNormalizerBorrowed::new_nfkd().normalize(name);
+    let decomposed = normalize(name, Form::Nfkd);
     let fallback: String = decomposed
         .encode_utf16()
         .filter(|unit| !(0x300..=0x36f).contains(unit))

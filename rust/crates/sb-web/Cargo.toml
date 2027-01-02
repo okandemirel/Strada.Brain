@@ -40,7 +40,6 @@ sb-values = { path = "../sb-values" }
 async-trait = "0.1"
 getrandom.workspace = true
 hashlink.workspace = true
-icu_normalizer.workspace = true
 libc.workspace = true
 rusqlite.workspace = true
 sha1.workspace = true
