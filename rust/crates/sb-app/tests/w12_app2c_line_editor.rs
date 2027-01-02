@@ -40,3 +40,23 @@ fn home_goes_back_over_what_the_original_counts() {
         assert_eq!(written.0, format!("\x1b[{back}D"), "{text:?}");
     }
 }
+
+/// Where the cursor stands behind a question whose text sets a title, a link or a colour, as
+/// Node 26.15.0 wrote it for each.
+#[test]
+fn a_question_is_as_wide_as_what_the_original_shows_of_it() {
+    for (prompt, column) in [
+        ("\x1b]0;title\x07ask> ", 6),
+        ("\x1b]8;;http://a.b\x1b\\ask> ", 6),
+        ("\x1b]0;title\u{9c}ask> ", 6),
+        ("\u{9b}31mask> ", 6),
+        ("\x1b[1;31mask> ", 6),
+        // Without an end only its first characters are a sequence.
+        ("\x1b]0;never ends> ", 12),
+    ] {
+        let mut written = Written::default();
+        Editor::new(false).question(prompt, &mut written);
+        let wanted = format!("\x1b[1G\x1b[0J{prompt}\x1b[{column}G");
+        assert_eq!(written.0, wanted, "{prompt:?}");
+    }
+}
