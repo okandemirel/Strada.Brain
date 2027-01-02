@@ -161,7 +161,7 @@ Run from `rust/` on Linux:
 |---|---|
 | `cargo fmt --check` | clean |
 | `cargo clippy --all-targets -- -D warnings` | clean |
-| `python3 ci/shard.py 0 4` | `xtask --test fix_guarded_rewrite_test` fails (git, above); `w10_cmp2_shadow` failed once in `resume_far` (a chunk id whose hash read as a time), passed on the part's rerun, and the rule for it was added |
+| `python3 ci/shard.py 0 4` | `xtask --test fix_guarded_rewrite_test` fails (git, above); 3334 passed at first; `w10_cmp2_shadow` failed once in `resume_far` (a chunk id whose hash read as a time), passed on the part's rerun, and the rule for it was added |
 | `python3 ci/shard.py 1 4` | 5157 passed |
 | `python3 ci/shard.py 2 4` | fails: `sb-testkit` `golden_run`, `golden_run_failover`, `golden_run_heldout`, `golden_run_recovery` (below) |
 | `python3 ci/shard.py 3 4` | 4349 passed |
@@ -170,8 +170,20 @@ Run from `rust/` on Linux:
 The four golden runs compare with recordings (`fixtures/sb-testkit/W10-ITG2`) that hold the date
 they were made, 2027-01-01, in the names of knowledge notes; they were run here on 2027-01-02.
 With that date in the recordings read as 2027-01-02, all 22 tests of the four programs pass
-(a temporary edit, not committed). Their owner's unit has to make them hold on any day.
+(a temporary edit, not committed). Neither harness pins a date, and this branch changes nothing under
+`sb-testkit` or its fixtures. Their owner's unit has to make them hold on any day.
 
 Heavy load (50 busy loops on 4 cores): every scenario was run with the original against itself and
 agreed, and every recording was replayed against the port and agreed, in the last run of each.
 `fix-guarded.test.ts` was not run here.
+
+## Open: one rare failure
+
+On the final code, `w10_cmp2_shadow` with no arguments passed all scenarios, `told` and `orders`.
+One earlier run of the same code, on an idle machine, failed in `revival_restarted`: the line of a
+second provider call stood before `Monitor episode goal-decomposed`, and the ids after it were
+numbered differently. It did not come again in 14 runs of that scenario alone, 6 of the first eight
+scenarios and the last whole run, and it did not show in the runs under heavy load. Two calls in
+flight at once would explain it; that is not shown, and nothing was masked for it.
+
+- End: Sat Jan  2 10:43:28 UTC 2027
