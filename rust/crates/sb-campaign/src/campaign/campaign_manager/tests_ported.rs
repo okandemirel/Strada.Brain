@@ -204,8 +204,13 @@ fn the_check_fault_wording_revives_twice_and_then_asks_a_person() {
         "the acceptance run was not admitted: no acceptance runner is configured"
     ));
     assert!(!unmeasurable("2 GDD row(s) not passing on abcdef12: EF-1"));
+}
 
-    // The same three wordings as the settle path writes them.
+/// The same three wordings as the settle path writes them.
+#[test]
+fn the_proofs_the_settle_writes_are_classified_as_the_check_fault_wording() {
+    let unmeasurable =
+        |text: &str| unmeasurable_proof(&text.encode_utf16().collect::<Vec<_>>()).unwrap();
     let (rows_failing, faulted, refused) = the_settle_s_own_proofs();
     assert!(unmeasurable(&faulted), "{faulted}");
     assert!(unmeasurable(&refused), "{refused}");

@@ -50,25 +50,16 @@ fn splits_the_open_rows_half_stay_in_gdd_order_the_rest_move_to_a_split_sprint_a
         let m1 = &now.milestones[0];
         let split = &now.milestones[1];
         assert_eq!(split.spec.id, "m1-tb1");
-        // `split.timeBoxSplitFrom`, which only the stored row holds, at the original's place.
-        let stored = split
-            .stored
-            .0
-            .as_deref()
-            .and_then(Value::as_object)
-            .unwrap();
-        assert_eq!(stored.get("timeBoxSplitFrom"), Some(&Value::from("m1")));
-        let keys: Vec<String> = stored.iter().map(|(k, _)| k.to_string_lossy()).collect();
-        let at = keys.iter().position(|k| k == "attempts").unwrap();
-        assert_eq!(keys[at + 1..at + 3], ["timeBoxSplitFrom", "requirementIds"]);
         // Three open rows: two stay (⌈3/2⌉), one moves.
         assert_eq!(owned(&now, "m1"), ["EF-1", "EF-2"]);
         assert_eq!(owned(&now, "m1-tb1"), ["EF-3"]);
         let moved = by_label(&now, "EF-3");
-        assert_eq!(
-            moved.ownership.last().map(|o| o.reason),
-            Some(OwnershipReason::TimeBoxSplit)
-        );
+        let owner = moved.ownership.last().unwrap();
+        assert_eq!(owner.reason, OwnershipReason::TimeBoxSplit);
+        // `split.timeBoxSplitFrom` is a key the port leaves out of the stored row (W6-22); the
+        // moved row names the sprint it came from.
+        assert_eq!(owner.milestone_id, "m1-tb1");
+        assert_eq!(owner.detail, Some(js("m1")));
         assert!(prompt(m1).contains("EF-1"));
         assert!(prompt(m1).contains("EF-2"));
         assert!(!prompt(m1).contains("report precisely what remains"));

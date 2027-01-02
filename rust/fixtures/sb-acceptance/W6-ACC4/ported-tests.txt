@@ -233,7 +233,7 @@ off calls no writer and no runner, writes no verdict, and settles a stuck comple
 splits the open rows: half stay, in GDD order, the rest move to a split sprint, and the directive names the kept rows	ported: tests_w12_scope_settle::timebox::splits_the_open_rows_half_stay_in_gdd_order_the_rest_move_to_a_split_sprint_and_the_directive_names_the_kept_rows
 a third overrun parks a milestone that owns rows instead of stopping the campaign, and the ladder moves on	ported: tests_w12_scope_settle::timebox::a_third_overrun_parks_a_milestone_that_owns_rows_instead_of_stopping_the_campaign_and_the_ladder_moves_on
 never splits the last planned milestone into one after it: its rows stay, half of them first	ported: tests_w12_scope_settle::timebox::never_splits_the_last_planned_milestone_into_one_after_it_its_rows_stay_half_of_them_first
-the check-fault wording revives twice and then asks a person	ported: tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
+the check-fault wording revives twice and then asks a person	ported: tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
 the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	ported: tests_w12_scope_settle::timebox::the_writer_s_write_and_repair_calls_and_the_planner_s_ledger_and_coverage_calls_run_in_the_campaign_s_billing_scope
 
 # src/campaign/campaign-scope-report.test.ts: its `rowsNamedBy` cases (added by the checker). The other 17

@@ -831,12 +831,13 @@ production construction wires the scope gate > the stored checks and verdicts li
 production construction wires the scope gate > off mode: the parts are built but nothing is called — no provider is listed, no tool runs	left: the composition root, no file of this unit
 production construction wires the scope gate > a config with no campaign section keeps the campaign layer, with the gate off, and says so	left: the composition root, no file of this unit
 production construction wires the scope gate > a config with the campaign section raises no missing-section warning	left: the composition root, no file of this unit
-W6-ACC1 (requirementKey with openRequirements / buildCoverageRemediation / gapSprint), W6-ACC2 (measureDeliveryStructure), W6-ACC4 (41 manager cases), W6-ACC5 (3 report cases), W8-TSK1 (retry tail source read)	left: the composition root, no file of this unit
+W6-ACC1 (requirementKey with openRequirements / buildCoverageRemediation / gapSprint), W6-ACC2 (measureDeliveryStructure), W6-ACC5 (3 report cases), W8-TSK1 (retry tail source read)	left: the composition root, no file of this unit
+W6-ACC4 (41 manager cases)	ported: all of tests_w12_scope_settle (40) and tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
 
 # Cases earlier units left for this file
 sb-acceptance/W6-ACC1 (planner output and requirementKey entries)	left: not this unit's lines (campaign-planner.ts, W9-CAM1)
 sb-acceptance/W6-ACC2 109-112 (measureDeliveryStructure)	left: not this unit's lines (delivery gate, another manager part)
 sb-acceptance/W6-ACC2 115-117 and W6-ACC4 51-53 (findForStatus, describeStatus)	left: not this unit's lines (status commands, another manager part)
-sb-acceptance/W6-ACC3 25 (the UNMEASURABLE_PROOF_RE assertions)	ported: tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
-sb-acceptance/W6-ACC4 196-236 (scope-settle-manager.test.ts)	ported: all of tests_w12_scope_settle (40) and tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
+sb-acceptance/W6-ACC3 25 (the UNMEASURABLE_PROOF_RE assertions)	ported: tests_manager::ported::the_proofs_the_settle_writes_are_classified_as_the_check_fault_wording
+sb-acceptance/W6-ACC4 196-236 (scope-settle-manager.test.ts)	ported: all of tests_w12_scope_settle (40) and tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
 sb-acceptance/W6-ACC5 104-106 (the delivery report's visual lines)	left: not this unit's lines (delivery report, another manager part)

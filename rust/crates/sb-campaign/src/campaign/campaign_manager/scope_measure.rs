@@ -7,7 +7,6 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use sb_acceptance::campaign::acceptance_author::acceptance_write_context;
 use sb_acceptance::campaign::acceptance_checkout::AcceptanceFolderWrites;
@@ -19,9 +18,8 @@ use sb_acceptance::campaign::acceptance_gate::{
     AcceptanceBatch, AcceptanceGateDeps, AcceptanceLock, AcceptanceMeasureRequest,
     AcceptanceMeasurement, RunBatch, acceptance_disagrees_with_receipt, measure_acceptance,
 };
-use sb_acceptance::campaign::campaign_storage::codec::write_milestone;
 use sb_acceptance::campaign::campaign_storage::{InputExtras, JudgementEntry};
-use sb_acceptance::campaign::model::{CampaignMilestone, MilestoneStatus, StoredEntry};
+use sb_acceptance::campaign::model::{CampaignMilestone, MilestoneStatus};
 use sb_acceptance::campaign::playmode_run::read_playmode_run;
 use sb_acceptance::campaign::producer_evidence::{EvidenceDecision, EvidenceKind, EvidenceMedium};
 use sb_acceptance::campaign::scope_report::row_ref;
@@ -37,7 +35,7 @@ use sb_acceptance::campaign::scope_verdict::{
 use sb_budget::campaign::campaign_billing::for_campaign;
 use sb_contracts::AppError;
 use sb_contracts::tasks::types::TaskStatus;
-use sb_js::json::{self, Value};
+use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_js::{JsString, js_join};
 use sb_rt::common::project_write_lock::{LockOptions, acquire_project_write_lock};
@@ -1348,7 +1346,6 @@ impl CampaignManager {
         next.spec.prompt = prompt;
         next.spec.requirement_ids = Some(moved_ids.clone());
         next.spec.visual_gate_armed = milestone.spec.visual_gate_armed;
-        next.stored = split_from(&next, milestone_id);
         let at = index_of(current).unwrap_or(0) + 1;
         campaign.with(|c| {
             let at = at.min(c.milestones.len());
@@ -1530,27 +1527,4 @@ impl CampaignManager {
             check_fault_rows: &faulted,
         })
     }
-}
-
-/// The stored row of a split sprint: `timeBoxSplitFrom` names the sprint it came from. The
-/// model has no field for it, since nothing reads it.
-fn split_from(split: &CampaignMilestone, from: &str) -> StoredEntry {
-    const LAST: [&str; 2] = ["requirementIds", "visualGateArmed"];
-    let written = write_milestone(split);
-    let Some(fields) = written.as_object() else {
-        return StoredEntry::default();
-    };
-    let mut row = json::Object::new();
-    for (key, value) in fields.iter() {
-        if !LAST.contains(&&*key.to_string_lossy()) {
-            row.insert(key.clone(), value.clone());
-        }
-    }
-    row.insert("timeBoxSplitFrom", Value::from(from));
-    for key in LAST {
-        if let Some(value) = fields.get(key) {
-            row.insert(key, value.clone());
-        }
-    }
-    StoredEntry(Some(Arc::new(Value::Object(row))))
 }

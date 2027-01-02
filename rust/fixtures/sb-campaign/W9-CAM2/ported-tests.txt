@@ -838,7 +838,7 @@ off is today's path (W09) > off calls no writer and no runner, writes no verdict
 the time box (scope gate on, W09) > splits the open rows: half stay, in GDD order, the rest move to a split sprint, and the directive names the kept rows	ported: tests_w12_scope_settle::timebox::splits_the_open_rows_half_stay_in_gdd_order_the_rest_move_to_a_split_sprint_and_the_directive_names_the_kept_rows
 the time box (scope gate on, W09) > a third overrun parks a milestone that owns rows instead of stopping the campaign, and the ladder moves on	ported: tests_w12_scope_settle::timebox::a_third_overrun_parks_a_milestone_that_owns_rows_instead_of_stopping_the_campaign_and_the_ladder_moves_on
 the time box (scope gate on, W09) > never splits the last planned milestone into one after it: its rows stay, half of them first	ported: tests_w12_scope_settle::timebox::never_splits_the_last_planned_milestone_into_one_after_it_its_rows_stay_half_of_them_first
-the final milestone's missing proofs (W09) > the check-fault wording revives twice and then asks a person	ported: tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
+the final milestone's missing proofs (W09) > the check-fault wording revives twice and then asks a person	ported: tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
 the campaign's own calls are made for their campaign (task #73) > the writer's write and repair calls and the planner's ledger and coverage calls run in the campaign's billing scope	ported: tests_w12_scope_settle::timebox::the_writer_s_write_and_repair_calls_and_the_planner_s_ledger_and_coverage_calls_run_in_the_campaign_s_billing_scope
 
 # src/campaign/scope-settle.test.ts
@@ -923,4 +923,4 @@ W6-ACC2 (findForStatus / describeStatus, 3 cases)	ported above (find-for-status)
 W6-ACC4 (a failed campaign, 3 cases)	ported above (campaign-status-failed)
 W6-ACC3 and W6-ACC4 (UNMEASURABLE_PROOF_RE)	ported above (scope-settle-manager), and on the real proofs in the same test; the names-the-failing-rows patterns are replayed in modules.json text cases
 W6-ACC1 (requirementKey with openRequirements / buildCoverageRemediation / gapSprint), W6-ACC2 (measureDeliveryStructure), W6-ACC5 (3 report cases), W8-TSK1 (retry tail source read)	left: ask methods of parts 3 to 5 or read their source
-W6-ACC4 (41 manager cases)	ported: all of tests_w12_scope_settle (40) and tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
+W6-ACC4 (41 manager cases)	ported: all of tests_w12_scope_settle (40) and tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person

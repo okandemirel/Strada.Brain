@@ -198,6 +198,6 @@ W6-ACC1 directive-no-audit: forbid an inventory in the test-verdict directive	le
 W6-ACC1 directive-no-audit: forbid an inventory in the structural directive	left: reads the TypeScript source text; no Rust counterpart to read
 W6-ACC1 directive-no-audit: clears the milestone's test verdict when the evidence read throws	left: reads the TypeScript source text of the delivery gate (parts 3 and 4 of the class)
 W6-ACC1 directive-no-audit: does not persist the shortened queue before the milestones exist	left: reads the TypeScript source text; the order it guards is compared by part4.json steps remediate then persist
-W6-ACC4, the 41 manager cases (listed by name in sb-acceptance/W6-ACC4/ported-tests.txt)	left: each settles a task through parts 2, 3 and 5 of the class; for the test units
+W6-ACC4, the 41 manager cases (listed by name in sb-acceptance/W6-ACC4/ported-tests.txt)	ported: all of tests_w12_scope_settle (40) and tests_manager::ported::the_check_fault_wording_revives_twice_and_then_asks_a_person
 W6-ACC4, the 3 status cases and the check-fault wording	not this part: findForStatus, the status and UNMEASURABLE_PROOF_RE (W9-CAM2)
 W8-TSK1, the retry tail	not this part: reads the source of the retry path, outside these lines
