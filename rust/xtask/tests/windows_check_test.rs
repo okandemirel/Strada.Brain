@@ -1,6 +1,9 @@
 //! The check of the Windows port: the recorded runs of fixtures/xtask/W10-WIN2 (what only Windows
 //! does to the commands), against the port, and the exit code of the built program.
-
+//!
+//! Many answers turn on the letter case of names and on links above the temporary folder, as Linux
+//! and Windows each have them; macOS has no recording.
+#![cfg(not(target_os = "macos"))]
 #![allow(clippy::unwrap_used)]
 
 mod common;

@@ -32,6 +32,7 @@ const GIT_ENV = {
   GIT_COMMITTER_NAME: "fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid", GIT_COMMITTER_DATE: "2026-11-04T00:00:00Z",
 };
 const SCRIPTS: Record<string, string> = {
+  "check-publish-lock": "scripts/ci/check-publish-lock.mjs",
   "audit-gate": "scripts/ci/audit-gate.mjs", "verify-installed-shrinkwrap": "scripts/release/verify-installed-shrinkwrap.mjs",
   "test-integrity": "scripts/ci/check-test-integrity.mjs", "fix-guarded": "scripts/ci/check-fix-guarded.mjs", gates: "scripts/ci/gates.mjs",
   "hooks-install": "scripts/install-git-hooks.mjs", "test-batches": "scripts/run-vitest-batches.mjs", "repo-map": "scripts/repo-map-doctor.mjs",
@@ -239,5 +240,12 @@ const card = (...entrypoints: string[]) => `version: 1\nnodes:\n  a:\n    purpos
 cli("map-names", [["link-modules"], ["file", "src/a/index.ts", "export {};\n"], ["file", "docs/contracts/c.md", ""],
   ["file", "docs/architecture/repo_map.yaml", card("src/a/index.ts", "src/a/index.ts.", "src/a/index.ts ", "src/a/index.ts/", "src/a/./index.ts", "src/a/nul", "src/a/index.ts::$DATA")],
   ["run", ["repo-map", "--root", "<base>/repo"]]]);
+
+/* ---- check-publish-lock ---------------------------------------------------- */
+
+const PACKAGE: Step = ["exec", "package.json", '{"name":"n","version":"1","overrides":{"p":"2"}}'];
+const lock: Step = ["run", ["check-publish-lock"]];
+cli("lock-is-a-folder", [PACKAGE, ["dir", "npm-shrinkwrap.json"], lock]);
+cli("lock-links-to-nothing", [PACKAGE, ["link-dir", "npm-shrinkwrap.json", "gone"], lock]);
 
 record.write();
