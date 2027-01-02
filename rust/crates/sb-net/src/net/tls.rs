@@ -758,8 +758,21 @@ pub(crate) fn request_error(error: &rustls::Error, head: &Head) -> Thrown {
 }
 
 /// The message and code of an `https.request` that failed with the TLS fault inside `error`, in
-/// its `handshake` or later.
+/// its `handshake` or later; or whose connection ended or was reset in the handshake.
 pub fn request_fault(error: &io::Error, handshake: bool) -> Option<(String, String)> {
+    // A connector may hand on its stream's error inside one of its own.
+    let mut error = error;
+    while let Some(inner) = error.get_ref().and_then(|e| e.downcast_ref()) {
+        error = inner;
+    }
+    let ended = match error.kind() {
+        io::ErrorKind::UnexpectedEof => Some(DISCONNECTED),
+        io::ErrorKind::ConnectionReset => Some("read ECONNRESET"),
+        _ => None,
+    };
+    if let Some(message) = ended.filter(|_| handshake) {
+        return Some((message.to_owned(), "ECONNRESET".to_owned()));
+    }
     let error = error.get_ref()?.downcast_ref::<rustls::Error>()?;
     let fault = fault(error, &Head::default());
     Some(match fault.request {

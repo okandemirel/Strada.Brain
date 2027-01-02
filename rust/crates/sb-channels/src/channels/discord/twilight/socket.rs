@@ -77,6 +77,9 @@ pub(super) async fn connect(url: String) -> Result<Socket, ConnectError> {
         let tls =
             connector.connect(name, tcp).await.map_err(
                 |error| match sb_net::net::request_fault(&error, true) {
+                    Some((message, code)) if code == "ECONNRESET" => ConnectError::Io(
+                        std::io::Error::new(std::io::ErrorKind::ConnectionReset, message),
+                    ),
                     Some((message, _)) => ConnectError::Other(message),
                     None => ConnectError::Io(error),
                 },
@@ -140,5 +143,24 @@ mod tests {
         };
         assert!(of("EAI_AGAIN"));
         assert!(!of("ENOTFOUND"));
+    }
+
+    /// `ws` fails with the code `ECONNRESET`.
+    #[test]
+    fn a_handshake_that_ends_is_an_error_of_the_network() {
+        let told = sb_rt::run(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            sb_rt::detach("the server", async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let _ = stream.read(&mut [0; 4096]).await;
+                Ok(())
+            });
+            let refused = connect(format!("wss://localhost:{port}/")).await;
+            refused.err().map(|e| (e.to_string(), e.is_network()))
+        });
+        let message =
+            "Client network socket disconnected before secure TLS connection was established";
+        assert_eq!(told.unwrap(), Some((message.to_owned(), true)));
     }
 }
