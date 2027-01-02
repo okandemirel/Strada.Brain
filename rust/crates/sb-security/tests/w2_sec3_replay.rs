@@ -1066,15 +1066,7 @@ fn replay_file(path: PathBuf) {
         assert_replay(&path, run);
         return;
     }
-    // Left out on Windows: the recorded answers with `ENOTDIR`, a path below a file. Windows says
-    // `ENOENT` there, to Node too. Listed in sb-proc/RECORD-W10-WIN1.md.
     let mut cases = load_here(&path).expect("the fixture");
-    cases.retain(|case| match &case.expect {
-        Outcome::Ok(value) => !sb_js::json::stringify(value)
-            .expect("json")
-            .contains("ENOTDIR"),
-        Outcome::Err { message, .. } => !message.contains("ENOTDIR"),
-    });
     // The recording's folder and the separator after it, read as the actual side is.
     for case in &mut cases {
         if let Outcome::Ok(value) = &mut case.expect {

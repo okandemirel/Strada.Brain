@@ -1092,18 +1092,17 @@ fn replay(path: &Path) {
     // The recordings are the POSIX ones: on Windows the separators and the current drive are
     // folded on both sides. Listed in sb-proc/RECORD-W10-WIN1.md.
     let mut cases = load_here(path).expect("the fixture");
-    cases.retain(|case| !answered_by_the_system(case));
     let here = sb_replay::recorded_here(path).expect("this system's recording");
-    for case in cases.iter_mut().filter(|case| here.contains(&case.name)) {
-        case.expect = folded_outcome(&case.expect);
-    }
-    // What the Linux recording holds is turned into what Windows answers.
-    for case in cases.iter_mut().filter(|case| !here.contains(&case.name)) {
-        // Both are told by name, and a name is another case in the other recording.
-        if path.ends_with("cases.json") {
-            as_win32_climbs(case);
-        } else if path.ends_with("heldout.json") {
-            as_a_unc_root(case);
+    // What this system itself recorded is played, whatever it answers.
+    cases.retain(|case| here.contains(&case.name) || !answered_by_the_system(case));
+    for case in &mut cases {
+        if case.op == "userpaths"
+            && let Outcome::Ok(Value::Array(paths)) = &mut case.expect
+        {
+            // As `shown` reads them: the two `\\` of a share's name stay two.
+            for path in paths {
+                *path = s(text(path).replace('\\', "/"));
+            }
         }
         case.expect = folded_outcome(&case.expect);
     }
@@ -1126,68 +1125,22 @@ fn replay(path: &Path) {
     );
 }
 
-/// Windows takes `..` and `.` out of a path by its spelling, before any link is followed
-/// (`GetFullPathNameW`, as Node asks for a path there), so the `canonicalVaultPath` of three
-/// recorded paths is what the shortened path leads to.
-fn as_win32_climbs(case: &mut Case) {
-    let physical = match case.name.as_str() {
-        "lease 10908" => "$W/proj/Packages/Submodules/Strada.Core",
-        "lease 11440" => "$W/proj",
-        "lease 11676" => "$W/proj/.env",
-        _ => return,
-    };
-    let Outcome::Ok(Value::Array(answers)) = &mut case.expect else {
-        return;
-    };
-    if let Some(vault) = answers.last_mut() {
-        *vault = physical.into();
-    }
-}
-
-/// `//out/config` names a share there, so it resolves to `\\\\out\\config\\`, which [`folded`] reads
-/// as `/out/config/`: what Node 26 gives of the two recorded calls.
-fn as_a_unc_root(case: &mut Case) {
-    let Outcome::Ok(recorded) = &mut case.expect else {
-        return;
-    };
-    match (case.name.as_str(), recorded) {
-        ("lease 11752", Value::Array(answers)) => {
-            if let Some(vault) = answers.last_mut() {
-                *vault = "/out/config/".into();
-            }
-        }
-        ("validate 11749", Value::Object(answer)) => {
-            answer.insert("fullPath", "/out/config/");
-        }
-        _ => {}
-    }
-}
-
-/// The recorded answers that depend on the system, left out on Windows: a path below a file is
-/// `ENOTDIR`; `ftruncate` of a read-only descriptor is `EINVAL`; a `file:` URL with no drive names
-/// a file; `\\` and `D:` are parts of names; an owner checkout of `/` holds every path; and a
-/// directory opened for writing is `EISDIR`. Listed in sb-proc/RECORD-W10-WIN1.md.
+/// What the recorder left out on Windows, so that only Linux's answer is there: an owner checkout
+/// of `/`, which is a drive, and a message whose path Windows reads another way (a `file:` URL with
+/// no drive or with a host, `D:`, `\\`). Every other case was recorded there, and is the same where
+/// the Windows recording does not hold it.
 fn answered_by_the_system(case: &Case) -> bool {
-    let recorded = match &case.expect {
-        Outcome::Ok(value) => sb_js::json::stringify(value).expect("json"),
-        Outcome::Err { message, .. } => message.clone(),
-    };
     let input = |key: &str| case.input.get(key).map(text).unwrap_or_default();
-    recorded.contains("ENOTDIR")
-        || recorded.contains("ftruncate")
-        || (matches!(case.op.as_str(), "open" | "write" | "open-inside")
-            && recorded.contains("EISDIR"))
-        || input("root") == "$W/rootowner"
-        // The repository has `scripts/`: without regard to case, `Scripts` names it.
-        || (case.op == "lease" && ["Scripts", "Scripts/keys/../."].contains(&input("p").as_str()))
+    let found_none = matches!(&case.expect, Outcome::Ok(Value::Array(found)) if found.is_empty());
+    let message = input("message").to_lowercase();
+    (input("root") == "$W/rootowner" && case.op != "normalize")
         || (case.op == "userpaths"
-            && ["file:", ":/", "\\"]
-                .iter()
-                .any(|mark| input("message").to_lowercase().contains(mark)))
-        || (matches!(
-            case.op.as_str(),
-            "validate" | "normalize" | "relative" | "lease"
-        ) && input("p").contains('\\'))
+            && ["file:", ":/", "\\"].iter().any(|mark| message.contains(mark))
+            && (!found_none
+                || message
+                    .split("file://")
+                    .skip(1)
+                    .any(|rest| !rest.starts_with('/'))))
 }
 
 fn folded_outcome(outcome: &Outcome) -> Outcome {
