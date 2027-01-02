@@ -182,9 +182,9 @@ GAP1: v2 attributes the retrieved instincts — tool:result carries appliedInsti
 LRN-20b: a background run stages its final response with the run's instincts, run id and requester	left (W5-LRN3): response attribution staging
 r12 #9: the exposure is dated from the prologue's prompt, not from the tool event or its processing	left (W5-LRN3): guidance exposure ledger
 two concurrent runs on ONE chatId each keep their OWN retrieved instincts	left (W7-ENG2): per-run instinct sets
-PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	left (W10): monitor-lifecycle step DAG
-DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	left (W10): monitor-lifecycle step DAG
-SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	left (W10): monitor-lifecycle scope key
+PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	sb-app w12_eng1_step_graph::a_plain_run_emits_a_step_graph_with_aligned_ids
+DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	sb-app w12_eng1_step_graph::a_decomposed_run_emits_no_step_cards
+SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	sb-app w12_eng1_step_graph::a_real_decomposition_under_another_scope_than_the_chat_suppresses_step_cards
 retires this run's red compile so a live worker's green one wins again	left (W7-ENG2): verifier disposal on teardown
 a delegated run (the request DelegationManager opens): the plan call's billed tokens reach its usage record, the rate limiter and the metrics	left (W7-ENG2): decomposition usage billing
 the root run: the plan call's billed tokens reach its usage record, the rate limiter and the metrics	left (W7-ENG2): decomposition usage billing

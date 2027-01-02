@@ -124,9 +124,9 @@ keeps one portal identity's tool output, files and commands from another	left: i
 draws the board and its completion for the owner only	left: it runs BackgroundExecutor with its task-system harness, which sb-web's tests do not have
 draws a failed board for the owner only	left: it runs BackgroundExecutor with its task-system harness, which sb-web's tests do not have
 # src/agent-core/runner/v2-agent-runner.integration.test.ts (left by W7-ENG1)
-PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
-DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
-SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	left: it runs the agent runner with sb-engine's private test support; the lifecycle half is in w10_web2_monitor_lifecycle_test.rs
+PLAIN run (no decomposition) EMITS a step DAG: dag_init + per-batch task_update with ALIGNED ids	sb-app w12_eng1_step_graph::a_plain_run_emits_a_step_graph_with_aligned_ids
+DECOMPOSED run (goalDecomposed re-rooted the board) EMITS NO step nodes — stepBatch no-ops	sb-app w12_eng1_step_graph::a_decomposed_run_emits_no_step_cards
+SCOPE-KEY DIFFERENTIAL (conversationId !== chatId): a REAL decomposition suppresses step nodes end-to-end	sb-app w12_eng1_step_graph::a_real_decomposition_under_another_scope_than_the_chat_suppresses_step_cards
 # src/dashboard/server-vault-routes.test.ts
 returns false for non-vault URLs	w10_web2_vault_routes_test::returns_false_for_non_vault_urls
 returns 503 when the vault registry is not enabled	w10_web2_vault_routes_test::returns_503_when_the_vault_registry_is_not_enabled
