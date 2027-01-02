@@ -69,7 +69,9 @@ impl Prompt for LinePrompt {
     fn question(&self, prompt: &str) -> Question {
         let answer = Task::pending();
         *self.pending.borrow_mut() = Some(answer.clone());
-        self.terminal.write(prompt);
+        if !self.rl.question(prompt) {
+            self.terminal.write(prompt);
+        }
         answer
     }
 

@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
-use sb_channels::channels::cli::stdio::StdTerminal;
+use sb_channels::channels::cli::stdio::{StdTerminal, create_promises_interface};
 use sb_log::runtime_paths::Env;
 #[cfg(windows)]
 use sb_rt::start;
@@ -166,7 +166,7 @@ impl Terminal for SystemTerminal {
 
     #[cfg(not(windows))]
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
-        StdTerminal.create_interface(events)
+        create_promises_interface(events)
     }
 
     #[cfg(windows)]
@@ -174,7 +174,7 @@ impl Terminal for SystemTerminal {
         let open = Rc::new(Cell::new(true));
         let ReadlineEvents { line, close } = events;
         let closed = open.clone();
-        let interface = StdTerminal.create_interface(ReadlineEvents {
+        let interface = create_promises_interface(ReadlineEvents {
             line,
             close: Box::new(move || {
                 closed.set(false);

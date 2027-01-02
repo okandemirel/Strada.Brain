@@ -1,8 +1,9 @@
-//! W12-MAC1: `strada setup` at a terminal, driven by its keys, beside what the original writes to
-//! the same terminal: every byte, the exit, the `.env` and the programs started.
+//! W12-MAC1: `strada setup`, the launcher's menu and the terminal channel at a terminal, driven
+//! by its keys, beside what the original writes to the same terminal: every byte, the exit, the
+//! `.env` and the programs started.
 //!
 //! This binary is the driver and, with `SB_TTY_CHILD` set, the port's wizard process. With
-//! `SB_TTY_RECORD=<file>` it drives the original instead (`runner.ts` and `preload.mjs` of
+//! `SB_TTY_RECORD=<file>` it drives the original instead (`runner.ts`, and `preload.mjs` of
 //! W10-SET2, Node 26.15.0) and writes what it did. `record.mjs` is not used: the web method
 //! listens on a port, which it forbids. The recording of macOS, whose browser program is
 //! `open`, is `tty.macos.json`.
@@ -17,7 +18,9 @@ mod common;
 
 #[cfg(unix)]
 fn main() -> std::process::ExitCode {
-    if std::env::var_os("SB_TTY_CHILD").is_some() {
+    if std::env::var_os("SB_TTY_SHELL").is_some() {
+        unix::shell()
+    } else if std::env::var_os("SB_TTY_CHILD").is_some() {
         unix::wizard_process()
     } else {
         unix::drive()
@@ -29,6 +32,7 @@ mod unix {
     use std::fs;
     use std::io::{Read, Write};
     use std::net::TcpListener;
+    use std::os::fd::AsRawFd;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::{CommandExt, ExitStatusExt};
     use std::path::{Path, PathBuf};
@@ -37,7 +41,17 @@ mod unix {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use sb_app::core::terminal_wizard::{SetupMethod, TerminalWizardDeps, run_terminal_wizard};
+    use sb_app::core::launcher::{LauncherAction, LauncherMenuContext, prompt_launcher_action};
+    use sb_app::core::terminal_wizard::{
+        SetupMethod, SystemTerminal, TerminalWizardDeps, run_terminal_wizard,
+    };
+    use sb_app::index::launcher::LinePrompt;
+    use sb_channels::channels::cli::repl::{CliChannel, ProcessSignals};
+    use sb_channels::channels::cli::stdio::StdTerminal;
+    use sb_contracts::channels::channel_core_interface::{
+        ConfirmationRequest, IChannelCore, IChannelInteractive, IChannelReceiver, IChannelSender,
+    };
+    use sb_js::JsString;
     use sb_js::json::{self, Value};
     use sb_net::net::{BodyStream, Fetch, Headers, RequestInit, Response, Thrown};
     use sb_replay::{TempDir, object};
@@ -47,15 +61,24 @@ mod unix {
     const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 
     /// What to wait for on the terminal, and the keys then typed. A wait that begins with
-    /// `<commands>` is for the log of started programs.
+    /// `<commands>` is for the log of started programs. In place of keys: `<SIZE n>` gives the
+    /// terminal n columns, `<GO>` lets the answer to `later` go, `<TERM>` is a `kill`.
     type Step = (&'static str, &'static str);
 
+    #[derive(Default)]
     struct Case {
         name: &'static str,
-        /// `--web`, `--terminal`, or empty for the menu.
+        /// `--web`, `--terminal`, or empty for the menu of the setup; `menu` is the launcher's
+        /// menu and `chat` the terminal channel.
         mode: &'static str,
         built: bool,
         steps: &'static [Step],
+        /// Standard input is a pipe that holds this, and the output stays a terminal.
+        piped: Option<&'static str>,
+        /// A shell that continues its job whenever it stops runs the process.
+        job: bool,
+        /// `TERM`, in the place of `xterm`.
+        term: Option<&'static str>,
     }
 
     const METHOD: &str = "Choose [1/2] (default: 1): ";
@@ -74,7 +97,6 @@ mod unix {
             Case {
                 name: "answers typed as they are",
                 mode: "terminal",
-                built: false,
                 steps: &[
                     (PATH, "<DIR>/Game\r"),
                     (MCP, "n\r"),
@@ -86,11 +108,11 @@ mod unix {
                     (CHANNEL, "\r"),
                     (LANGUAGE, "\r"),
                 ],
+                ..Case::default()
             },
             Case {
                 name: "every answer edited before it is sent",
                 mode: "terminal",
-                built: false,
                 steps: &[
                     // Left twice and a letter between; Ctrl+E; Ctrl+B, Ctrl+F, Right at the end.
                     (PATH, "<DIR>/Gme\x1b[D\x1b[Da\x05\x02\x06\x1b[C\r"),
@@ -120,30 +142,31 @@ mod unix {
                          é中😀\x7f\x7f\x7f\t\x7f\x0cen\r",
                     ),
                 ],
+                ..Case::default()
             },
             Case {
                 name: "Ctrl+C at a question with text",
                 mode: "terminal",
-                built: false,
                 steps: &[(PATH, "<DIR>/Ga\x03")],
+                ..Case::default()
             },
             Case {
                 name: "Ctrl+D on an empty line",
                 mode: "terminal",
-                built: false,
                 steps: &[(PATH, "a\x7f\x04")],
+                ..Case::default()
             },
             Case {
                 name: "Ctrl+D on the text of a line, then the menu's answer",
                 mode: "",
-                built: false,
                 steps: &[(METHOD, "12\x01\x04\x05\x04\r"), (PATH, "\x04")],
+                ..Case::default()
             },
             Case {
                 name: "enter as a line feed and a refused answer",
                 mode: "terminal",
-                built: false,
                 steps: &[(PATH, "/no/such\n"), ("Please try again.", "\x03")],
+                ..Case::default()
             },
             Case {
                 name: "the web method, then Ctrl+C while it waits",
@@ -153,6 +176,142 @@ mod unix {
                     ("<commands>open", ""),
                     ("didn't open automatically)", "\x03"),
                 ],
+                ..Case::default()
+            },
+            Case {
+                name: "the launcher's menu, edited",
+                mode: "menu",
+                steps: &[
+                    ("(default: 1): ", "9\x7f8\x1b[D2\r"),
+                    ("listed options.", ""),
+                    ("(default: 1): ", "\x1b[A\x15\x0c9\r"),
+                    ("(default: 1): ", "\x03"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "the launcher's menu, then the chat reads every key",
+                mode: "menu",
+                steps: &[
+                    ("(default: 1): ", "2\r"),
+                    ("you> ", "h"),
+                    ("h", "i\r"),
+                    ("heard hi", "\x03"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat: history, an answer while a line is typed, Ctrl+C",
+                mode: "chat",
+                steps: &[
+                    ("you> ", "first one\r"),
+                    ("heard first one", ""),
+                    ("you> ", "later\r"),
+                    ("later", ""),
+                    ("you> ", "half a li"),
+                    ("half a li", "<GO>"),
+                    ("heard later", ""),
+                    // The prompt is drawn again with the cursor at its start.
+                    ("half a li\x1b[6G", "my \x1b[F\x7f\x7f\x7f\r"),
+                    ("heard my half a", ""),
+                    ("you> ", "\x1b[A\x1b[A\x1b[A\r"),
+                    ("heard first one", ""),
+                    ("you> ", "ask\r"),
+                    ("Choice: ", "x\x7f2\r"),
+                    ("heard green", ""),
+                    ("you> ", "not sent\x03 nor this\r"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat: Ctrl+C while it works",
+                mode: "chat",
+                steps: &[
+                    ("you> ", "later\r"),
+                    ("later", "\x03"),
+                    ("before shutting down...", "<GO>"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat: what follows exit in the same paste",
+                mode: "chat",
+                steps: &[("you> ", "exit\rand more\r")],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat: Ctrl+D",
+                mode: "chat",
+                steps: &[("you> ", "\x04")],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat: stopped, continued, and deaf until the next prompt",
+                mode: "chat",
+                job: true,
+                steps: &[
+                    ("you> ", "later\r"),
+                    ("you> \x1b[6G", "ab\x1acd"),
+                    ("abcd\x1b[10G", "ef\r"),
+                    ("", "<GO>"),
+                    ("heard efabcd", "\x04"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "a question, stopped and continued",
+                mode: "terminal",
+                job: true,
+                steps: &[(PATH, "ab\x1a")],
+                ..Case::default()
+            },
+            Case {
+                name: "the terminal gets narrower and wider",
+                mode: "terminal",
+                steps: &[
+                    (PATH, "0123456789"),
+                    ("0123456789", "<SIZE 20>"),
+                    ("0123456789", "\x1b[D\x1b[D\x1b[D"),
+                    ("\x1b[1D\x1b[1D\x1b[1D", "<SIZE 90>"),
+                    ("0123456789", "x\x03"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "a kill while the terminal is raw",
+                mode: "terminal",
+                steps: &[(PATH, "ab"), ("ab", "<TERM>")],
+                ..Case::default()
+            },
+            Case {
+                name: "the setup without cursor movement",
+                mode: "terminal",
+                term: Some("dumb"),
+                steps: &[(PATH, "/no/such\x1b[D\x7f\r"), ("again.", "x\x03")],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat without cursor movement",
+                mode: "chat",
+                term: Some("dumb"),
+                steps: &[
+                    ("you> ", "a\x01b\x7f\x1b[Dc\r"),
+                    ("heard ", ""),
+                    ("you> ", "d\x04"),
+                ],
+                ..Case::default()
+            },
+            Case {
+                name: "the chat with piped input",
+                mode: "chat",
+                piped: Some("one\r\ntwo\x1b[D\x1b[D_\nthr\x7fee"),
+                ..Case::default()
+            },
+            Case {
+                name: "the setup with piped input",
+                mode: "terminal",
+                piped: Some("/no/such\n/no/other"),
+                ..Case::default()
             },
         ]
     }
@@ -191,6 +350,129 @@ mod unix {
         }
     }
 
+    struct Signals(CliSlot);
+
+    type CliSlot = Rc<std::cell::RefCell<Option<CliChannel>>>;
+
+    impl ProcessSignals for Signals {
+        fn sigint_listener_count(&self) -> usize {
+            1
+        }
+
+        fn emit_sigint(&self) {
+            println!("<SIGINT>");
+            let channel = self.0.borrow().clone().unwrap();
+            let _ = sb_rt::start(async move {
+                channel.disconnect().await.unwrap();
+                std::process::exit(0)
+            });
+        }
+
+        fn kill_self_with_sigint(&self) {}
+    }
+
+    /// `chat()` of `runner.ts`.
+    async fn chat() {
+        let slot = CliSlot::default();
+        let channel = CliChannel::new(Rc::new(StdTerminal), Rc::new(Signals(slot.clone())));
+        *slot.borrow_mut() = Some(channel.clone());
+        let answering = channel.clone();
+        channel.on_message(Rc::new(move |message| {
+            let channel = answering.clone();
+            Box::pin(async move {
+                let mut text = message.text;
+                let said = text.to_string_lossy();
+                if said == "later" {
+                    let go = Path::new(&std::env::var_os("HOME").unwrap()).join("go");
+                    while !go.exists() {
+                        sb_rt::sleep(5.0).await;
+                    }
+                }
+                if said == "ask" {
+                    let question = ConfirmationRequest {
+                        chat_id: "cli-local".to_owned(),
+                        user_id: None,
+                        question: "Which?".into(),
+                        options: vec!["red".into(), "green".into()],
+                        details: None,
+                    };
+                    text = channel.request_confirmation(question).await?;
+                }
+                let mut answer = JsString::from("heard ");
+                answer.push(&text);
+                channel.send_text("cli-local", &answer).await
+            })
+        }));
+        channel.connect().await.unwrap();
+        Task::<()>::pending().await;
+    }
+
+    /// `menu()` of `runner.ts`.
+    async fn menu() {
+        let terminal = Rc::new(SystemTerminal);
+        let prompt = LinePrompt::new(terminal, true, Rc::new(|| std::process::exit(0)));
+        let context = LauncherMenuContext {
+            default_channel: "web".to_owned(),
+            web_port: 3000.0,
+            dashboard_port: 3100.0,
+        };
+        let action = prompt_launcher_action(&context, Rc::new(prompt))
+            .await
+            .unwrap();
+        match action {
+            LauncherAction::Start { channel_type, .. } => {
+                println!("<start {channel_type}>");
+                if channel_type == "cli" {
+                    chat().await;
+                }
+            }
+            LauncherAction::Setup => println!("<setup >"),
+            LauncherAction::Doctor => println!("<doctor >"),
+            LauncherAction::Exit => println!("<exit >"),
+        }
+    }
+
+    /// What a shell does for its job: the terminal is the job's, and a job that stops is
+    /// continued at once.
+    pub fn shell() -> ExitCode {
+        let mut words = std::env::args_os().skip(1);
+        let mut command = Command::new(words.next().unwrap());
+        command.args(words).env_remove("SB_TTY_SHELL");
+        // SAFETY: async-signal-safe calls in the new process; the signal is blocked since the
+        // job is in the background until the terminal is its own.
+        #[allow(unsafe_code)]
+        let job = unsafe {
+            command.pre_exec(|| {
+                let mut stop: libc::sigset_t = std::mem::zeroed();
+                libc::sigemptyset(&raw mut stop);
+                libc::sigaddset(&raw mut stop, libc::SIGTTOU);
+                libc::setpgid(0, 0);
+                libc::sigprocmask(libc::SIG_BLOCK, &raw const stop, std::ptr::null_mut());
+                let given = libc::tcsetpgrp(0, libc::getpid());
+                libc::sigprocmask(libc::SIG_UNBLOCK, &raw const stop, std::ptr::null_mut());
+                if given < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+            command.spawn().unwrap().id().cast_signed()
+        };
+        loop {
+            let mut status = 0;
+            // SAFETY: waits for the child of this process and signals it.
+            #[allow(unsafe_code)]
+            unsafe {
+                assert_eq!(libc::waitpid(job, &raw mut status, libc::WUNTRACED), job);
+                if libc::WIFSTOPPED(status) {
+                    println!("<stopped>");
+                    libc::kill(job, libc::SIGCONT);
+                    continue;
+                }
+            }
+            return ExitCode::from(u8::try_from(libc::WEXITSTATUS(status)).unwrap());
+        }
+    }
+
     pub fn wizard_process() -> ExitCode {
         let env: sb_log::runtime_paths::Env = std::env::vars().collect();
         let mode = match std::env::var("SB_MODE").as_deref() {
@@ -200,6 +482,14 @@ mod unix {
         };
         let install = env["STRADA_INSTALL_ROOT"].clone();
         let code = sb_rt::run(async move {
+            match env["SB_MODE"].as_str() {
+                "chat" => chat().await,
+                "menu" => menu().await,
+                _ => {}
+            }
+            if matches!(env["SB_MODE"].as_str(), "chat" | "menu") {
+                return 0;
+            }
             let mut deps = TerminalWizardDeps::process(env, format!("{install}/src/core"));
             deps.wizard.use_providers(Rc::new(Providers));
             match run_terminal_wizard(mode, &deps).await {
@@ -317,7 +607,7 @@ mod unix {
             copy(&repository.join("src"), &install.join("src"));
             let _ = fs::remove_dir_all(install.join("src/channels/web/static"));
             fs::copy(
-                repository.join("rust/fixtures/sb-app/W10-SET2/runner.ts"),
+                repository.join("rust/fixtures/sb-app/W12-MAC1/runner.ts"),
                 install.join("runner.ts"),
             )
             .unwrap();
@@ -341,6 +631,11 @@ mod unix {
         listener.local_addr().unwrap().port()
     }
 
+    /// Written by the driver once the process has left, so that the reader knows its end: macOS
+    /// throws away what was not read when the last descriptor of the other end closes, so one
+    /// stays open.
+    const END: &[u8] = b"\0end of the process\0";
+
     /// Everything the terminal is written, kept as it comes.
     fn collect(mut from: fs::File) -> (Arc<Mutex<Vec<u8>>>, std::thread::JoinHandle<()>) {
         let into = Arc::new(Mutex::new(Vec::new()));
@@ -348,10 +643,42 @@ mod unix {
         let reader = std::thread::spawn(move || {
             let mut chunk = [0_u8; 4096];
             while let Ok(read @ 1..) = from.read(&mut chunk) {
-                filled.lock().unwrap().extend_from_slice(&chunk[..read]);
+                let mut all = filled.lock().unwrap();
+                all.extend_from_slice(&chunk[..read]);
+                if all.ends_with(END) {
+                    let end = all.len() - END.len();
+                    all.truncate(end);
+                    break;
+                }
             }
         });
         (into, reader)
+    }
+
+    /// What the modes of a terminal say about its input, output and echo.
+    fn modes(terminal: &fs::File) -> [libc::tcflag_t; 3] {
+        // SAFETY: an all zero `termios` is a valid value, which tcgetattr overwrites.
+        #[allow(unsafe_code)]
+        unsafe {
+            let mut now: libc::termios = std::mem::zeroed();
+            assert_eq!(libc::tcgetattr(terminal.as_raw_fd(), &raw mut now), 0);
+            // macOS adds `PENDIN` by itself when lines are read again.
+            let echo = libc::ECHO | libc::ICANON | libc::ISIG | libc::IEXTEN;
+            [now.c_iflag, now.c_oflag, now.c_lflag & echo]
+        }
+    }
+
+    fn resize(master: &fs::File, columns: u16) {
+        let size = libc::winsize {
+            ws_row: 24,
+            ws_col: columns,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        // SAFETY: the request reads one `winsize`.
+        #[allow(unsafe_code)]
+        let set = unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ, &raw const size) };
+        assert_eq!(set, 0);
     }
 
     fn run_case(case: &Case, place: &Place, original: bool) -> Result<Value, String> {
@@ -409,6 +736,11 @@ mod unix {
         } else {
             Command::new(std::env::current_exe().unwrap())
         };
+        if case.job {
+            let job = command;
+            command = Command::new(std::env::current_exe().unwrap());
+            command.arg(job.get_program()).args(job.get_args());
+        }
         let path = format!("{}:/usr/bin:/bin", place.bin.display());
         command
             .env_clear()
@@ -418,29 +750,38 @@ mod unix {
             .env("STRADA_SOURCE_CHECKOUT", "false")
             .env("STRADA_INSTALL_ROOT", &place.install)
             .env("SETUP_WIZARD_PORT", port.to_string())
-            .env("TERM", "xterm")
+            .env("TERM", case.term.unwrap_or("xterm"))
             .env("TZ", "UTC")
             .env("SB_COMMANDS", &commands)
             .env("SB_REQUESTS", dir.join("requests.log"))
             .env("SB_MODE", case.mode)
             .current_dir(&home);
+        if case.job {
+            command.env("SB_TTY_SHELL", "1");
+        }
         if !original {
             command.env("SB_TTY_CHILD", "1");
         }
 
-        let (mut child, mut master) = {
+        let (mut child, mut master, held, before) = {
             let _alone = super::common::spawning();
             let super::common::Pty { master, slave } = super::common::pty(80);
+            let held = slave.try_clone().unwrap();
+            let before = modes(&held);
             command
-                .stdin(slave.try_clone().unwrap())
+                .stdin(if case.piped.is_some() {
+                    Stdio::piped()
+                } else {
+                    Stdio::from(slave.try_clone().unwrap())
+                })
                 .stdout(slave.try_clone().unwrap())
                 .stderr(Stdio::from(slave));
-            // SAFETY: both calls are async-signal-safe; descriptor 0 is the terminal by then.
+            // SAFETY: both calls are async-signal-safe; descriptor 1 is the terminal by then.
             // The request is an `unsigned int` on macOS.
             #[allow(unsafe_code, clippy::useless_conversion)]
             unsafe {
                 command.pre_exec(|| {
-                    if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY.into(), 0) < 0 {
+                    if libc::setsid() < 0 || libc::ioctl(1, libc::TIOCSCTTY.into(), 0) < 0 {
                         return Err(std::io::Error::last_os_error());
                     }
                     Ok(())
@@ -448,8 +789,12 @@ mod unix {
             }
             let child = command.spawn().unwrap();
             drop(command);
-            (child, master)
+            (child, master, held, before)
         };
+        if let Some(text) = case.piped {
+            let mut input = child.stdin.take().unwrap();
+            input.write_all(text.as_bytes()).unwrap();
+        }
         let (screen, reader) = collect(master.try_clone().unwrap());
         let printed = || String::from_utf8_lossy(&screen.lock().unwrap()).into_owned();
 
@@ -480,8 +825,20 @@ mod unix {
             if outcome.is_err() {
                 break;
             }
-            let keys = keys.replace("<DIR>", dir.to_str().unwrap());
-            master.write_all(keys.as_bytes()).unwrap();
+            if *keys == "<GO>" {
+                fs::write(home.join("go"), "").unwrap();
+            } else if *keys == "<TERM>" {
+                // SAFETY: signals the child, which has not been waited for.
+                #[allow(unsafe_code)]
+                unsafe {
+                    libc::kill(child.id().cast_signed(), libc::SIGTERM);
+                }
+            } else if let Some(columns) = keys.strip_prefix("<SIZE ") {
+                resize(&master, columns.trim_end_matches('>').parse().unwrap());
+            } else {
+                let keys = keys.replace("<DIR>", dir.to_str().unwrap());
+                master.write_all(keys.as_bytes()).unwrap();
+            }
         }
         let deadline = Instant::now() + PATIENCE;
         let status = loop {
@@ -495,6 +852,12 @@ mod unix {
             }
             std::thread::sleep(Duration::from_millis(5));
         };
+        let left = if modes(&held) == before {
+            "as it was"
+        } else {
+            "changed"
+        };
+        (&held).write_all(END).unwrap();
         reader.join().unwrap();
         outcome.map_err(|why| format!("{name}: {why}\n{:?}", printed()))?;
         let status = status.ok_or_else(|| format!("{name}: did not end\n{:?}", printed()))?;
@@ -521,6 +884,7 @@ mod unix {
         Ok(object([
             ("screen", string(mask(&printed()))),
             ("end", string(end)),
+            ("terminal", string(left.to_owned())),
             ("dotenv", string(mask(&dotenv))),
             ("commands", string(mask(&started))),
             ("files", string(files.join("\n"))),
@@ -567,7 +931,7 @@ mod unix {
                 println!("FAILED {}: not recorded", case.name);
                 continue;
             };
-            for key in ["screen", "end", "dotenv", "commands", "files"] {
+            for key in ["screen", "end", "terminal", "dotenv", "commands", "files"] {
                 let text = |value: &Value| {
                     value
                         .get(key)

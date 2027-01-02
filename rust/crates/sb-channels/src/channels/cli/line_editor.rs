@@ -2,7 +2,7 @@
 //! key (`emitKeys`), edits the line itself and redraws it (`kTtyWrite`, `kRefreshLine`).
 //! The functions here only keep state and collect what is to be written; the caller writes it.
 
-use unicode_width::UnicodeWidthChar;
+use super::width::width;
 
 /// What a key asks of the interface, besides what is written.
 #[derive(Debug, PartialEq, Eq)]
@@ -52,16 +52,19 @@ pub(super) struct Editor {
     kill_at: usize,
     yanking: bool,
     returned_at: Option<f64>,
-    /// An escape sequence that has not ended, and when it began.
+    /// An escape sequence that has not ended, and when its last Escape came.
     sequence: String,
-    sequence_at: f64,
+    escaped_at: f64,
     /// `process.stdout.columns`; 0 when the terminal tells none.
     pub(super) columns: usize,
     /// More of the chunk that was read follows the character that is fed: `isCompletionEnabled`
     /// is off, and what is typed inside a line is written without drawing the line again.
     pub(super) more: bool,
-    /// `TERM=dumb`.
+    /// `TERM=dumb`: a prompt is written and not drawn.
     pub(super) dumb: bool,
+    /// The keys go to `_ttyWriteDumb`: `TERM=dumb` and the interface of `node:readline`, not
+    /// that of `node:readline/promises`.
+    pub(super) plain: bool,
     /// What is to be written.
     pub(super) out: String,
 }
@@ -109,6 +112,11 @@ impl Editor {
         self.show_prompt();
     }
 
+    /// A question waits for its answer.
+    pub(super) fn asking(&self) -> bool {
+        self.old_prompt.is_some()
+    }
+
     /// The input ended: `ontermend`.
     pub(super) fn end(&self) -> Option<String> {
         (!self.line.is_empty()).then(|| self.line.iter().collect())
@@ -122,24 +130,18 @@ impl Editor {
             self.columns
         };
         let (mut offset, mut rows) = (0_usize, 0_usize);
-        let mut escaped = false;
         for c in self
             .prompt
             .chars()
             .chain(self.line.iter().take(upto).copied())
         {
-            // `stripVTControlCharacters`, for the colour sequences a prompt can hold.
-            if escaped {
-                escaped = !c.is_ascii_alphabetic();
-            } else if c == '\x1b' {
-                escaped = true;
-            } else if c == '\n' {
+            if c == '\n' {
                 rows += offset.div_ceil(columns).max(1);
                 offset = 0;
             } else if c == '\t' {
                 offset += TAB_SIZE - (offset % TAB_SIZE);
             } else {
-                let width = c.width().unwrap_or(0);
+                let width = width(c);
                 if width == 2 {
                     if (offset + 1) % columns == 0 {
                         offset += 1;
@@ -293,9 +295,17 @@ impl Editor {
         let Some(text) = self.kill_ring.get(self.kill_at).cloned() else {
             return;
         };
-        let head = self.cursor.saturating_sub(last);
-        self.line.splice(head..self.cursor, text.chars());
-        self.cursor = head + text.chars().count();
+        // `line.slice(0, cursor - last)`: a prompt shown since the yank moved the cursor to the
+        // start, and a negative end counts from the end of the line.
+        let head = match self.cursor.checked_sub(last) {
+            Some(head) => head,
+            None => (self.line.len() + self.cursor).saturating_sub(last),
+        };
+        let tail = self.line.get(self.cursor..).unwrap_or_default().to_vec();
+        self.line.truncate(head);
+        self.line.extend(text.chars());
+        self.cursor = self.line.len();
+        self.line.extend(tail);
         self.refresh();
     }
 
@@ -376,14 +386,15 @@ impl Editor {
 
     /// One character read at `now`: `emitKeys`, then `kTtyWrite` when it completes a key.
     pub(super) fn feed(&mut self, c: char, now: f64) -> Option<Action> {
-        if !self.sequence.is_empty() && now - self.sequence_at > ESCAPE_TIMEOUT {
+        if self.sequence.ends_with('\x1b') && now - self.escaped_at >= ESCAPE_TIMEOUT {
             self.sequence.clear();
+            self.press(&plain_key('\x1b', true), now);
         }
         if self.sequence.is_empty() && c != '\x1b' {
             return self.press(&plain_key(c, false), now);
         }
-        if self.sequence.is_empty() {
-            self.sequence_at = now;
+        if c == '\x1b' {
+            self.escaped_at = now;
         }
         self.sequence.push(c);
         let key = escape_key(&self.sequence)?;
@@ -391,7 +402,46 @@ impl Editor {
         key.and_then(|key| self.press(&key, now))
     }
 
+    /// `_ttyWriteDumb`.
+    fn press_plain(&mut self, key: &Key, now: f64) -> Option<Action> {
+        if key.name == "escape" {
+            return None;
+        }
+        if key.name != "enter" {
+            self.returned_at = None;
+        }
+        match key.name {
+            "c" | "d" if key.ctrl => return Some(Action::Close),
+            "return" => return Some(self.carriage_return(now)),
+            "enter" => return self.line_feed(now),
+            _ => {}
+        }
+        if let Some(c) = key.text {
+            self.line.push(c);
+            self.cursor += 1;
+            self.out.push(c);
+        }
+        None
+    }
+
+    fn carriage_return(&mut self, now: f64) -> Action {
+        self.returned_at = Some(now);
+        self.enter()
+    }
+
+    /// A line feed ends the line unless it follows a carriage return soon.
+    fn line_feed(&mut self, now: f64) -> Option<Action> {
+        let soon = self
+            .returned_at
+            .take()
+            .is_some_and(|at| now - at <= CRLF_DELAY);
+        (!soon).then(|| self.enter())
+    }
+
     fn press(&mut self, key: &Key, now: f64) -> Option<Action> {
+        if self.plain {
+            return self.press_plain(key, now);
+        }
         if !(key.meta && key.name == "y") {
             self.yanking = false;
         }
@@ -456,22 +506,12 @@ impl Editor {
                 _ => {}
             }
         } else {
-            if self.returned_at.is_some() && key.name != "enter" {
+            if key.name != "enter" {
                 self.returned_at = None;
             }
             match key.name {
-                "return" => {
-                    let line = self.enter();
-                    self.returned_at = Some(now);
-                    return Some(line);
-                }
-                "enter" => {
-                    let soon = self
-                        .returned_at
-                        .take()
-                        .is_some_and(|at| now - at <= CRLF_DELAY);
-                    return (!soon).then(|| self.enter());
-                }
+                "return" => return Some(self.carriage_return(now)),
+                "enter" => return self.line_feed(now),
                 "backspace" if cursor > 0 => self.delete(cursor - 1, cursor),
                 "delete" if cursor < end => self.delete(cursor, cursor + 1),
                 "left" if cursor > 0 => self.move_to(cursor - 1),
@@ -482,7 +522,12 @@ impl Editor {
                 "down" => self.history(false),
                 "backspace" | "delete" | "left" => {}
                 _ => match key.text {
-                    Some('\u{2028}' | '\u{2029}') => return Some(self.enter()),
+                    Some('\u{2028}' | '\u{2029}') => {
+                        self.insert("");
+                        let line = self.enter();
+                        self.insert("");
+                        return Some(line);
+                    }
                     Some(c) => self.insert(c.encode_utf8(&mut [0; 4])),
                     None => {}
                 },
@@ -551,11 +596,11 @@ fn escape_key(sequence: &str) -> Option<Option<Key>> {
     }
     let digit = |c: Option<&char>| c.is_some_and(char::is_ascii_digit);
     let mut code = String::from(first);
-    let mut modifier = 0;
+    let mut modifier = 0_i32;
     if first == 'O' {
         let mut c = *chars.get(at)?;
         if c.is_ascii_digit() {
-            modifier = u32::from(c).saturating_sub(u32::from('1'));
+            modifier = c.to_digit(10).unwrap_or(1).cast_signed() - 1;
             c = *chars.get(at + 1)?;
         }
         code.push(c);
@@ -598,13 +643,13 @@ fn escape_key(sequence: &str) -> Option<Option<Key>> {
         {
             code.extend(number);
             code.push(last);
-            modifier = one(given).unwrap_or(1).saturating_sub(1);
+            modifier = one(given).unwrap_or(1).cast_signed() - 1;
         } else if last.is_ascii_alphabetic()
             && matches!(body, [] | ['0'..='9'] | ['0'..='9', ';', '0'..='9'])
         {
             code.push(last);
             let given = body.last().and_then(|c| c.to_digit(10));
-            modifier = given.filter(|n| *n > 0).unwrap_or(1) - 1;
+            modifier = given.unwrap_or(1).cast_signed() - 1;
         } else {
             code.extend(command);
         }
@@ -616,35 +661,125 @@ fn escape_key(sequence: &str) -> Option<Option<Key>> {
         first: '\x1b',
         ..Key::default()
     };
+    // rxvt names its keys with modifiers apart.
+    match code.as_str() {
+        "[a" | "[b" | "[c" | "[d" | "[Z" | "[3$" | "[7$" | "[8$" => key.shift = true,
+        "Oa" | "Ob" | "Oc" | "Od" | "Oe" | "[2^" | "[3^" | "[5^" | "[6^" | "[7^" | "[8^" => {
+            key.ctrl = true;
+        }
+        _ => {}
+    }
     key.name = match code.as_str() {
-        "[A" | "OA" => "up",
-        "[B" | "OB" => "down",
-        "[C" | "OC" => "right",
-        "[D" | "OD" => "left",
-        "[F" | "OF" | "[4~" | "[8~" => "end",
-        "[H" | "OH" | "[1~" | "[7~" => "home",
-        "[3~" => "delete",
-        "[Z" => {
-            key.shift = true;
-            "tab"
-        }
-        "[3$" => {
-            key.shift = true;
-            "delete"
-        }
-        "[3^" => {
-            key.ctrl = true;
-            "delete"
-        }
-        "Oc" => {
-            key.ctrl = true;
-            "right"
-        }
-        "Od" => {
-            key.ctrl = true;
-            "left"
-        }
+        "[A" | "OA" | "[a" => "up",
+        "[B" | "OB" | "[b" => "down",
+        "[C" | "OC" | "[c" | "Oc" => "right",
+        "[D" | "OD" | "[d" | "Od" => "left",
+        "[F" | "OF" | "[4~" | "[8~" | "[8$" => "end",
+        "[H" | "OH" | "[1~" | "[7~" | "[7$" => "home",
+        "[3~" | "[3$" | "[3^" => "delete",
+        "[Z" => "tab",
         _ => "",
     };
     Some(Some(key))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    use super::*;
+
+    /// What the original's interface wrote and told for the chunks it was given, recorded by
+    /// `record-keys.mjs`. `SB_KEYS` names another recording.
+    #[test]
+    fn the_keys_of_the_recording_draw_what_readline_draws() {
+        let path = std::env::var("SB_KEYS").unwrap_or_else(|_| {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/sb-channels/W12-MAC1/keys.json"
+            )
+            .to_owned()
+        });
+        let cases: Vec<Value> =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert!(!cases.is_empty());
+        let mut wrong = Vec::new();
+        for (at, case) in cases.iter().enumerate() {
+            let mut editor = Editor::new("> ");
+            editor.columns = usize::try_from(case["columns"].as_u64().unwrap()).unwrap();
+            editor.dumb = case["dumb"] == true;
+            editor.plain = editor.dumb && case["promises"] != true;
+            let prompts = case["prompts"] == true;
+            let (mut now, mut closed) = (0.0, false);
+            for step in case["steps"].as_array().unwrap() {
+                let mut told = Vec::new();
+                let text = step["text"].as_str().unwrap_or_default();
+                match step["do"].as_str().unwrap() {
+                    _ if closed => {}
+                    "type" => {
+                        let mut typed = text.chars().peekable();
+                        while let Some(c) = typed.next() {
+                            editor.more = typed.peek().is_some();
+                            match editor.feed(c, now) {
+                                Some(Action::Line(line)) => {
+                                    told.push(line);
+                                    if prompts {
+                                        editor.show_prompt();
+                                    }
+                                }
+                                Some(Action::Close) => {
+                                    told.push("<close>".to_owned());
+                                    closed = true;
+                                    break;
+                                }
+                                Some(Action::Suspend) => told.push("<suspend>".to_owned()),
+                                None => {}
+                            }
+                        }
+                    }
+                    "wait" => now += 600.0,
+                    "ask" => editor.question(text),
+                    "prompt" => {
+                        editor.set_prompt(text);
+                        editor.show_prompt();
+                    }
+                    "resize" => {
+                        editor.columns = text.parse().unwrap();
+                        editor.refresh();
+                    }
+                    other => panic!("{other}"),
+                }
+                let drawn = std::mem::take(&mut editor.out);
+                if drawn != step["drawn"] || step["told"] != Value::from(told.clone()) {
+                    wrong.push(format!(
+                        "case {at}: {case}\nat {step}\ndrew {drawn:?}\ntold {told:?}"
+                    ));
+                    break;
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} of {} differ, the first:\n{}",
+            wrong.len(),
+            cases.len(),
+            wrong.iter().min_by_key(|w| w.chars().count()).unwrap()
+        );
+    }
+
+    /// Node takes its timer back whenever it reads something.
+    #[test]
+    fn a_second_escape_gives_the_sequence_its_time_again() {
+        let mut editor = Editor::new("> ");
+        for (c, now) in [
+            ('a', 0.0),
+            ('\x1b', 0.0),
+            ('\x1b', 400.0),
+            ('[', 800.0),
+            ('D', 800.0),
+        ] {
+            assert_eq!(editor.feed(c, now), None);
+        }
+        assert_eq!(editor.out, "a\x1b[1D");
+    }
 }

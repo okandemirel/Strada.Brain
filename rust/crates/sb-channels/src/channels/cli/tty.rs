@@ -2,11 +2,15 @@
 
 #![allow(unsafe_code)] // The terminal's modes have no safe form in the standard library.
 
-use std::io::IsTerminal;
-use std::sync::OnceLock;
+use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
-/// The settings the terminal had before it was first made raw.
-static BEFORE: OnceLock<libc::termios> = OnceLock::new();
+/// The settings the terminal had before it was first made raw, which the process leaves behind.
+static FIRST: OnceLock<libc::termios> = OnceLock::new();
+
+/// The settings it had before it was last made raw; `None` while it is not.
+static BEFORE: Mutex<Option<libc::termios>> = Mutex::new(None);
 
 fn settings() -> Option<libc::termios> {
     // SAFETY: an all zero `termios` is a valid value, which tcgetattr then overwrites.
@@ -22,17 +26,23 @@ fn set(to: &libc::termios) {
     }
 }
 
-/// `uv_tty_set_mode(UV_TTY_MODE_RAW)` on standard input, when it is a terminal.
-fn make_raw() {
-    let Some(mut raw) = settings() else {
+/// `setRawMode(true)`: `uv_tty_set_mode(UV_TTY_MODE_RAW)`, when standard input is a terminal.
+pub(super) fn raw() {
+    let mut before = BEFORE.lock().unwrap_or_else(PoisonError::into_inner);
+    if before.is_some() {
+        return;
+    }
+    let Some(now) = settings() else {
         return;
     };
-    let before = *BEFORE.get_or_init(|| {
+    FIRST.get_or_init(|| {
         restore_at_the_end();
-        raw
+        now
     });
-    raw = before;
+    *before = Some(now);
+    let mut raw = now;
     raw.c_iflag &= !(libc::BRKINT | libc::ICRNL | libc::INPCK | libc::ISTRIP | libc::IXON);
+    raw.c_oflag |= libc::ONLCR;
     raw.c_cflag |= libc::CS8;
     raw.c_lflag &= !(libc::ECHO | libc::ICANON | libc::IEXTEN | libc::ISIG);
     raw.c_cc[libc::VMIN] = 1;
@@ -40,18 +50,20 @@ fn make_raw() {
     set(&raw);
 }
 
-/// Whether the interface is to edit the line: its output is a terminal. Its input is then put
-/// into raw mode.
-pub(super) fn raw() -> bool {
-    let terminal = std::io::stdout().is_terminal();
-    if terminal && std::io::stdin().is_terminal() {
-        make_raw();
-    }
-    terminal
-}
-
+/// `ResetStdio`: also from the background, where changing a terminal would stop the process.
 extern "C" fn cooked_at_exit() {
-    cooked();
+    let Some(first) = FIRST.get() else {
+        return;
+    };
+    // SAFETY: async-signal-safe calls on values of this frame; `first` was filled by tcgetattr.
+    unsafe {
+        let mut stop: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&raw mut stop);
+        libc::sigaddset(&raw mut stop, libc::SIGTTOU);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &raw const stop, std::ptr::null_mut());
+        libc::tcsetattr(0, libc::TCSANOW, first);
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &raw const stop, std::ptr::null_mut());
+    }
 }
 
 /// A signal nobody handles ends the process: the terminal goes back first, as Node does it.
@@ -62,7 +74,7 @@ extern "C" fn cooked_and_ended(signal: libc::c_int) {
         libc::sigaction(signal, std::ptr::null(), &raw mut installed);
         // Someone who took the signal over calls this first: the process is theirs to end.
         if installed.sa_sigaction == handler() {
-            cooked();
+            cooked_at_exit();
             libc::signal(signal, libc::SIG_DFL);
             libc::raise(signal);
         }
@@ -90,30 +102,51 @@ fn restore_at_the_end() {
 
 /// `setRawMode(false)`.
 pub(super) fn cooked() {
-    if let Some(before) = BEFORE.get() {
-        set(before);
+    let mut before = BEFORE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(before) = before.take() {
+        set(&before);
     }
 }
 
-/// Ctrl+Z: stops the process, and takes the terminal again once it is continued.
-pub(super) fn suspend() {
-    cooked();
+/// `process.kill(process.pid, "SIGTSTP")`.
+pub(super) fn stop() {
     // SAFETY: sends this process the signal that stops it.
     unsafe {
-        libc::raise(libc::SIGTSTP);
+        libc::kill(libc::getpid(), libc::SIGTSTP);
     }
-    make_raw();
 }
 
-/// `process.stdout.columns`, 0 when the terminal tells none.
-pub(super) fn columns() -> usize {
+/// The columns and the rows of standard output, 0 when the terminal tells none.
+pub(super) fn size() -> (usize, usize) {
     // SAFETY: an all zero `winsize` is a valid value, which the call overwrites.
     let mut size: libc::winsize = unsafe { std::mem::zeroed() };
     // SAFETY: `size` is what the request writes.
-    let told = unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &raw mut size) };
-    if told == 0 {
-        usize::from(size.ws_col)
-    } else {
-        0
+    unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &raw mut size) };
+    (usize::from(size.ws_col), usize::from(size.ws_row))
+}
+
+/// Waits until standard input has something to read, or has ended: `false` when `stop` has
+/// first. `select`, since `poll` does not know every terminal on macOS.
+pub(super) fn readable(stop: &UnixStream) -> bool {
+    let stop = stop.as_raw_fd();
+    if usize::try_from(stop).is_ok_and(|fd| fd >= libc::FD_SETSIZE) {
+        return true;
+    }
+    loop {
+        // SAFETY: `wanted` is a set of this frame, and both descriptors are below its size.
+        let (ready, stopped) = unsafe {
+            let mut wanted: libc::fd_set = std::mem::zeroed();
+            libc::FD_SET(0, &raw mut wanted);
+            libc::FD_SET(stop, &raw mut wanted);
+            let none = std::ptr::null_mut();
+            let ready = libc::select(stop + 1, &raw mut wanted, none, none, std::ptr::null_mut());
+            (ready, libc::FD_ISSET(stop, &raw const wanted))
+        };
+        if ready >= 0 {
+            return !stopped;
+        }
+        if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+            return true;
+        }
     }
 }

@@ -3,11 +3,19 @@
 //! `readline` does (`line_editor`, `tty`); otherwise it takes the lines as they come.
 
 use std::cell::{Cell, RefCell};
+#[cfg(unix)]
+use std::io::IsTerminal;
 use std::io::{Read, Write};
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
 use std::rc::Rc;
 
 use sb_log::patient::Patient;
+#[cfg(unix)]
+use sb_rt::Task;
 use sb_rt::{date_now, set_immediate, start};
+#[cfg(unix)]
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 
 #[cfg(unix)]
@@ -21,8 +29,16 @@ fn print(out: &mut impl Write, text: &str) {
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
 }
 
-/// The terminal of this process.
+/// The terminal of this process. Its interface is that of `node:readline`.
 pub struct StdTerminal;
+
+/// Which module's `createInterface` made an interface.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Module {
+    Readline,
+    /// `node:readline/promises`.
+    Promises,
+}
 
 struct Interface {
     prompt: RefCell<String>,
@@ -31,24 +47,109 @@ struct Interface {
     /// `terminal: true`, which is what output to a terminal makes the interface.
     #[cfg(unix)]
     editor: Option<RefCell<Editor>>,
+    #[cfg(unix)]
+    module: Module,
+    /// The input is paused until this settles.
+    #[cfg(unix)]
+    paused: RefCell<Option<Task<()>>>,
+    /// Where the next chunk of standard input is asked for; the reading stops when it goes, so
+    /// that what is typed later is left to whoever reads next.
+    #[cfg(unix)]
+    asks: RefCell<Option<UnixStream>>,
 }
 
 impl Interface {
     fn shut(&self) {
         if !self.closed.replace(true) {
             #[cfg(unix)]
-            if self.editor.is_some() {
-                tty::cooked();
+            {
+                self.asks.take();
+                if self.editor.is_some() {
+                    tty::cooked();
+                }
             }
             (self.events.close)();
         }
+    }
+
+    /// Lets the next chunk be read.
+    fn ask(&self) {
+        #[cfg(unix)]
+        if let Some(asks) = &mut *self.asks.borrow_mut() {
+            // It fails once the reading is over, which the chunks tell.
+            let _ = asks.write_all(b".");
+        }
+    }
+
+    #[cfg(unix)]
+    async fn resumed(&self) {
+        let paused = self.paused.borrow().clone();
+        if let Some(paused) = paused {
+            paused.await;
+        }
+    }
+
+    /// `rl.resume()`.
+    #[cfg(unix)]
+    fn resume(&self) {
+        if let Some(paused) = self.paused.take() {
+            paused.settle(());
+        }
+    }
+
+    /// Ctrl+Z. Once the process is continued the input stays paused, until a prompt resumes it.
+    #[cfg(unix)]
+    fn suspend(self: &Rc<Self>) {
+        let continued = signal(SignalKind::from_raw(libc::SIGCONT));
+        tty::cooked();
+        tty::stop();
+        let (this, Ok(mut continued)) = (self.clone(), continued) else {
+            return;
+        };
+        let _ = start(async move {
+            if continued.recv().await.is_none() {
+                return;
+            }
+            if !this.closed.get() {
+                this.paused.borrow_mut().get_or_insert_with(Task::pending);
+            }
+            tty::raw();
+            let asking = this.edit(|editor| {
+                editor.refresh();
+                editor.asking()
+            });
+            // Nothing else keeps a process that waits for the answer of a promise.
+            if this.module == Module::Promises && asking == Some(true) {
+                std::process::exit(0);
+            }
+        });
+    }
+
+    /// `'resize'` of the output.
+    #[cfg(unix)]
+    fn watch_size(self: &Rc<Self>) {
+        let Ok(mut changes) = signal(SignalKind::window_change()) else {
+            return;
+        };
+        let (this, mut size) = (self.clone(), tty::size());
+        let _ = start(async move {
+            while changes.recv().await.is_some() && !this.closed.get() {
+                let now = tty::size();
+                if now != size {
+                    size = now;
+                    this.edit(|editor| {
+                        editor.columns = now.0;
+                        editor.refresh();
+                    });
+                }
+            }
+        });
     }
 
     /// Runs `edit` on the line editor and writes what it drew.
     #[cfg(unix)]
     fn edit<T>(&self, edit: impl FnOnce(&mut Editor) -> T) -> Option<T> {
         let mut editor = self.editor.as_ref()?.borrow_mut();
-        editor.columns = tty::columns();
         let answer = edit(&mut editor);
         let drawn = std::mem::take(&mut editor.out);
         drop(editor);
@@ -57,7 +158,11 @@ impl Interface {
     }
 
     #[cfg(unix)]
-    fn key(&self, c: char, more: bool, now: f64) {
+    fn key(self: &Rc<Self>, c: char, more: bool, now: f64) {
+        // The rest of a chunk that closed the interface is nobody's.
+        if self.closed.get() {
+            return;
+        }
         let key = |editor: &mut Editor| {
             editor.more = more;
             editor.feed(c, now)
@@ -65,10 +170,7 @@ impl Interface {
         match self.edit(key).flatten() {
             Some(Action::Line(line)) => (self.events.line)(line),
             Some(Action::Close) => self.shut(),
-            Some(Action::Suspend) => {
-                tty::suspend();
-                self.edit(Editor::refresh);
-            }
+            Some(Action::Suspend) => self.suspend(),
             None => {}
         }
     }
@@ -84,8 +186,11 @@ impl Readline for Handle {
     fn prompt(&self) {
         if !self.0.closed.get() {
             #[cfg(unix)]
-            if self.0.edit(Editor::show_prompt).is_some() {
-                return;
+            {
+                self.0.resume();
+                if self.0.edit(Editor::show_prompt).is_some() {
+                    return;
+                }
             }
             print(&mut Patient(std::io::stdout()), &self.0.prompt.borrow());
         }
@@ -99,7 +204,10 @@ impl Readline for Handle {
 
     fn question(&self, query: &str) -> bool {
         #[cfg(unix)]
-        return self.0.edit(|editor| editor.question(query)).is_some();
+        {
+            self.0.resume();
+            self.0.edit(|editor| editor.question(query)).is_some()
+        }
         #[cfg(not(unix))]
         {
             let _ = query;
@@ -171,16 +279,23 @@ impl Lines {
     }
 }
 
-/// Reads standard input on a thread of its own; an empty chunk says it ended.
-fn read_stdin() -> mpsc::UnboundedReceiver<Vec<u8>> {
+/// Reads standard input on a thread of its own, a chunk each time `asked` says so; an empty
+/// chunk says it ended.
+fn read_stdin(#[cfg(unix)] mut asked: UnixStream) -> mpsc::UnboundedReceiver<Vec<u8>> {
     let (send, receive) = mpsc::unbounded_channel();
     std::thread::spawn(move || {
         let mut chunk = [0_u8; 65536];
         loop {
-            let read = match std::io::stdin().read(&mut chunk) {
-                Ok(read) => read,
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(_) => 0,
+            #[cfg(unix)]
+            if asked.read_exact(&mut [0]).is_err() || !tty::readable(&asked) {
+                break;
+            }
+            let read = loop {
+                match std::io::stdin().read(&mut chunk) {
+                    Ok(read) => break read,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => break 0,
+                }
             };
             let bytes = chunk.get(..read).unwrap_or_default().to_vec();
             if send.send(bytes).is_err() || read == 0 {
@@ -203,7 +318,10 @@ fn deliver(
         set_immediate().await;
         let mut lines = Lines::default();
         loop {
+            reading.ask();
             let chunk = input.recv().await.unwrap_or_default();
+            #[cfg(unix)]
+            reading.resumed().await;
             if reading.closed.get() {
                 return;
             }
@@ -253,20 +371,54 @@ impl Terminal for StdTerminal {
     }
 
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
-        let interface = Rc::new(Interface {
-            prompt: RefCell::new("> ".to_owned()),
-            closed: Cell::new(false),
-            events,
-            #[cfg(unix)]
-            editor: tty::raw().then(|| {
-                let mut editor = Editor::new("> ");
-                editor.dumb = std::env::var_os("TERM").is_some_and(|term| term == "dumb");
-                RefCell::new(editor)
-            }),
-        });
-        deliver(interface.clone(), read_stdin);
-        Rc::new(Handle(interface))
+        open(events, Module::Readline)
     }
+}
+
+/// `createInterface` of `node:readline/promises` over the process's streams.
+pub fn create_promises_interface(events: ReadlineEvents) -> Rc<dyn Readline> {
+    open(events, Module::Promises)
+}
+
+#[cfg(unix)]
+fn open(events: ReadlineEvents, module: Module) -> Rc<dyn Readline> {
+    let editor = std::io::stdout().is_terminal().then(|| {
+        tty::raw();
+        let mut editor = Editor::new("> ");
+        editor.columns = tty::size().0;
+        editor.dumb = std::env::var_os("TERM").is_some_and(|term| term == "dumb");
+        editor.plain = editor.dumb && module == Module::Readline;
+        RefCell::new(editor)
+    });
+    let (asks, asked) = UnixStream::pair().ok().unzip();
+    let interface = Rc::new(Interface {
+        prompt: RefCell::new("> ".to_owned()),
+        closed: Cell::new(false),
+        events,
+        editor,
+        module,
+        paused: RefCell::default(),
+        asks: RefCell::new(asks),
+    });
+    if interface.editor.is_some() {
+        interface.watch_size();
+    }
+    deliver(interface.clone(), move || match asked {
+        Some(asked) => read_stdin(asked),
+        None => mpsc::unbounded_channel().1,
+    });
+    Rc::new(Handle(interface))
+}
+
+#[cfg(not(unix))]
+fn open(events: ReadlineEvents, _: Module) -> Rc<dyn Readline> {
+    let interface = Rc::new(Interface {
+        prompt: RefCell::new("> ".to_owned()),
+        closed: Cell::new(false),
+        events,
+    });
+    deliver(interface.clone(), read_stdin);
+    Rc::new(Handle(interface))
 }
 
 #[cfg(test)]
@@ -293,6 +445,12 @@ mod tests {
                 closed: Cell::new(false),
                 #[cfg(unix)]
                 editor: None,
+                #[cfg(unix)]
+                module: Module::Readline,
+                #[cfg(unix)]
+                paused: RefCell::default(),
+                #[cfg(unix)]
+                asks: RefCell::default(),
                 events: ReadlineEvents {
                     line: Box::new(move |line| lines.borrow_mut().push(line)),
                     close: Box::new(move || closes.borrow_mut().push("close".to_owned())),
