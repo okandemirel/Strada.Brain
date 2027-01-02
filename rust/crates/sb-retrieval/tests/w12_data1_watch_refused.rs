@@ -8,13 +8,15 @@ mod w4;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use sb_contracts::vault::vault_interface::IVault as _;
 use sb_js::json::{Value, parse};
 use sb_replay::TempDir;
+use sb_retrieval::vault::unity_project_vault::UnityProjectVault;
 use sb_retrieval::vault::watcher::{
     BatchRun, NativeBackend, OnBatch, VaultWatcher, VaultWatcherOptions,
 };
 use sb_rt::{run, sleep};
-use w4::vaults::Folder;
+use w4::vaults::{Embedding, Folder, Vectors, paths, unity_deps};
 
 const DEGRADED: &str = "[VaultWatcher] file watching is degraded; changes under this root may not be reindexed until the next sync (raise the OS watch limit or set VAULT_WATCH_POLL_INTERVAL_MS)";
 
@@ -102,4 +104,40 @@ fn a_refused_watch_is_logged_and_the_watcher_still_starts_and_stops() {
             ]
         );
     }
+}
+
+#[test]
+fn a_vault_whose_watches_are_refused_still_indexes_what_it_is_told_of() {
+    let folder = Folder::new();
+    folder.write("Assets/Player.cs", "class Player {}");
+    let mut deps = unity_deps(
+        &folder,
+        "test-unity",
+        &Embedding::new(),
+        &Vectors::new(true),
+    );
+    deps.watch_backend = Some(Rc::new(NativeBackend::refusing(
+        "ENOSPC",
+        "ENOSPC: System limit for number of file watchers reached, watch",
+    )));
+    let vault = UnityProjectVault::new(deps).unwrap();
+    let (unheard, told) = run(async move {
+        vault.init().await.unwrap();
+        vault.clone().watch(Some(50.0)).await.unwrap();
+        folder.write("Assets/Fresh.cs", "class Fresh {}");
+        sleep(700.0).await;
+        let unheard = paths(&vault);
+        assert!(
+            vault
+                .reindex_file("Assets/Fresh.cs".to_owned())
+                .await
+                .unwrap()
+        );
+        let told = paths(&vault);
+        vault.dispose().await.unwrap();
+        (unheard, told)
+    })
+    .unwrap();
+    assert_eq!(unheard, ["Assets/Player.cs"]);
+    assert_eq!(told, ["Assets/Fresh.cs", "Assets/Player.cs"]);
 }
