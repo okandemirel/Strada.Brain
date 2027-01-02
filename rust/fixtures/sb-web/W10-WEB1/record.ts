@@ -500,5 +500,10 @@ for (const scenario of scenarios) {
   record.case(scenario.name, "scenario", scenario, () => transcript);
 }
 record.write(out);
-rmSync(root, { recursive: true, force: true });
+try {
+  rmSync(root, { recursive: true, force: true });
+} catch (error) {
+  // Windows removes neither the current folder nor an open log.
+  if (process.platform !== "win32") throw error;
+}
 process.exit(0);
