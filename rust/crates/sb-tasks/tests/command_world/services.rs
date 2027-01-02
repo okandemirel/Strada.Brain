@@ -27,19 +27,21 @@ use sb_providers::agents::providers::selection::routing_info::SeatModels;
 use sb_tasks::tasks::command_handler::{CommandProviders, CommandTasks};
 
 use super::Trace;
-use super::values::{flag, get, has, items, js, num, object, optional, string, strings, text};
+use super::values::{
+    flag, get, has, items, js, num, object, optional, string, strings, text, thrown,
+};
 
 /// `throws.<key>` of a service's setup, as the error its call raises.
 pub(super) fn fail(setup: &Value, key: &str) -> Result<(), AppError> {
     match get(setup, "throws").and_then(|t| text(t, key)) {
-        Some(message) => Err(AppError::new(message)),
+        Some(message) => Err(thrown(message)),
         None => Ok(()),
     }
 }
 
 pub(super) fn raise(setup: &Value, key: &str) -> Result<(), AppError> {
     match text(setup, key) {
-        Some(message) => Err(AppError::new(message)),
+        Some(message) => Err(thrown(message)),
         None => Ok(()),
     }
 }

@@ -76,7 +76,9 @@ for (const level of ["error", "warn", "info", "debug"] as const) {
 process.on("unhandledRejection", (reason: any) => void trace.push(["unhandled", String(reason?.message ?? reason)]));
 
 const call = (name: string, ...args: any[]) => void trace.push(["call", name, ...args.map(clean)]);
+// `plain:` stands for a thrown value that is no `Error`: the text itself.
 const fail = (message: string | undefined) => {
+  if (message?.startsWith("plain:")) throw message.slice(6);
   if (message !== undefined) throw new Error(message);
 };
 
@@ -471,7 +473,7 @@ async function together(handler: CommandHandler, step: any): Promise<void> {
       : handler.handle(chat, c.command, c.args ?? [], c.user, c.channel);
     return call.then(
       (value) => void trace.push(["done", at, value ?? null]),
-      (error: any) => void trace.push(["threw", at, error.name, error.message]),
+      (error: any) => void trace.push(["threw", at, error.name ?? "Error", error.message ?? String(error)]),
     );
   });
   for (let tick = 1; tick <= step.ticks; tick++) {
@@ -623,7 +625,7 @@ async function play(scenario: any, index: number): Promise<any> {
           throw new Error(`unknown op ${step.op}`);
       }
     } catch (error: any) {
-      trace.push(["threw", error.name, error.message]);
+      trace.push(["threw", error.name ?? "Error", error.message ?? String(error)]);
     }
     await advance(1);
     steps.push({ op: step.op ?? "handle", trace });

@@ -188,7 +188,7 @@ struct Campaign {
 impl Campaign {
     fn fail(&self, key: &str) -> Result<(), AppError> {
         match get(&self.setup, "throws").and_then(|t| text(t, key)) {
-            Some(message) => Err(AppError::new(message)),
+            Some(message) => Err(values::thrown(message)),
             None => Ok(()),
         }
     }
@@ -351,7 +351,7 @@ impl GuardianStatusSource for Guardian {
     fn snapshot(&self) -> Result<RealTreeGuardianSnapshot, AppError> {
         self.trace.call("guardian.snapshot", Vec::new());
         if let Some(message) = text(&self.setup, "throws") {
-            return Err(AppError::new(message));
+            return Err(values::thrown(message));
         }
         let v = get(&self.setup, "snapshot").unwrap();
         let n = |key: &str| num(v, key).unwrap();
@@ -501,7 +501,7 @@ fn build(
         handler.set_delivery_measurer(Some(Rc::new(move |root: &str| {
             trace.call("measure", vec![root.into()]);
             match text(&setup, "throws") {
-                Some(message) => Err(AppError::new(message)),
+                Some(message) => Err(values::thrown(message)),
                 None => Ok(report_of(get(&setup, "report").unwrap())),
             }
         })));

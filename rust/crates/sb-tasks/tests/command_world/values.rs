@@ -183,3 +183,9 @@ pub fn normalized(value: &Value, start: f64) -> Value {
         },
     }
 }
+
+/// What a scripted service raises: `plain:` stands for a thrown value that is no `Error`, which
+/// the original words as the value itself.
+pub(super) fn thrown(message: String) -> sb_contracts::AppError {
+    sb_contracts::AppError::new(message.strip_prefix("plain:").unwrap_or(&message))
+}
