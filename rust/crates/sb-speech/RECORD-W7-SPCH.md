@@ -82,8 +82,8 @@ The file calls are done at the call, and each answers a turn of the event loop l
   are those packages' work, not ported here. Where the original transcribes on this machine when
   the packages are installed, the Rust crate needs an implementation from whoever wires it.
 - Not run on macOS.
-- Not in the replay: ticks after a real `fetch` answers, unreadable files (the recordings ran as
-  root), and a redirect refused by the original's real transport.
+- Not in the replay: a redirect refused by the original's real transport. The order of calls
+  around a real `fetch` and an unreadable file are in `tests/w12_net1_speech.rs`.
 - The order around `await import("node:...")` is compared, not its microtask count.
 - `sb_net`'s `Response::text()` cuts one byte order mark where undici cuts two. `transcribe`
   cuts the second itself; the error text of a refused request keeps it.

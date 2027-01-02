@@ -90,8 +90,8 @@ The records of W4-REC1 and W2-LAUNCH still describe the old loop.
   loses the status of an answer that is no JSON. `twilight-http-ratelimiting` is gone too: it lets
   another request go before one that is sent again, and makes the routes of a channel wait for each
   other. `twilight/limits.rs` is the library's `SequentialHandler`.
-- Addresses of one name that fail in different ways are all still called `ECONNREFUSED`; Node words
-  each one. Through a proxy, and on Socket Mode's own socket, the host is still named.
+- Closed by W12-NET1: each address of one name keeps its own error code, and Socket Mode's own
+  socket names the address. Through a proxy the host is still named.
 - From the libraries' source, not recorded: the order of mixed IPv4 and IPv6 addresses, a gateway
   whose name cannot be looked up for the moment, the up to 1.5 s more that an identify waits.
 - A 4200 close sent by the gateway, a reset and a broken frame are recorded: `close-4200`, `reset`,

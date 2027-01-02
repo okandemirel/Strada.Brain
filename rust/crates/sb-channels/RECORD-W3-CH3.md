@@ -80,12 +80,10 @@ point of its own.
 
 ## Differences
 
-- The console lines the Slack libraries print themselves are not printed.
+- The console lines the Slack libraries print themselves are printed since W12-NET1.
 - The `User-Agent` of the Web API names no Node version or operating system.
-- A refused connection is named by its addresses as Node names them (F1-DIFF) where every address
-  refuses; where they fail in different ways, each is still called refused. Through a
-  proxy, where the request's host is named. Socket Mode's own socket still names the host, in a text
-  that only the library's console line would show.
+- A failed connection is named by its addresses as Node names them, each with its own code, also
+  on Socket Mode's own socket (F1-DIFF, W12-NET1). Through a proxy the request's host is named.
 - A request leaves in the turn it is made in; the original's leaves some ticks later. The order
   of the requests is the same.
 - A command's listener is given no `client`: no command here uses one.

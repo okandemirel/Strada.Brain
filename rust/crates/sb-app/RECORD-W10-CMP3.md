@@ -119,7 +119,7 @@ Found by the independent check, on inputs that are not committed:
 | lock files (`sb-instance`, `sb-config`) | the daemon's stop ended before Telegram's last poll (`getUpdates` with `limit` 1, which confirms the last update) was sent: the calls on the lock file did not wait for the system | each awaits a turn of the loop (`runtime_lock/disk.rs`, `env_file/disk.rs`) |
 | vaults, embedding cache (`sb-retrieval`) | the other file calls that the original awaits ended in microtasks | each awaits a turn of the loop |
 | W3-CH2 Discord (`sb-channels`) | the reply to an interaction was edited under `@original`, discord.js writes `%40original` | written so |
-| W3-CH1, W3-CH2, W3-CH3 (`sb-channels`) | `Accept-Encoding` to Telegram and Slack was reqwest's; Discord's `User-Agent` did not name discord.js | as node-fetch, axios and the discord.js client send them. An answer packed by `compress`, which axios offers to take, is not unpacked |
+| W3-CH1, W3-CH2, W3-CH3 (`sb-channels`) | `Accept-Encoding` to Telegram and Slack was reqwest's; Discord's `User-Agent` did not name discord.js | as node-fetch, axios and the discord.js client send them. An answer packed by `compress` is unpacked since W12-NET1 |
 | W10-BOOT (`sb-app`) | with a task in flight at the stop the memory was closed before the task's episode ended, and the log's order differed | each shutdown step costs the ticks it has under Node (`bootstrap_wiring/shutdown.rs`) |
 | `sb-devtools` | the audit of the environment variables named `SB_FAKE_CHAT`, which only a test build reads, so two of its tests failed | listed with its reason |
 
@@ -251,10 +251,9 @@ it. It is not shown to be repaired: the base of this unit was not measured again
   the port make one more AgentCore decision in 3 runs of 3, the original none in 5. Both agree at
   5 s and 16 s. Taken for timing at the tick, not proved. With the timers: for W10-CMP2.
 - A refused start: the port's log line has no JavaScript `stack`.
-- Slack: Bolt's own console lines are not printed, and `compress` is offered but not unpacked.
 - Discord and Slack: the `User-Agent` names no Node version and no operating system.
-- A `response_url` on plain `http:` (Slack sends `https`): the original refuses it behind a proxy,
-  the port does not.
+- Closed by W12-NET1: Bolt's console lines, the unpacking of `compress`, and the refusal of a
+  plain `http:` `response_url` behind a proxy.
 - The `Git fallback clone failed for ` line in the sync's strand (`expected.rs`) was not checked
   again against two runs of the original on its own.
 
