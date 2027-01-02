@@ -7,7 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use sb_js::json::{self, Value};
-use sb_replay::shadow::{PATIENCE, Running, ShadowError, Side};
+use sb_replay::shadow::{Running, ShadowError, Side};
 
 use super::world;
 
@@ -73,7 +73,7 @@ impl Fake {
             if wanted(&log) {
                 return Ok(());
             }
-            if started.elapsed() > PATIENCE || running.ended()? {
+            if started.elapsed() > running.patience() || running.ended()? {
                 return Err(ShadowError::Hung {
                     stderr: format!(
                         "waiting for {what}; calls:\n{}\nstdout: {}\nstderr: {}",

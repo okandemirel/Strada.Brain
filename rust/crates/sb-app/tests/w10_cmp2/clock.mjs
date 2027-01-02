@@ -2,7 +2,8 @@
 // (epoch ms) and runs at `SB_CLOCK_RATE` of the real rate (1, less on a loaded machine); the test
 // moves it ahead by writing
 // `<total jumped ms> <number>` to the file `SB_CLOCK_FILE`, answered in `<file>.ack` with
-// `<number> <time>`. A jump is what a machine that slept sees: every timer that is then due
+// `<number> <time>`. A third word is the milliseconds the wall clock alone is ahead: a machine
+// whose timers did not count while it slept (W12-CMP4). A jump is what a machine that slept sees: every timer that is then due
 // fires once, in the order of Node's lists, and an interval is armed again from the start of its
 // callback. The timers Node arms inside itself (`timeout` of `child_process`) are not moved.
 import fs from "node:fs";
@@ -27,9 +28,11 @@ function install() {
   const rate = Number(process.env.SB_CLOCK_RATE ?? 1);
   const since = real.now();
   let jumped = 0;
+  /** What the wall clock alone is ahead. */
+  let slept = 0;
   /** Milliseconds as the timers count them: whole ones. */
   const mono = () => Math.floor(real.performance() * rate) + jumped;
-  const now = () => start + (real.now() - since) * rate + jumped;
+  const now = () => start + (real.now() - since) * rate + jumped + slept;
 
   const Real = Date;
   Real.now = () => Math.floor(now());
@@ -257,8 +260,10 @@ function install() {
     }
     if (said === seen) return;
     seen = said;
-    const [total, number] = said.split(" ").map(Number);
-    move(total);
+    const [total, number, asleep = 0] = said.split(" ").map(Number);
+    slept = asleep;
+    // A wall clock that moves alone arms no timer anew.
+    if (total !== jumped) move(total);
     fs.writeFileSync(`${file}.tmp`, `${number} ${Math.floor(now())}`);
     fs.renameSync(`${file}.tmp`, `${file}.ack`);
   }, 10);

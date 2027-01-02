@@ -17,6 +17,15 @@ enum Way {
     Restarted,
     /// One leap of nine days.
     Far,
+    /// The wall clock alone leaps nine days, as on a machine that slept; the timers that are
+    /// left then run out (W12-CMP4).
+    Slept,
+}
+
+impl Way {
+    fn leaps(self) -> bool {
+        matches!(self, Way::Far | Way::Slept)
+    }
 }
 
 const FAR: (&str, u64) = ("nine days at once", at(9 * 24, 0));
@@ -90,8 +99,8 @@ fn seeded(
     }
     let effects = done(stage.life(|life| {
         arm(life)?;
-        if way == Way::Far {
-            return leap(life);
+        if way.leaps() {
+            return leap(life, way);
         }
         if times.is_empty() {
             life.after(100_000)?;
@@ -111,7 +120,21 @@ fn seeded(
     stage.finish(effects)
 }
 
-fn leap(life: &mut Life<'_, '_, '_>) -> Result<(), ShadowError> {
+fn leap(life: &mut Life<'_, '_, '_>, way: Way) -> Result<(), ShadowError> {
+    if way == Way::Slept {
+        life.sleep_to(FAR.1)?;
+        life.step("woke nine days later")?;
+        // The timers armed before the sleep have what was left of them to run.
+        for (name, later) in [
+            ("a little later", 70_000),
+            ("six minutes later", 6 * MINUTE),
+        ] {
+            let now = life.time();
+            life.to(now + later)?;
+            life.step(name)?;
+        }
+        return Ok(());
+    }
     life.to(FAR.1)?;
     life.step(FAR.0)
 }
@@ -144,8 +167,8 @@ fn budget(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Reco
         } else {
             park(life)?;
         }
-        if way == Way::Far {
-            return leap(life);
+        if way.leaps() {
+            return leap(life, way);
         }
         for (name, time) in [
             ("before the window", at(0, 55)),
@@ -193,8 +216,8 @@ fn retry(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Record
             life.step("the sweep")?;
         } else {
             fail(life)?;
-            if way == Way::Far {
-                return leap(life);
+            if way.leaps() {
+                return leap(life, way);
             }
             let now = life.time();
             life.to(now + 20_000)?;
@@ -231,8 +254,8 @@ fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Recor
     let effects = done(stage.life(|life| {
         life.open()?;
         life.step("boot")?;
-        if way == Way::Far {
-            leap(life)?;
+        if way.leaps() {
+            leap(life, way)?;
         } else {
             life.after(70_000)?;
             life.step("before the sweep")?;
@@ -240,7 +263,7 @@ fn resume(side: Side, bench: &Bench, web: u16, plan: &Shared, way: Way) -> Recor
             life.step("the sweep")?;
         }
         // Past the wait the sweep's keep-alive set: the task runs again.
-        if way == Way::Far {
+        if way.leaps() {
             let now = life.time();
             life.to(now + 160_000)?;
         } else {
@@ -342,8 +365,8 @@ fn timers(side: Side, bench: &Bench, web: u16, _plan: &Shared, way: Way) -> Reco
                 life.say("Are you still there?", "m3", "Recorded reply.")?;
                 life.step("a message after the restart")?;
             }
-            if way == Way::Far {
-                return leap(life);
+            if way.leaps() {
+                return leap(life, way);
             }
             for (name, time) in [
                 ("age under an hour", at(0, 50)),
@@ -395,27 +418,38 @@ fn expectations(lives: &[&'static str]) -> Vec<expected::Expected> {
     all
 }
 
+mod heartbeat;
+
 type Scenario = fn(Side, &Bench, u16, &Shared, Way) -> Record;
 
 const SCENARIOS: &[(&str, Scenario, Way)] = &[
     ("timers", timers, Way::Near),
     ("timers_restarted", timers, Way::Restarted),
     ("timers_far", timers, Way::Far),
+    ("timers_slept", timers, Way::Slept),
     ("gate", gate, Way::Near),
     ("gate_restarted", gate, Way::Restarted),
     ("gate_far", gate, Way::Far),
+    ("gate_slept", gate, Way::Slept),
     ("revival", revival, Way::Near),
     ("revival_restarted", revival, Way::Restarted),
     ("revival_far", revival, Way::Far),
+    ("revival_slept", revival, Way::Slept),
     ("budget", budget, Way::Near),
     ("budget_restarted", budget, Way::Restarted),
     ("budget_far", budget, Way::Far),
+    ("budget_slept", budget, Way::Slept),
     ("retry", retry, Way::Near),
     ("retry_restarted", retry, Way::Restarted),
     ("retry_far", retry, Way::Far),
+    ("retry_slept", retry, Way::Slept),
     ("resume", resume, Way::Restarted),
     ("resume_far", resume, Way::Far),
+    ("resume_slept", resume, Way::Slept),
     ("held", held, Way::Near),
+    ("heartbeat_before", heartbeat::before, Way::Near),
+    ("heartbeat_at", heartbeat::at, Way::Near),
+    ("heartbeat_after", heartbeat::after, Way::Near),
 ];
 
 /// How far the skewed side's approval gate is from the recorded one: one step of the script.

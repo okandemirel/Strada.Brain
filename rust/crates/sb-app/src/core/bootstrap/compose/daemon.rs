@@ -137,6 +137,8 @@ async fn start_agent_core(
     for _ in 0..5 {
         yield_now().await;
     }
+    #[cfg(any(test, feature = "test-hooks"))]
+    crate::core::test_edges::core_loading();
     let config = &phase.config;
     let bus = tasks.runtime.daemon_event_bus.clone();
     let bus = bus.ok_or_else(|| AppError::new("daemon event bus missing"))?;

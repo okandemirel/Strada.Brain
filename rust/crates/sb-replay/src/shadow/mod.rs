@@ -176,6 +176,9 @@ pub struct Bench {
     databases: Option<DumpDatabase>,
     sink: Option<(Sink, Box<dyn Fn() -> Responder>)>,
     pub timeout: Duration,
+    /// How long a step of a daemon's script waits for the state it needs: [`PATIENCE`], and
+    /// more for a comparison that has to hold on a machine many times loaded.
+    pub patience: Duration,
 }
 
 /// What the process itself did.
@@ -207,6 +210,7 @@ impl Bench {
             databases: None,
             sink: None,
             timeout: Duration::from_secs(300),
+            patience: PATIENCE,
         })
     }
 
@@ -220,6 +224,7 @@ impl Bench {
             databases: None,
             sink: None,
             timeout: Duration::from_secs(300),
+            patience: PATIENCE,
         })
     }
 

@@ -3,6 +3,9 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+/// How much later than at once each side makes its reasoning loop, in milliseconds.
+pub const CORE_DELAY: &str = "SB_CMP2_CORE_DELAY_MS";
+
 fn real_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -11,6 +14,13 @@ fn real_now() -> i64 {
 
 /// Starts the clock at `SB_CLOCK_START` and moves it as the file `SB_CLOCK_FILE` says.
 pub fn follow_the_clock() {
+    // W12-CMP4: as `core-slow.mjs` delays the original's import.
+    if let Some(ms) = std::env::var(CORE_DELAY)
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+    {
+        sb_app::core::test_edges::load_core_slowly(ms);
+    }
     let (Ok(file), Ok(start)) = (
         std::env::var("SB_CLOCK_FILE"),
         std::env::var("SB_CLOCK_START"),
@@ -39,7 +49,11 @@ pub fn follow_the_clock() {
             let mut words = seen.split(' ');
             let total: u64 = words.next().and_then(|w| w.parse().ok()).expect("a jump");
             let number = words.next().expect("a number").trim();
-            let jumped = wall + total as i64;
+            // What the wall clock alone is ahead.
+            let slept: i64 = words
+                .next()
+                .map_or(0, |w| w.trim().parse().expect("a sleep"));
+            let jumped = wall + total as i64 + slept;
             sb_rt::move_clock(jumped, total);
             std::fs::write(
                 format!("{file}.tmp"),

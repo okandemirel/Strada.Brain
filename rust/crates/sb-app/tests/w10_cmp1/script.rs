@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use sb_js::JsString;
-use sb_replay::shadow::{Frame, PATIENCE, Running, ShadowError, WebSocket};
+use sb_replay::shadow::{Frame, Running, ShadowError, WebSocket};
 
 /// How long nothing has to happen for the daemon to count as at rest.
 const QUIET: Duration = Duration::from_secs(3);
@@ -130,7 +130,7 @@ impl Web {
                 }
                 at += 1;
             }
-            if started.elapsed() > PATIENCE || running.crashed() {
+            if started.elapsed() > running.patience() || running.crashed() {
                 return Err(failed(
                     &format!("waiting for {what}; frames: {:?}", self.frames),
                     running,

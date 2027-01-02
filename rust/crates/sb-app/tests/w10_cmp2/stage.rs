@@ -169,6 +169,7 @@ impl<'a> Stage<'a> {
                 started: Instant::now(),
                 slow,
                 jumped: 0,
+                slept: 0,
                 asked: 0,
                 said: 0,
                 sent: 0,
@@ -206,6 +207,8 @@ pub struct Life<'s, 'r, 'a> {
     /// How many times slower than the machine's the moved clock of this life runs.
     slow: f64,
     jumped: u64,
+    /// What the wall clock alone is ahead of the timers.
+    slept: u64,
     asked: u64,
     /// How much of the output, the requests and the frames earlier steps took.
     said: usize,
@@ -217,7 +220,7 @@ impl Life<'_, '_, '_> {
     /// The virtual time now.
     pub fn time(&self) -> u64 {
         let run = self.started.elapsed().as_secs_f64() / self.slow;
-        self.start + self.jumped + (run * 1000.0) as u64
+        self.start + self.jumped + self.slept + (run * 1000.0) as u64
     }
 
     pub fn open(&mut self) -> Result<(), ShadowError> {
@@ -235,9 +238,27 @@ impl Life<'_, '_, '_> {
             "the clock only goes forward: {target} <= {now}"
         );
         self.jumped += target - now;
+        self.tell()
+    }
+
+    /// Moves the wall clock alone to `target`, as a machine whose timers stood still while it
+    /// slept, and waits until the daemon is at rest.
+    pub fn sleep_to(&mut self, target: u64) -> Result<(), ShadowError> {
+        let now = self.time();
+        assert!(
+            target > now,
+            "the clock only goes forward: {target} <= {now}"
+        );
+        self.slept += target - now;
+        self.tell()
+    }
+
+    /// Writes where the clock stands, and waits for the daemon's answer and its rest.
+    fn tell(&mut self) -> Result<(), ShadowError> {
         self.asked += 1;
         let temporary = self.file.with_extension("tmp");
-        std::fs::write(&temporary, format!("{} {}", self.jumped, self.asked))?;
+        let said = format!("{} {} {}", self.jumped, self.asked, self.slept);
+        std::fs::write(&temporary, said)?;
         std::fs::rename(&temporary, &self.file)?;
         let ack = self.file.with_extension("ack");
         let wanted = format!("{} ", self.asked);

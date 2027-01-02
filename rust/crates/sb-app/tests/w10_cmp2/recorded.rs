@@ -10,10 +10,19 @@ use sb_js::json::{self, Value};
 use super::stage::Steps;
 
 fn file(scenario: &str) -> PathBuf {
+    // A recording run of `record.mjs` names its file.
+    if let Some(out) = std::env::var_os("SB_CMP2_OUT") {
+        return PathBuf::from(out);
+    }
+    let unit = match scenario.contains("_slept") || scenario.starts_with("heartbeat") {
+        true => "W12-CMP4",
+        false => "W10-CMP2",
+    };
     PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../fixtures/sb-app/W10-CMP2"
+        "/../../fixtures/sb-app"
     ))
+    .join(unit)
     .join(format!("{scenario}.json"))
 }
 

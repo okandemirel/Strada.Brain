@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 
 use sb_channels::channels::hub::hub_channel::HubMember;
 use sb_retrieval::vault::framework_vault_targets::FrameworkVaultTarget;
@@ -22,6 +23,21 @@ struct Edges {
 
 thread_local! {
     static EDGES: RefCell<Edges> = RefCell::default();
+}
+
+/// How long making the reasoning loop takes, as the original's imports there do.
+static CORE_LOADING_MS: AtomicU64 = AtomicU64::new(0);
+
+/// The reasoning loop is made `ms` later from now on (W12-CMP4).
+pub fn load_core_slowly(ms: u64) {
+    CORE_LOADING_MS.store(ms, SeqCst);
+}
+
+pub(crate) fn core_loading() {
+    let ms = CORE_LOADING_MS.load(SeqCst);
+    if ms > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
 }
 
 /// `initializeChannel` hands out what `channel` builds from now on.

@@ -107,6 +107,11 @@ impl Running<'_> {
         }
     }
 
+    /// How long a step of this run waits for its state.
+    pub fn patience(&self) -> Duration {
+        self.bench.patience
+    }
+
     /// The process ended by itself.
     pub fn ended(&mut self) -> io::Result<bool> {
         Ok(self.child.try_wait()?.is_some())
@@ -131,7 +136,7 @@ impl Running<'_> {
                 return Ok(());
             }
             let ended = self.ended()?;
-            if ended || self.crashed() || started.elapsed() > PATIENCE {
+            if ended || self.crashed() || started.elapsed() > self.patience() {
                 // Once more: the last words may have come with the end.
                 std::thread::sleep(Duration::from_millis(50));
                 if state(self) {
