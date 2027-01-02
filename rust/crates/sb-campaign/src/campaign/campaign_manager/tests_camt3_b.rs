@@ -7,8 +7,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use sb_acceptance::campaign::model::{
-    AttemptEvidence, Campaign, CampaignMilestone, CampaignState, DeliveryState, GateBudgets,
-    MilestoneSpec, MilestoneStatus, PlaceholderArt, TestRunSource, VisualEvidence,
+    Campaign, CampaignMilestone, CampaignState, DeliveryState, GateBudgets, MilestoneSpec,
+    MilestoneStatus, PlaceholderArt, TestRunSource, VisualEvidence,
 };
 use sb_contracts::channels::channel_messages_interface::{
     Attachment, AttachmentType, IncomingMessage,
@@ -254,12 +254,11 @@ fn milestone_literal(
             ..MilestoneSpec::default()
         },
         status,
-        evidence: AttemptEvidence::default(),
         budgets: GateBudgets {
             attempts,
             ..GateBudgets::default()
         },
-        stored: Default::default(),
+        ..super::tests_support::blank_milestone()
     }
 }
 
@@ -1697,9 +1696,7 @@ fn a_restart_while_planning_resumes_the_persisted_ladder() {
                     ..MilestoneSpec::default()
                 },
                 status: MilestoneStatus::Pending,
-                evidence: AttemptEvidence::default(),
-                budgets: GateBudgets::default(),
-                stored: Default::default(),
+                ..super::tests_support::blank_milestone()
             })
             .collect();
         h.save(&saved.into());

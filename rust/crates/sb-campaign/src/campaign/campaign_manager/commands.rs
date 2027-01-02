@@ -1,5 +1,6 @@
 //! The chat commands: intake, amendment, the approval gate, revive, cancel and waiver.
 
+use super::gdd_notes;
 use sb_acceptance::campaign::campaign_storage::Requester;
 use sb_acceptance::campaign::model::{CampaignState, MilestoneStatus, StartedFrom};
 use sb_acceptance::campaign::scope_report::{WaiverRequest, apply_waiver, row_ref};
@@ -302,11 +303,7 @@ impl CampaignManager {
                         .map_or_else(String::new, |p| format!(", kept as `{p}`"));
                     let others = others.unwrap_or_default();
                     let line = joined(&[
-                        joined(&[
-                            "GDD received (".into(),
-                            source_name.clone(),
-                            format!("){kept} — but the message did not plainly ask to build it, so I am asking first.").into(),
-                        ]),
+                        gdd_notes::asking_first(&source_name, &kept),
                         also_offered("attached", &others),
                         format!(" {CONFIRM_GATE_REPLY}").into(),
                     ]);
@@ -314,15 +311,8 @@ impl CampaignManager {
                     return Ok(true);
                 }
                 let campaign = self.start_from_gdd(&ctx, &gdd_text, gdd_path.as_deref())?;
-                self.tell(
-                    &campaign,
-                    joined(&[
-                        "GDD received (".into(),
-                        source_name.clone(),
-                        ") — planning the milestone ladder, then the build starts.".into(),
-                    ]),
-                )
-                .await;
+                self.tell(&campaign, gdd_notes::planning(&source_name))
+                    .await;
             }
             CampaignIntent::GddFromDocs { path } => {
                 let named = match &path {
@@ -402,19 +392,8 @@ impl CampaignManager {
                 source_name,
                 reason,
             } => {
-                self.tell_chat(
-                    chat_id,
-                    joined(&[
-                        "I received `".into(),
-                        source_name,
-                        format!(
-                            "`, but {reason}. I am not starting a build from it, \
-nor from another design in its place — paste the design into the message, or send it as a TXT file or a PDF with selectable text."
-                        )
-                        .into(),
-                    ]),
-                )
-                .await;
+                self.tell_chat(chat_id, gdd_notes::unread(source_name, &reason))
+                    .await;
             }
         }
         Ok(true)

@@ -223,12 +223,11 @@ fn campaign_of(h: &H, id: &str, milestones: &[&str]) -> CampaignCell {
                     ..MilestoneSpec::default()
                 },
                 status: MilestoneStatus::Running,
-                evidence: Default::default(),
                 budgets: GateBudgets {
                     attempts: 1.0,
                     ..GateBudgets::default()
                 },
-                stored: Default::default(),
+                ..super::tests_support::blank_milestone()
             })
             .collect(),
         current_milestone: 0.0,

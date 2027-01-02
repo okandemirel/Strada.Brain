@@ -23,7 +23,7 @@ use sb_contracts::channels::channel_messages_interface::{
 use sb_contracts::tasks::types::{Task, TaskCancelReason, TaskStatus};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_log::logger::capture::{self, CapturedLine};
+use sb_log::logger::capture;
 use sb_providers::agents::providers::provider_health::{
     PartialHealthConfig, ProviderHealthRegistry,
 };
@@ -43,7 +43,6 @@ use crate::Error;
 use crate::campaign::campaign_planner::{
     CoverageGaps, CoverageIdentityOptions, CoverageMilestone, CoverageResolutionOptions,
 };
-use crate::re::{Rx, js_regex};
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value
@@ -913,68 +912,9 @@ impl AcceptanceAuthorLike for Author {
     }
 }
 
-/// Times as offsets from the start, and what only a clock face shows left out.
-fn masked(value: &Value, base: f64, root: &str) -> Value {
-    let near = |n: f64| (n - base).abs() < 1e10;
-    match value {
-        Value::Number(n) if near(*n) => {
-            format!("@{}", sb_js::number::number_to_string(n - base)).into()
-        }
-        Value::String(s) => mask_text(&s.to_string_lossy().replace(root, "<root>"), base).into(),
-        Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
-        Value::Object(all) => Value::Object(
-            all.iter()
-                .map(|(k, v)| {
-                    let key = k.to_string_lossy();
-                    let v = if key == "documentSha256" {
-                        "<sha>".into()
-                    } else {
-                        masked(v, base, root)
-                    };
-                    (key, v)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
-
-js_regex!(CLOCK, r"\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?", "g");
-js_regex!(ISO, r"\d{4}-\d\d-\d\dT[\d:.]+Z", "g");
-js_regex!(DELIVERY, r"(:delivery:\d+:)[0-9a-f]{64}", "g");
-js_regex!(DAY, r", \d{4}-\d\d-\d\d\)", "g");
-
-fn mask_text(text: &str, base: f64) -> String {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let units = DELIVERY.sub(&units, "$1<sha>").unwrap();
-    let units = CLOCK.sub(&units, "<clock>").unwrap();
-    let units = ISO.sub(&units, "<iso>").unwrap();
-    let out = String::from_utf16_lossy(&DAY.sub(&units, ", <day>)").unwrap());
-    // Thirteen-digit times near the start.
-    let chars: Vec<char> = out.chars().collect();
-    let mut result = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i].is_ascii_digit() {
-            let mut j = i;
-            while j < chars.len() && chars[j].is_ascii_digit() {
-                j += 1;
-            }
-            let digits: String = chars[i..j].iter().collect();
-            match digits.parse::<f64>() {
-                Ok(n) if sb_js::len16(&digits) == 13 && (n - base).abs() < 1e10 => {
-                    result.push_str(&format!("@{}", sb_js::number::number_to_string(n - base)));
-                }
-                _ => result.push_str(&digits),
-            }
-            i = j;
-        } else {
-            result.push(chars[i]);
-            i += 1;
-        }
-    }
-    result
-}
+#[path = "tests_manager_mask.rs"]
+mod mask;
+use mask::masked;
 
 /// The recorder's `random`.
 pub(super) fn mulberry32(state: &Cell<u32>) -> f64 {
@@ -1054,7 +994,7 @@ async fn play(scenario: Value, whole: bool) -> Value {
         CampaignCell::new(manager.storage.get(id).unwrap().unwrap())
     };
     let mut steps = Vec::new();
-    let logs = std::env::var_os(LOG_RUN).is_some();
+    let logs = std::env::var_os(w12_logs::LOG_RUN).is_some();
     for step in get(&scenario, "steps").and_then(Value::as_array).unwrap() {
         world.log.borrow_mut().clear();
         if logs {
@@ -1279,7 +1219,7 @@ async fn play(scenario: Value, whole: bool) -> Value {
             now.insert("packages", Value::Array(run.side.packages()));
         }
         if logs && let Value::Object(now) = &mut now {
-            now.insert("logs", captured(capture::take()));
+            now.insert("logs", w12_logs::captured(capture::take()));
         }
         let now = held_out::revisions_masked(&world, now);
         steps.push(masked(&now, base, &run.root.path().to_string()));
@@ -1448,87 +1388,5 @@ mod w12_damaged_manager;
 #[path = "tests_ported.rs"]
 mod ported;
 
-/// Set in the process that compares the log lines: a process has one logger, so they are
-/// compared in one of their own.
-const LOG_RUN: &str = "SB_CAMPAIGN_MANAGER_LOGS";
-
-fn captured(lines: Vec<CapturedLine>) -> Value {
-    Value::Array(
-        lines
-            .into_iter()
-            .map(|line| {
-                Value::Array(vec![
-                    line.level.into(),
-                    line.message.as_str().into(),
-                    Value::Object(line.meta),
-                ])
-            })
-            .collect(),
-    )
-}
-
-/// The lines without what the two runs cannot share. The virtual clock starts on the day the
-/// test runs, so the day of a masked time differs. And a `restart` step ends the recorder's
-/// timers with the old manager, which this one cannot: the old manager's revival finds its
-/// store closed and says so.
-fn comparable(lines: &Value) -> String {
-    let orphaned = |line: &Value| {
-        sb_js::json::stringify(line)
-            .unwrap()
-            .contains(r#""Campaign self-revival failed",{"id":"#)
-            && sb_js::json::stringify(line)
-                .unwrap()
-                .contains("The database connection is not open")
-    };
-    let kept = lines.as_array().unwrap().iter().filter(|l| !orphaned(l));
-    let text = sb_js::json::stringify(&Value::Array(kept.cloned().collect())).unwrap();
-    let units: Vec<u16> = text.encode_utf16().collect();
-    String::from_utf16_lossy(&MASKED_DAY.sub(&units, "<day>T<clock>").unwrap())
-}
-
-js_regex!(MASKED_DAY, r"\d{4}-\d\d-\d\dT<clock>", "g");
-
-#[test]
-fn the_manager_logs_what_the_original_logs() {
-    let Ok(log) = std::env::var(LOG_RUN) else {
-        let dir = TempDir::new().unwrap();
-        let name =
-            "campaign::campaign_manager::tests_manager::the_manager_logs_what_the_original_logs";
-        let ran = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", name, "--nocapture"])
-            .env(LOG_RUN, format!("{}/manager.log", dir.path()))
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&ran.stdout);
-        assert!(
-            ran.status.success() && said.contains("1 passed"),
-            "{said}{}",
-            String::from_utf8_lossy(&ran.stderr)
-        );
-        return;
-    };
-    sb_log::logger::create_logger_with_console("info", &log, Box::new(std::io::sink())).unwrap();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/sb-campaign/W9-CAM2/manager.json");
-    let mut differing = Vec::new();
-    for case in sb_replay::load(&path).unwrap() {
-        let recorded = case.input.get("logs").and_then(Value::as_array).unwrap();
-        let steps = sb_rt::run(play(case.input.clone(), false)).unwrap();
-        for (i, (step, recorded)) in steps.as_array().unwrap().iter().zip(recorded).enumerate() {
-            let actual = comparable(step.get("logs").unwrap());
-            let recorded = comparable(recorded);
-            if actual != recorded {
-                differing.push(format!(
-                    "{} step {i}\n  ts   {recorded}\n  rust {actual}",
-                    case.name
-                ));
-            }
-        }
-    }
-    assert!(
-        differing.is_empty(),
-        "{} steps log differently:\n{}",
-        differing.len(),
-        differing[..differing.len().min(8)].join("\n")
-    );
-}
+#[path = "tests_w12_manager_logs.rs"]
+mod w12_logs;

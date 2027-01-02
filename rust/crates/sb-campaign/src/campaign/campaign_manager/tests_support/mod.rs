@@ -376,3 +376,14 @@ pub(crate) fn write_run_record(root: &str, said: &Object, run_id: Option<&str>) 
         sb_js::json::stringify(&Value::Object(record)).unwrap(),
     );
 }
+
+/// The parts of a milestone literal that a case does not name.
+pub(super) fn blank_milestone() -> sb_acceptance::campaign::model::CampaignMilestone {
+    sb_acceptance::campaign::model::CampaignMilestone {
+        spec: Default::default(),
+        status: sb_acceptance::campaign::model::MilestoneStatus::Pending,
+        evidence: Default::default(),
+        budgets: Default::default(),
+        stored: Default::default(),
+    }
+}

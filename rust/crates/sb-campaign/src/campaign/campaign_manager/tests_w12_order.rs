@@ -115,14 +115,14 @@ impl Gates {
 
 /// Until the state is reached: nothing is taken to have happened after a time alone.
 async fn until(what: &str, reached: impl Fn() -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
-    while !reached() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "never reached: {what}"
-        );
+    // Two minutes of looks at least, however slow the machine.
+    for _ in 0..24_000 {
+        if reached() {
+            return;
+        }
         sb_rt::sleep(5.0).await;
     }
+    panic!("never reached: {what}");
 }
 
 fn git(project: &str, args: &[&str]) {

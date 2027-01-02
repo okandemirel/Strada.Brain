@@ -13,6 +13,7 @@ pub mod coverage;
 pub mod delivery;
 mod evidence_gates;
 mod fingerprint;
+mod gdd_notes;
 pub mod gdd_repository;
 mod git_run;
 pub mod intake_gate;
