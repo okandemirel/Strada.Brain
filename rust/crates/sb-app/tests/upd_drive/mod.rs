@@ -166,9 +166,11 @@ fn mask(text: &str, root: &str, t0: f64) -> String {
 
 /// `mask`, its times rounded to `unit` milliseconds.
 pub fn mask_in(text: &str, root: &str, t0: f64, unit: f64) -> String {
-    // The folder as JSON text escapes it, then as it is; on Unix these are one.
+    // The folder as JSON text escapes it, twice over and once, then as it is; on Unix these are one.
+    let once = root.replace('\\', r"\\");
     let text = text
-        .replace(&root.replace('\\', r"\\"), "$S")
+        .replace(&once.replace('\\', r"\\"), "$S")
+        .replace(&once, "$S")
         .replace(root, "$S");
     let text = mask_field(&text, "startTime", "S", false);
     let text = mask_times(&text, t0, unit);

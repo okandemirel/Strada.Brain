@@ -851,7 +851,7 @@ fn ground(input: &Value, world: Rc<World>) -> Ground {
     let setup = input.get("setup").unwrap();
     let root = TempDir::new().unwrap();
     let real = root.path();
-    let project = format!("{real}/project");
+    let project = sb_js::path::join(&[&real, "project"]);
     std::fs::create_dir_all(&project).unwrap();
     for file in get(setup, "files")
         .and_then(Value::as_array)

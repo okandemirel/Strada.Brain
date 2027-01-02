@@ -1164,7 +1164,7 @@ async fn play(scenario: Value) -> Value {
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    let project = format!("{root}/project");
+    let project = sb_js::path::join(&[&root, "project"]);
     std::fs::create_dir_all(&project).unwrap();
     if let Some(files) = get(&scenario, "files").and_then(Value::as_object) {
         for (path, spec) in files.iter() {

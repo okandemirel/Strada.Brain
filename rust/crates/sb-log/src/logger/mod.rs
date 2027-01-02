@@ -22,6 +22,9 @@ use crate::patient::Patient;
 use crate::runtime_paths::{self, RuntimePathOptions};
 pub use meta::{ErrorValue, Meta, MetaValue, date_value, error_value};
 
+/// `os.EOL`, which both of winston's transports end a line with.
+const EOL: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+
 const MAX_LOG_ENTRIES: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -242,9 +245,9 @@ impl Logger {
         let line = format::file_line(&info)?;
         let _ = sinks
             .console
-            .write_all(format!("{console}\n").as_bytes())
+            .write_all(format!("{console}{EOL}").as_bytes())
             .and_then(|()| sinks.console.flush());
-        let fatal = sinks.file.write(&format!("{line}\n"));
+        let fatal = sinks.file.write(&format!("{line}{EOL}"));
 
         let entry = record::ring_entry(info, level, timestamp, logged_at)?;
         sinks.ring.push_back(entry);

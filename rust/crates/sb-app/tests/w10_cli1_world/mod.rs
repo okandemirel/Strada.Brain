@@ -121,6 +121,7 @@ impl Home {
             let content = named(content, &self.credential, "<credential>");
             let content = named(&content, &self.repository, "<repository>");
             let content = named(&content, &self.home, "<home>");
+            let content = below_with_slashes(&content, "<repository>");
             return below_with_slashes(&content, "<home>")
                 .replace(&format!("127.0.0.1:{}", self.port), "127.0.0.1:<port>");
         }

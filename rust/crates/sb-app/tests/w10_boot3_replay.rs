@@ -386,7 +386,9 @@ fn replays(fixture: &str) {
             match measured {
                 Ok(measured) => {
                     let json = sb_js::json::stringify(&evidence(&measured)).unwrap();
-                    let masked = json.replace(&in_json, "$ROOT");
+                    // A receipt is JSON text held in JSON text, which escapes the folder once more.
+                    let twice = in_json.replace('\\', r"\\");
+                    let masked = json.replace(&twice, "$ROOT").replace(&in_json, "$ROOT");
                     Outcome::ok(sb_js::json::parse(&masked).unwrap())
                 }
                 Err(error) => Outcome::error(error.name, error.message),

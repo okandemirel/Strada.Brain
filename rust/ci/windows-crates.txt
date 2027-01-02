@@ -4,6 +4,7 @@ sb-campaign
 sb-daemon
 sb-devtools
 sb-engine
+sb-log
 sb-orchestrate
 sb-tasks
 sb-turn

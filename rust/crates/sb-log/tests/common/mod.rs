@@ -91,7 +91,7 @@ pub fn fixture(unit: &str, name: &str) -> PathBuf {
 
 /// The cases of a packed fixture, unpacked.
 pub fn packed_cases(name: &str) -> Vec<Case> {
-    let mut cases = sb_replay::load(&fixture("sb-log", name)).unwrap();
+    let mut cases = sb_replay::load_here(&fixture("sb-log", name)).unwrap();
     for case in &mut cases {
         case.input = unpack(&case.input);
         if let Outcome::Ok(value) = &case.expect {

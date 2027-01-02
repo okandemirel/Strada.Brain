@@ -32,7 +32,11 @@ export const installOf = (layout: string) =>
 
 function mask(text: string, root: string): string {
   const rel = (at: number) => `T${Math.round((at - NOW) / 1000)}`;
+  // The folder as JSON text escapes it, once and twice over.
+  const inJson = (value: string) => JSON.stringify(value).slice(1, -1);
   return text
+    .split(inJson(inJson(root))).join("$S")
+    .split(inJson(root)).join("$S")
     .split(root).join("$S")
     .replace(/"startTime":\s*[\d.]+/g, '"startTime":"S"')
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, (iso) => rel(Date.parse(iso)))

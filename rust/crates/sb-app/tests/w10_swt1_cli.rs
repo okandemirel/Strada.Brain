@@ -94,6 +94,9 @@ fn said(output: Output) -> (i32, String, String) {
 }
 
 /// The version is whatever `package.json` holds, `0.0.0` where that is nothing.
+const NO_RESTART: &str = "Runtime detection is not supported on Windows. Process management \
+                          commands (kill, restart, status) are unavailable.";
+
 #[test]
 fn the_version_is_printed_as_package_json_has_it() {
     let folder = TempDir::new().unwrap();
@@ -202,15 +205,17 @@ fn a_launch_that_would_use_the_removed_teams_channel_is_refused() {
         ] {
             let mut command = home.command(&install, Some("rust"), args);
             command.env("STRADA_SOURCE_CHECKOUT", "true");
-            assert_eq!(
-                said(command.output().unwrap()),
+            let wanted = if cfg!(windows) && args.first() == Some(&"restart") {
+                // `restart` ends at its warning there, before any channel is looked at.
+                (0, String::new(), format!("{NO_RESTART}\n"))
+            } else {
                 (
                     1,
                     String::new(),
-                    format!("{refusal} Supported: web, telegram, discord, cli, slack\n")
-                ),
-                "{value} {args:?}"
-            );
+                    format!("{refusal} Supported: web, telegram, discord, cli, slack\n"),
+                )
+            };
+            assert_eq!(said(command.output().unwrap()), wanted, "{value} {args:?}");
         }
     }
 }

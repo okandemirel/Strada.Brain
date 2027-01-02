@@ -200,7 +200,7 @@ impl H {
     fn new() -> Self {
         let temp = TempDir::new().unwrap();
         let dir = temp.path().to_string();
-        let project_root = format!("{dir}/project");
+        let project_root = sb_js::path::join(&[&dir, "project"]);
         write(
             format!("{project_root}/docs/Game_GDD.md"),
             "# Test GDD\n\nUnlock table: ...",

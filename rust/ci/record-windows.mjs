@@ -39,6 +39,9 @@ const RECORDERS = [
   ["sb-app/W10-BOOT3", "heldout.ts", "heldout"],
   // A `.env` laid over an environment.
   ["sb-app/W10-ENV1", "heldout.ts", "heldout"],
+  ["sb-app/W10-ENV1", "record.ts", "env"],
+  // Log lines end as the system's do, and the rotation counts their bytes.
+  ["sb-log", "record-logger.ts", "logger"],
   // The root commands as processes.
   ["sb-app/W10-SWT1", "record.ts", "root"],
   ["sb-app/W10-SET1", "record-doctor.ts", "doctor"],

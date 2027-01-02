@@ -120,7 +120,8 @@ function content(): string {
 const web: File[] = [{ p: "web/index.html", text: "Build/" }, { p: "web/Build/a.data", size: 4096 }];
 materialize(join(base, "built"), web);
 const out = join(base, "built");
-const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(inJson(out)).join("$ROOT"));
+// A receipt is JSON text held in JSON text, which escapes the folder once more.
+const masked = (value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(inJson(inJson(out))).join("$ROOT").split(inJson(out)).join("$ROOT"));
 
 // The guardian's compile rung is a literal inside the stage: its text is cut out and run.
 const source = readFileSync(join(import.meta.dirname, "../../../../src/core/bootstrap-stages/stage-runtime.ts"), "utf8");
