@@ -31,3 +31,29 @@ Test files are under `rust/crates/`. Each new test was seen to fail with the gua
 - The recovery cases do not spy on the delegation phase; they read the metric row and the run.
 - `W8-DEL1/world.ts` gained two things for the new recorder: an exported `seam` and an answer
   that does not hear its abort (`deaf`). Its own recordings are unchanged.
+
+## Independent check
+
+Compared with the original on inputs the unit's recorders did not draw; no difference in product code.
+All of it agreed, so it is not committed:
+
+- Consensus: 254 scenarios of the real `ProviderManager` over a local sink (drawn chains, keys, strictness,
+  refusals, empty answers, stalls, old failures, time between checks): reviewer, verdict, reason, usage,
+  every request, and each seat's health.
+- Picks, slices, deadlines: 3,308 cases with records, facts, a price ceiling, seats that are down, two
+  rounds, unknown and later dependencies, caps of 0, above 1 and NaN, infinite and negative budgets,
+  odd slot counts, deadlines and questions that end together.
+- Delegation: 260 runs with a cancel or a shutdown at drawn seams and times, several calls at once.
+
+A recorder whose stand-in clock orders timers by arming alone differs from both Node and the port when
+two timers of different delays end in the same millisecond; the clock has to keep Node's lists.
+
+Repaired, tests only:
+
+- `ported_consensus_seats.rs`: pins the original's own values again: four requests for a 503 and one for a
+  401, the chain's stamp `anthropic` (was compared by seat), the reviewer named `OpenAI`.
+- `ported_recovery_delegation.rs`: a run that throws fails the case, as in the original.
+- `w12_eng1_deploy_stopped.rs`: the heartbeat is started and stopped first and has the deploy trigger set,
+  as in the original.
+- `ported_funnel_callers.rs`: the scan stopped at a `#[cfg(test)] mod x;` line and missed calls after it;
+  `a_call_after_a_test_module_kept_in_its_own_file_is_still_seen` holds it. It also failed clippy.
