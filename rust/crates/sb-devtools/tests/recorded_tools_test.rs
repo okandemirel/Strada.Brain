@@ -70,29 +70,7 @@ fn hold_port(port: u16) {
 #[test]
 fn the_boot_smoke_gives_the_original_verdicts() {
     let recorded = recorded();
-    #[cfg_attr(unix, allow(unused_mut))]
-    let mut list = cases(&recorded, "boot");
-    // These end a daemon by a Unix signal, or start a `/bin/sh` script or another file that
-    // only a mode bit makes a program, or print mode bits: left out of the Windows list.
-    #[cfg(windows)]
-    list.retain(|case| {
-        ![
-            "healthy",
-            "default-entry",
-            "bare-health",
-            "odd-health",
-            "home-kept",
-            "entry-is-a-directory",
-            "entry-without-extension",
-            "kill-early",
-            "cpu-limit-signal",
-            "dies-of-signal",
-            "bad-exit",
-            "ignores-sigterm",
-            "what-the-child-is-given",
-        ]
-        .contains(&text(case, "name").as_str())
-    });
+    let list = cases(&recorded, "boot");
     each(&list, |case| {
         let world = World::new(&recorded, case.get("world"));
         let port = case.get("port").and_then(Value::as_number).unwrap();
@@ -163,21 +141,7 @@ fn report(world: &World) -> Option<String> {
 #[test]
 fn the_acceptance_matrix_gives_the_original_verdicts() {
     let recorded = recorded();
-    #[cfg_attr(unix, allow(unused_mut))]
-    let mut list = cases(&recorded, "acceptance");
-    // Every other case runs the world's `npm` or `scripts/backup.sh`, both `/bin/sh` scripts:
-    // Windows keeps the cases that end before either.
-    #[cfg(windows)]
-    list.retain(|case| {
-        [
-            "bad-flag",
-            "no-dist",
-            "nothing-selected",
-            "temporary-folder-by-TMP",
-            "no-temporary-folder",
-        ]
-        .contains(&text(case, "name").as_str())
-    });
+    let list = cases(&recorded, "acceptance");
     each(&list, |case| {
         let world = World::new(&recorded, case.get("world"));
         let ran = world.tool(

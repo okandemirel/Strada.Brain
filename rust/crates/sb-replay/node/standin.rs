@@ -53,6 +53,8 @@ fn main() {
         .arg(script)
         .args(std::env::args_os().skip(1))
         .env("PATH", path)
+        // A GNU `tar` reads `C:` as the name of another machine.
+        .env("TAR_OPTIONS", "--force-local")
         .spawn()
         .expect("sh");
     // SAFETY: both handles are open.

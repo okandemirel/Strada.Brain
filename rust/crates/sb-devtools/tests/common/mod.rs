@@ -21,7 +21,30 @@ pub fn repository() -> PathBuf {
 pub fn recorded() -> Value {
     let path = std::env::var_os("SB_DEVTOOLS_FIXTURE")
         .map_or_else(|| fixtures().join("cases.json"), PathBuf::from);
-    parse(&sb_replay::read_to_string(path).unwrap()).unwrap()
+    let mut recorded = parse(&sb_replay::read_to_string(&path).unwrap()).unwrap();
+    let windows = path.with_file_name("cases.windows.json");
+    if cfg!(windows) && sb_replay::exists(&windows) {
+        let there = parse(&sb_replay::read_to_string(windows).unwrap()).unwrap();
+        lay_over(&mut recorded, &there);
+    }
+    recorded
+}
+
+/// Puts each case of `there` in the place of the one of its kind and name.
+fn lay_over(recorded: &mut Value, there: &Value) {
+    let mut list = recorded
+        .get("cases")
+        .and_then(Value::as_array)
+        .unwrap()
+        .to_vec();
+    for case in there.get("cases").and_then(Value::as_array).unwrap() {
+        let key = |c: &Value| (text(c, "kind"), text(c, "name"));
+        let at = list.iter().position(|c| key(c) == key(case)).unwrap();
+        list[at] = case.clone();
+    }
+    let mut out = recorded.as_object().unwrap().clone();
+    out.insert("cases", Value::Array(list));
+    *recorded = Value::Object(out);
 }
 
 pub fn cases<'a>(recorded: &'a Value, kind: &str) -> Vec<&'a Value> {
@@ -112,19 +135,27 @@ impl World {
         for dir in ["tmp", "home"] {
             std::fs::create_dir(root.join(dir)).unwrap();
         }
+        // `backup.sh` is run by `bash`, which Windows finds in the world alone.
+        if cfg!(windows) {
+            std::fs::create_dir_all(root.join("bin")).unwrap();
+            sb_replay::stand_in(&root.join("bin"), "bash", "exec /usr/bin/bash \"$@\"\n").unwrap();
+        }
         let mode = recipe.map(|r| text(r, "mode")).filter(|m| !m.is_empty());
         for (rel, source) in pairs(recorded.get("base")) {
             let body =
                 worlds_file(&source).replacen("__MODE__", mode.as_deref().unwrap_or("ok"), 1);
             put(root, &rel, &body);
             if rel.starts_with("bin/") {
-                executable(&root.join(&rel));
+                program(root, &rel);
             }
         }
         for (rel, body) in pairs(recipe.and_then(|r| r.get("files"))) {
             match body.strip_prefix('@') {
                 Some(name) => put(root, &rel, &worlds_file(name)),
                 None => put(root, &rel, &body),
+            }
+            if rel.starts_with("bin/") {
+                program(root, &rel);
             }
         }
         if let Some(remove) = recipe.and_then(|r| r.get("remove")) {
@@ -158,11 +189,7 @@ impl World {
             .env_clear()
             // Without it Windows opens no socket; libuv hands it on. Unset elsewhere.
             .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
-            .env(
-                "PATH",
-                std::env::join_paths([&format!("{root}/bin"), &node_folder(), "/usr/bin", "/bin"])
-                    .unwrap(),
-            )
+            .env("PATH", search_path(root))
             .env("HOME", format!("{root}/home"))
             .env("TMPDIR", format!("{root}/tmp"))
             // Node asks `TEMP` for the temporary folder on Windows.
@@ -297,6 +324,34 @@ pub struct Ran {
     pub code: Option<f64>,
     pub out: String,
     pub err: String,
+}
+
+/// A program of the world: a mode bit, and on Windows a stand-in `.exe` that runs the script.
+fn program(root: &Path, rel: &str) {
+    let file = root.join(rel);
+    if !cfg!(windows) {
+        return executable(&file);
+    }
+    let body = std::fs::read_to_string(&file).unwrap();
+    let body = body.strip_prefix("#!/bin/sh\n").unwrap_or(&body);
+    let name = file.file_name().unwrap().to_str().unwrap();
+    sb_replay::stand_in(file.parent().unwrap(), name, body).unwrap();
+}
+
+/// The world's programs first, then what `/usr/bin` and `/bin` hold: the system's own on Windows,
+/// where a script of the world finds Git's tools through its launcher.
+fn search_path(root: &str) -> std::ffi::OsString {
+    let mut dirs = vec![
+        PathBuf::from(format!("{root}/bin")),
+        PathBuf::from(node_folder()),
+    ];
+    if cfg!(windows) {
+        let system = std::env::var_os("SystemRoot").unwrap_or_default();
+        dirs.push(Path::new(&system).join("System32"));
+    } else {
+        dirs.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+    }
+    std::env::join_paths(dirs).unwrap()
 }
 
 pub fn executable(path: &Path) {

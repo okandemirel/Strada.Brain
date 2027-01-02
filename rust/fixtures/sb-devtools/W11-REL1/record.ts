@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../../..");
@@ -35,17 +36,37 @@ function put(root: string, rel: string, text: string) {
   writeFileSync(path.join(root, rel), text);
 }
 
+/** A program of the world: a mode bit, and on Windows a stand-in `.exe` that runs the script. */
+function program(root: string, rel: string) {
+  if (process.platform !== "win32") return chmodSync(path.join(root, rel), 0o755);
+  const body = readFileSync(path.join(root, rel), "utf8").replace(/^#!\/bin\/sh\n/, "");
+  standIn(path.join(root, path.dirname(rel)), path.basename(rel), body);
+}
+
+/** The world's programs first, then what `/usr/bin` and `/bin` hold: Git's tools on Windows. */
+function searchPath(root: string): string {
+  const node = path.dirname(process.execPath);
+  if (process.platform !== "win32") return `${root}/bin:${node}:/usr/bin:/bin`;
+  return [path.join(root, "bin"), node, path.join(process.env["SystemRoot"] ?? "", "System32")].join(";");
+}
+
 function makeWorld(recipe: Recipe): string {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rel1-")));
   put(root, "package.json", PACKAGE);
   put(root, "dist/channels/web/static/index.html", "<html></html>\n");
   for (const dir of ["tmp", "home"]) mkdirSync(path.join(root, dir));
+  // `backup.sh` is run by `bash`, which Windows finds in the world alone.
+  if (process.platform === "win32") {
+    mkdirSync(path.join(root, "bin"), { recursive: true });
+    standIn(path.join(root, "bin"), "bash", 'exec /usr/bin/bash "$@"\n');
+  }
   for (const [rel, source] of Object.entries(BASE)) {
     put(root, rel, readFileSync(path.join(worlds, source), "utf8").replace("__MODE__", recipe.mode ?? "ok"));
-    if (rel.startsWith("bin/")) chmodSync(path.join(root, rel), 0o755);
+    if (rel.startsWith("bin/")) program(root, rel);
   }
   for (const [rel, text] of Object.entries(recipe.files ?? {})) {
     put(root, rel, text.startsWith("@") ? readFileSync(path.join(worlds, text.slice(1)), "utf8") : text);
+    if (rel.startsWith("bin/")) program(root, rel);
   }
   for (const rel of recipe.remove ?? []) rmSync(path.join(root, rel), { recursive: true, force: true });
   // Only the original reads these.
@@ -68,7 +89,7 @@ function run(root: string, args: string[], env: Record<string, string>): Promise
   return new Promise((resolve) => {
     const child = spawn(process.execPath, args, {
       cwd: root,
-      env: { PATH: `${root}/bin:${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: `${root}/home`, TMPDIR: `${root}/tmp`, ...env },
+      env: { PATH: searchPath(root), HOME: `${root}/home`, TMPDIR: `${root}/tmp`, ...(process.platform === "win32" ? { USERPROFILE: `${root}/home`, TEMP: `${root}/tmp`, TMP: `${root}/tmp`, SystemRoot: process.env["SystemRoot"] } : {}), ...env },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";

@@ -32,7 +32,7 @@ jobs:
       - run: npm ci
       - run: node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows"
         env:
-          SB_ONLY: "sb-(security/W2-SEC2|instance|testkit|backup|extensions)"
+          SB_ONLY: "sb-(security/W2-SEC2|instance|testkit|backup|extensions|devtools)"
         timeout-minutes: 70
       - uses: actions/upload-artifact@v4
         if: always()

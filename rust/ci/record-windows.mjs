@@ -70,6 +70,8 @@ const RECORDERS = [
   ["sb-unity/W7-UNI2", "record.ts", "heldout", "90417", { ops: ["setup"] }],
   ["sb-unity/W7-UNI3", "record.ts", "cases", undefined, { ops: ["prerender"] }],
   ["sb-unity/W7-UNI3", "record.ts", "heldout", "909090", { ops: ["prerender"] }],
+  // Indented JSON with cases by kind and name: recorded whole and compared by a reader.
+  ["sb-devtools/W11-REL1", "record.ts", "cases", undefined, { whole: true }],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 900_000;
@@ -266,7 +268,7 @@ if (existsSync(called)) say(`a recorder called a stand-in CLI:\n${readFixtureTex
 // Also into the job's log, for a reader who can fetch a log but not an artifact.
 if (process.env.GITHUB_ACTIONS && existsSync(out)) {
   for (const file of readdirSync(out, { recursive: true })) {
-    if (!/summary\.txt$|\.windows\.json(\.zst)?$|\.leaked\.txt$|(sb-testkit|F1-DIFF)\/.*\.full\.json(\.zst)?$/.test(file.split(sep).join("/"))) continue;
+    if (!/summary\.txt$|\.windows\.json(\.zst)?$|\.leaked\.txt$|(sb-testkit|F1-DIFF|sb-devtools)\/.*\.full\.json(\.zst)?$/.test(file.split(sep).join("/"))) continue;
     const text = readFileSync(join(out, file)).toString("base64");
     console.log(`=== recording ${file.split(sep).join("/")}`);
     for (let at = 0; at < text.length; at += 200) console.log(`+${text.slice(at, at + 200)}`);
