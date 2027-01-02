@@ -22,6 +22,15 @@ fn masked(text: &str) -> String {
     out
 }
 
+fn masked_dashboard(line: &str) -> String {
+    let mut regex = Regex::new(r"(Dashboard: http://127\.0\.0\.1:)\d+", "").unwrap();
+    regex
+        .replace_with(line, |_| {
+            "Dashboard: http://127.0.0.1:<dashboard>".to_owned()
+        })
+        .unwrap()
+}
+
 fn start(place: &Place, engine: Engine, web: u16) -> Process {
     let mut command = place.command(engine, "project", web, &["start", "--channel", "web"]);
     // Each start has a dashboard port of its own, as it has a web port of its own: what these cases
@@ -70,6 +79,54 @@ pub fn a_second_start_is_refused() {
         assert_eq!(said, &original, "{second:?} against {holder:?}");
     }
     println!("lock: a second start is refused in the original's words, all four pairs");
+}
+
+/// What an operator's second start does: the ports of the first one, which is up. Every pair says
+/// and ends with what the original does against itself.
+pub fn a_second_start_on_the_same_ports() {
+    let mut original = None;
+    for holder in ENGINES {
+        let place = Place::new();
+        let web = free_port();
+        // The place's own dashboard port, for the holder and for the second.
+        let args = ["start", "--channel", "web"];
+        let mut first = Process::spawn(place.command(holder, "project", web, &args));
+        first.up(web);
+        for second in ENGINES {
+            let (code, out, err) = ran(place.command(second, "project", web, &args));
+            let said: Vec<String> = out
+                .lines()
+                .chain(err.lines())
+                .filter(|l| {
+                    l.contains("already")
+                        || l.starts_with("Web: ")
+                        || l.starts_with("Dashboard: ")
+                        || l.starts_with("Use ")
+                        || l.starts_with("Stop ")
+                })
+                .map(|l| masked(l).replace(&web.to_string(), "<web>"))
+                .map(|l| masked_dashboard(&l))
+                .collect();
+            let got = (code, said);
+            println!("lock: same ports, {second:?} against {holder:?}: {got:?}");
+            match &original {
+                None => {
+                    assert!(
+                        got.1.iter().any(|l| l.contains("already running")),
+                        "{got:?}"
+                    );
+                    original = Some(got);
+                }
+                Some(original) => assert_eq!(&got, original, "{second:?} against {holder:?}"),
+            }
+        }
+        assert!(
+            first.ended().is_none(),
+            "the holder ended: {}",
+            first.stderr()
+        );
+    }
+    println!("lock: a second start on the same ports answers as the original, all four pairs");
 }
 
 /// A lock whose writer was killed is taken over by either engine.
@@ -160,6 +217,7 @@ pub fn a_lock_of_another_host() {
 pub fn two_starts_at_once(rounds: usize) {
     for round in 0..rounds {
         for (a, b) in [
+            (Engine::Node, Engine::Node),
             (Engine::Node, Engine::Rust),
             (Engine::Rust, Engine::Node),
             (Engine::Rust, Engine::Rust),
@@ -211,7 +269,41 @@ pub fn two_starts_at_once(rounds: usize) {
 
 pub fn all() {
     a_second_start_is_refused();
+    a_second_start_on_the_same_ports();
     a_lock_left_by_a_kill_is_taken_over();
     a_lock_of_another_host();
     two_starts_at_once(2);
+}
+
+/// Not part of [`all`]: what the two starts of one moment answer when they share a dashboard port.
+pub fn two_starts_that_share_a_port(rounds: usize) {
+    for (a, b) in [(Engine::Node, Engine::Node), (Engine::Rust, Engine::Rust)] {
+        for round in 0..rounds {
+            let place = Place::new();
+            let args = ["start", "--channel", "web"];
+            let mut one = Process::spawn(place.command(a, "project", free_port(), &args));
+            let mut two = Process::spawn(place.command(b, "project", free_port(), &args));
+            let began = std::time::Instant::now();
+            while one.ended().is_none()
+                && two.ended().is_none()
+                && began.elapsed() < sb_replay::shadow::PATIENCE
+            {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let said = |p: &mut Process| {
+                let code = p.ended();
+                let words = p.stderr() + &p.stdout();
+                let line = words
+                    .lines()
+                    .find(|l| l.contains("already") || l.contains("taking over"))
+                    .map(masked);
+                format!("{code:?} {line:?}")
+            };
+            println!(
+                "SHARED {a:?}/{b:?} {round}: {} | {}",
+                said(&mut one),
+                said(&mut two)
+            );
+        }
+    }
 }
