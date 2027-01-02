@@ -9,8 +9,7 @@ use rustls_pki_types::CertificateDer;
 use sb_js::json::Value;
 use sb_js::whatwg_url::parse_url;
 use sb_rt::{
-    AbortController, AbortReason, AbortSignal, Task, abortable, next_tick, set_timeout, start,
-    yield_now,
+    AbortController, AbortReason, AbortSignal, Task, abortable, next_tick, start, yield_now,
 };
 use sb_security::security::browser_security::{FetchBody, PinnedLookup, TargetResolver};
 use tokio::io::{AsyncRead, ReadBuf};
@@ -20,6 +19,7 @@ use crate::common::env_proxy::{ProxyTarget, global_dispatcher};
 use crate::net::body::{BodyStream, Response};
 use crate::net::connect::{self, Conn, Lookup};
 use crate::net::decode::Decoder;
+use crate::net::fast_timer::set_fast_timeout;
 use crate::net::headers::{Headers, byte_string};
 use crate::net::http1::{Dialect, Framing, Head, read_head};
 use crate::net::socks;
@@ -250,10 +250,10 @@ impl Stop {
     ) -> Result<T, Thrown> {
         let timer = {
             let stop = self.clone();
-            set_timeout(timeout, move || stop.raise(late()))
+            set_fast_timeout(timeout, move || stop.raise(late()))
         };
         let done = abortable(work, self.controller.signal()).await;
-        timer.clear();
+        drop(timer);
         match done {
             Ok(done) => done,
             Err(_) => Err(self.why().unwrap_or_else(Thrown::abort_error)),

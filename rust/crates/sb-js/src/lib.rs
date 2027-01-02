@@ -18,6 +18,7 @@ pub mod path;
 mod regex;
 mod sort;
 mod template;
+pub mod test_clock;
 mod text;
 mod timer;
 pub mod unicode;

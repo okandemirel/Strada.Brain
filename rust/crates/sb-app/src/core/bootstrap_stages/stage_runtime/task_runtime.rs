@@ -1,13 +1,11 @@
 //! `initializeTaskRuntimeStage` and `selectUpdateNoticeChats` (`stage-runtime.ts`).
 
-use std::any::Any;
 use std::rc::Rc;
 
 use sb_acceptance::campaign::acceptance::author::AcceptanceAuthor;
 use sb_acceptance::campaign::acceptance::writer_select::{
     AcceptanceAuthorOptions, ConfiguredWriter, WriterProviderSource,
 };
-use sb_acceptance::campaign::build_status::{BuildStatusInput, build_build_status};
 use sb_acceptance::campaign::campaign_status::CampaignStatusSnapshot;
 use sb_acceptance::campaign::campaign_storage::{CampaignStorage, CampaignStorageOptions};
 use sb_campaign::campaign::campaign_manager::manager::{
@@ -94,6 +92,7 @@ use super::campaign_wiring::{
 };
 use super::evidence::verdicts::build_evidence_from_tool_result;
 use super::guardian_wiring::{make_guardian_play, make_guardian_verify};
+use super::status_provider::status_provider;
 use super::tools::StageTools;
 
 fn meta<const N: usize>(pairs: [(&str, Value); N]) -> Option<Meta> {
@@ -973,41 +972,4 @@ impl HoldTarget for NothingHeld {
     }
 
     fn replace_tool(&self, _tool: &Rc<dyn ITool>, _held: Rc<dyn ITool>) {}
-}
-
-fn status_provider(
-    campaign: Option<Rc<CampaignManager>>,
-    guardian: Option<Rc<RealTreeGuardian>>,
-    project_root: String,
-) -> Rc<dyn Any> {
-    let provider: sb_web::channels::web::channel::BuildStatusProvider =
-        Rc::new(move |measure: bool| {
-            let campaign = campaign.clone();
-            let guardian = guardian.clone();
-            let project_root = project_root.clone();
-            Box::pin(async move {
-                let status = build_build_status(BuildStatusInput {
-                    campaign: match &campaign {
-                        Some(manager) => manager
-                            .describe_status(None)
-                            .map_err(sb_campaign::Error::into_app)?,
-                        None => None,
-                    },
-                    guardian: guardian.as_ref().map(|guardian| guardian.snapshot()),
-                    project_root: Some(project_root),
-                    measure,
-                    // Read from its row on every status, so a restarted daemon serves the same
-                    // package.
-                    delivery_packages: campaign
-                        .as_ref()
-                        .map(|manager| manager.describe_delivery_packages(None, None)),
-                    measurer: None,
-                    now: None,
-                })
-                .await
-                .map_err(|error| AppError::new(error.message.to_string()))?;
-                Ok(super::handed_on::taken_over(status.to_value()).await)
-            })
-        });
-    Rc::new(provider)
 }

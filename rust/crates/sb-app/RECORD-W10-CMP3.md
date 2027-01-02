@@ -11,7 +11,6 @@ Against the merged base `c7d198c45`. "lines" is the whole file, "+/-" what the u
 | `crates/sb-app/Cargo.toml` | changed | 178 | +6 -0 |
 | `crates/sb-app/src/core/bootstrap/compose/product/mod.rs` | changed | 273 | +2 -0 |
 | `crates/sb-app/src/core/bootstrap/compose/runtime.rs` | changed | 863 | +7 -26 |
-| `crates/sb-app/src/core/bootstrap_stages/stage_runtime/handed_on.rs` | new | 11 | +11 -0 |
 | `crates/sb-app/src/core/bootstrap_stages/stage_runtime/mod.rs` | changed | 11 | +1 -0 |
 | `crates/sb-app/src/core/bootstrap_stages/stage_runtime/task_runtime.rs` | changed | 1013 | +1 -1 |
 | `crates/sb-app/src/core/bootstrap_wiring/shutdown.rs` | changed | 446 | +41 -26 |
@@ -109,7 +108,7 @@ of `tests/w10_cmp1/expected.rs`, which earlier units decided: W5-LRN1 (solutions
 | unit | difference | repair |
 |---|---|---|
 | W9 vault (`sb-retrieval`) | the walk of an index and the safe file calls ended in microtasks, so the vault index overtook the framework sync and the trimmed-knowledge line was logged once | each file call of the walk, of the self vault and of the safe file calls awaits a turn of the loop (`vault/discovery.rs::answered`, `self_vault.rs`, `path_policy/safe_fs.rs`) |
-| W10-BOOT (`sb-app`) | the campaign card came two microtasks before the original's | two `yield_now` in `status_provider` |
+| W10-BOOT (`sb-app`) | the campaign card came two microtasks before the original's | as W10-CMP2 repaired it, in `status_provider` |
 | W3-CH2 Discord (`sb-channels`) | the gateway's identify had no `presence` and another order of `properties` | added |
 | W3-CH2 Discord (`sb-channels`) | discord.js's warning on the `ephemeral` option was not written to stderr | written once per process |
 
@@ -228,7 +227,8 @@ it. It is not shown to be repaired: the base of this unit was not measured again
   `env_file/disk.rs`.
 - `sb-app` `bootstrap_wiring/shutdown.rs`: one more `yield_now` for each step, one less where a
   step hands on a promise that its collaborator started.
-- `sb-app` `status_provider`: two `yield_now` before it returns (`stage_runtime/handed_on.rs`).
+- `sb-app` `status_provider`: W10-CMP2's repair stands for both (`stage_runtime/status_provider.rs`); two
+  `yield_now` were one turn too many where the inner function waits.
 - `sb-channels`, `sb-app` otherwise: none added or removed.
 
 ## Left out

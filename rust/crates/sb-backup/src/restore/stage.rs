@@ -163,9 +163,11 @@ pub(super) fn stage(
     plan: &Plan,
     options: &mut RestoreOptions<'_>,
 ) -> Result<Staging, Error> {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64);
+    let now = sb_js::test_clock::wall(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64),
+    ) as u64;
     let mut staging = Staging {
         stamp: format!("{}-{}", base36(now), random_hex(4)),
         files: Vec::new(),
