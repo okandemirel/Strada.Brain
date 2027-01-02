@@ -82,6 +82,8 @@ const RECORDERS = [
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 420_000;
+/** The command line's worlds are a process each, near two thousand of them. */
+const LONGER = { "sb-app/W10-CLI1": 1_500_000 };
 
 const windows = process.platform === "win32";
 const repository = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -164,7 +166,7 @@ const machine = [temp, RUNNER_TEMP, GITHUB_WORKSPACE, repository, USERPROFILE, S
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
-function record(script, full, seed, log, tz) {
+function record(script, full, seed, log, tz, limit = LIMIT) {
   return new Promise((done) => {
     const file = openSync(log, "w");
     const child = spawn(process.execPath, [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full, ...(tz === undefined ? [] : ["--tz", tz])], {
@@ -181,7 +183,7 @@ function record(script, full, seed, log, tz) {
       } catch (error) {
         say(`  not stopped: ${error.message}`);
       }
-    }, LIMIT);
+    }, limit);
     // A program that never started gives `error`, then `close`.
     let ended = false;
     const end = (result) => {
@@ -262,7 +264,7 @@ if (!windows || linksWork()) {
       mkdirSync(aside, { recursive: true });
       const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
       const started = Date.now();
-      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log, tz);
+      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log, tz, LONGER[unit]);
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });

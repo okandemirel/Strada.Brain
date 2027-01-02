@@ -28,7 +28,7 @@ jobs:
   build:
     # Pinned to the image of windows-test in ci.yml.
     runs-on: windows-2025-vs2026
-    timeout-minutes: 170
+    timeout-minutes: 200
     defaults:
       run:
         shell: bash
@@ -68,7 +68,7 @@ jobs:
       - name: Record the original on Windows
         if: always() && steps.check.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 85
         run: node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows"
       - name: Upload the recordings
         if: always() && steps.check.outcome == 'success'
