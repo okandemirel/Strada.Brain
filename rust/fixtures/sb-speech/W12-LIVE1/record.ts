@@ -3,6 +3,9 @@
 //
 //   node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-speech/W12-LIVE1/record.ts \
 //     rust/fixtures/sb-speech/W12-LIVE1/<name>.json
+//
+// On macOS the file is <name>.macos.json: the system's own is in it (the real path of /tmp,
+// and with it the prompts' lengths and the vaults' ids).
 import { spawnSync } from "node:child_process";
 import { userInfo } from "node:os";
 import { join } from "node:path";
@@ -11,7 +14,7 @@ import { fileURLToPath } from "node:url";
 // The sandbox's home is not where the toolchain is.
 const real = userInfo().homedir;
 const out = process.env.SB_REPLAY_OUT!;
-const name = out.slice(out.lastIndexOf("/") + 1).replace(/\.json$/, "");
+const name = out.slice(out.lastIndexOf("/") + 1).replace(/(\.macos)?\.json$/, "");
 const run = spawnSync("cargo", ["test", "-q", "-p", "sb-app", "--test", "w12_live1_shadow", "--", name], {
   cwd: join(fileURLToPath(new URL("../../../", import.meta.url))),
   stdio: "inherit",

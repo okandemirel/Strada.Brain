@@ -102,6 +102,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/report"
           set -o pipefail
           cargo test -p sb-app --test w12_live1_shadow 2>&1 | tee "$RUNNER_TEMP/report/test.log"
+      - name: The recordings macOS has of its own
+        if: runner.os == 'macOS'
+        run: |
+          for n in index-search voice-disabled voice-cloud-without-a-key learning; do
+            node rust/crates/sb-replay/node/record.mjs rust/fixtures/sb-speech/W12-LIVE1/record.ts \
+              rust/fixtures/sb-speech/W12-LIVE1/$n.macos.json > "$RUNNER_TEMP/report/record.log" 2>&1 \
+              || { tail -40 "$RUNNER_TEMP/report/record.log"; exit 1; }
+          done
+          for f in rust/fixtures/sb-speech/W12-LIVE1/*.macos.json*; do
+            echo "BEGIN-FIXTURE $(basename "$f")"
+            base64 < "$f" | fold -w 200
+            echo "END-FIXTURE"
+          done
       - name: The port against the recordings, as the standing workflow runs it
         if: always()
         working-directory: rust

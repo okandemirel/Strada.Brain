@@ -289,7 +289,10 @@ pub fn compare(
     };
     let out = std::env::var_os("SB_LIVE1_RECORD")
         .map(PathBuf::from)
-        .filter(|out| out.file_stem().is_some_and(|stem| stem == name));
+        .filter(|out| {
+            let stem = out.file_stem().and_then(|stem| stem.to_str());
+            stem.is_some_and(|stem| stem.strip_suffix(".macos").unwrap_or(stem) == name)
+        });
     if std::env::var_os("SB_LIVE1_RECORD").is_some() && out.is_none() {
         return;
     }
