@@ -27,7 +27,8 @@ fn port_side() {
     for line in std::io::stdin().lock().lines() {
         let request = json::parse(&line.unwrap()).unwrap();
         let words = request.as_array().unwrap();
-        let folder = words[0].as_str().unwrap().to_string_lossy();
+        // With the system's separators throughout, as `driver.ts` resolves it.
+        let folder = sb_js::path::join(&[&words[0].as_str().unwrap().to_string_lossy()]);
         let scenario = words[1].clone();
         let out: Rc<RefCell<Value>> = Rc::new(RefCell::new(Value::Null));
         let kept = out.clone();
