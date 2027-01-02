@@ -50,3 +50,15 @@ download was made from a loopback server with the archive built in the job.
   read earlier than Node.
 - A pasted U+009B is counted differently, so the cursor can stand one cell off.
 - Windows still has no line editing at the terminal.
+
+## Gates on Linux
+
+Base tested: `origin/feat/rust-next` at `ba4385169`, merged into this branch. `cargo fmt --check` and
+`cargo clippy --workspace --all-targets -- -D warnings` clean; `provider-key-literals.test.ts` 4
+passed; shards 2 and 3 green. Failures, none from this unit:
+
+- `xtask --test fix_guarded_rewrite_test`: this machine's git is older than 2.44 (known).
+- `w10_back1` (`rows.rs:293`) and `w10_cmp2_shadow` (`scenarios.rs:430`, "timers: 212 differences"):
+  both fail the same way on a clean checkout of `ba4385169` without this branch.
+
+After those runs only `sb-browser/tests/live.rs` (an ignored live test) and this record changed.
