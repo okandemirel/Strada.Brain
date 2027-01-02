@@ -196,3 +196,5 @@ path separators.
 
 - `xtask --test fix_guarded_rewrite_test` (3) and `src/tests/fix-guarded.test.ts` (3 of 20) fail
   on this machine because git is older than 2.44.
+
+- End: Sat Jan  2 17:28:11 UTC 2027
