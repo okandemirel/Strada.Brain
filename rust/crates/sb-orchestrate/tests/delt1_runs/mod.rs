@@ -147,7 +147,12 @@ pub type Script = Rc<dyn Fn(&Call, usize) -> Say>;
 /// What a reply reports as `(input, output)` tokens.
 pub type Usage = Rc<dyn Fn(&Call) -> (f64, f64)>;
 
+/// What a case makes a call wait for before it is answered: `None` for a call it lets through.
+pub type Gate =
+    Rc<dyn Fn(&Call, &ProviderCallOptions) -> Option<LocalFuture<'static, Result<(), AppError>>>>;
+
 pub struct Model {
+    gate: RefCell<Option<Gate>>,
     script: RefCell<Script>,
     usage: RefCell<Usage>,
     pub name: &'static str,
@@ -161,6 +166,7 @@ impl Model {
 
     pub fn named(name: &'static str, script: impl Fn(&Call, usize) -> Say + 'static) -> Rc<Self> {
         Rc::new(Model {
+            gate: RefCell::default(),
             script: RefCell::new(Rc::new(script)),
             usage: RefCell::new(Rc::new(|_| (5.0, 5.0))),
             name,
@@ -170,6 +176,14 @@ impl Model {
 
     pub fn set_script(&self, script: impl Fn(&Call, usize) -> Say + 'static) {
         *self.script.borrow_mut() = Rc::new(script);
+    }
+
+    pub fn set_gate(
+        &self,
+        gate: impl Fn(&Call, &ProviderCallOptions) -> Option<LocalFuture<'static, Result<(), AppError>>>
+        + 'static,
+    ) {
+        *self.gate.borrow_mut() = Some(Rc::new(gate));
     }
 
     pub fn set_usage(&self, usage: impl Fn(&Call) -> (f64, f64) + 'static) {
@@ -219,7 +233,7 @@ impl IAIProvider for Provider {
         system_prompt: &JsString,
         messages: Vec<ConversationMessage>,
         tools: Vec<ToolDefinition>,
-        _: Option<ProviderCallOptions>,
+        options: Option<ProviderCallOptions>,
     ) -> Result<ProviderResponse, AppError> {
         let model = &self.0;
         let mut call = Call {
@@ -228,6 +242,12 @@ impl IAIProvider for Provider {
             tools: tools.into_iter().map(|t| t.name).collect(),
             usage: (0.0, 0.0),
         };
+        let gate = model.gate.borrow().clone();
+        if let Some(gate) = gate
+            && let Some(wait) = gate(&call, &options.unwrap_or_default())
+        {
+            wait.await?;
+        }
         call.usage = (model.usage.borrow().clone())(&call);
         let made = model.calls.borrow().len();
         let script = model.script.borrow().clone();

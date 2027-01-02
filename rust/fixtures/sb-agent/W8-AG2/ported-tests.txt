@@ -374,5 +374,5 @@ a detected correction is routed into the learning pipeline	ported_ag2_turns_mess
 # src/agents/tool-failure-archive.test.ts
 the tool-execution catch block archives the thrown message, not only error results (Codex review 2026-09-09)	ported_ag2_turns_tools::the_tool_execution_catch_block_archives_the_thrown_message
 # src/agents/orchestrator-intervention-pipeline.parent-run.test.ts
-records the recovery delegate's task metric as a subtask of the run that looped	left: the rest of the case observes the delegate's own orchestrator (DelegationManager, its MetricsStorage rows), which is not in rust/; it covers orchestrator-intervention-pipeline, not orchestrator.ts; the hand-over to the delegate is ported in w7t2_intervention
-stops the recovery delegate when the run is cancelled, before it can act	left: the rest of the case observes the delegate's own orchestrator (DelegationManager, its MetricsStorage rows), which is not in rust/; it covers orchestrator-intervention-pipeline, not orchestrator.ts; the hand-over to the delegate is ported in w7t2_intervention
+records the recovery delegate's task metric as a subtask of the run that looped	sb-orchestrate ported_recovery_delegation::records_the_recovery_delegates_task_metric_as_a_subtask_of_the_run_that_looped
+stops the recovery delegate when the run is cancelled, before it can act	sb-orchestrate ported_recovery_delegation::stops_the_recovery_delegate_when_the_run_is_cancelled_before_it_can_act
