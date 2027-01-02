@@ -170,12 +170,13 @@ pub fn two_starts_at_once(rounds: usize) {
                 if x.is_some() || y.is_some() {
                     break (x, y);
                 }
-                assert!(
-                    began.elapsed() < sb_replay::shadow::PATIENCE,
-                    "neither start was refused: {} / {}",
-                    one.stderr(),
-                    two.stderr()
-                );
+                if began.elapsed() >= sb_replay::shadow::PATIENCE {
+                    panic!(
+                        "neither start was refused: {} / {}",
+                        one.stderr(),
+                        two.stderr()
+                    );
+                }
                 std::thread::sleep(Duration::from_millis(20));
             };
             assert!(

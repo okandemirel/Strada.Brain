@@ -143,7 +143,9 @@ fn indexed(daemon: &Process) {
         if count("async init complete") >= count("registered ") {
             break;
         }
-        assert!(from.elapsed() < LIMIT, "the vaults were not read\n{said}");
+        if from.elapsed() >= LIMIT {
+            panic!("the vaults were not read\n{said}");
+        }
         std::thread::sleep(Duration::from_millis(500));
     }
     println!(

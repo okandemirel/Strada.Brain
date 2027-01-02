@@ -281,12 +281,13 @@ impl Process {
                 }
                 return code;
             }
-            assert!(
-                started.elapsed() < PATIENCE,
-                "the process did not end\nstdout: {}\nstderr: {}",
-                self.stdout(),
-                self.stderr()
-            );
+            if started.elapsed() >= PATIENCE {
+                panic!(
+                    "the process did not end\nstdout: {}\nstderr: {}",
+                    self.stdout(),
+                    self.stderr()
+                );
+            }
             std::thread::sleep(Duration::from_millis(10));
         }
     }
@@ -295,12 +296,13 @@ impl Process {
     pub fn serving(&mut self, web: u16) {
         let started = Instant::now();
         while TcpStream::connect(("127.0.0.1", web)).is_err() {
-            assert!(
-                self.ended().is_none() && started.elapsed() < PATIENCE,
-                "nothing serves on {web}\nstdout: {}\nstderr: {}",
-                self.stdout(),
-                self.stderr()
-            );
+            if self.ended().is_some() || started.elapsed() >= PATIENCE {
+                panic!(
+                    "nothing serves on {web}\nstdout: {}\nstderr: {}",
+                    self.stdout(),
+                    self.stderr()
+                );
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -311,12 +313,13 @@ impl Process {
         self.serving(web);
         let started = Instant::now();
         while !self.stdout().contains("Strada Brain is running!") {
-            assert!(
-                self.ended().is_none() && started.elapsed() < PATIENCE,
-                "not running\nstdout: {}\nstderr: {}",
-                self.stdout(),
-                self.stderr()
-            );
+            if self.ended().is_some() || started.elapsed() >= PATIENCE {
+                panic!(
+                    "not running\nstdout: {}\nstderr: {}",
+                    self.stdout(),
+                    self.stderr()
+                );
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
         self.quiet(Duration::from_secs(2));
@@ -332,11 +335,9 @@ impl Process {
                 seen = now;
                 since = Instant::now();
             }
-            assert!(
-                started.elapsed() < PATIENCE,
-                "never at rest: {}",
-                self.stdout()
-            );
+            if started.elapsed() >= PATIENCE {
+                panic!("never at rest: {}", self.stdout());
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -378,7 +379,8 @@ impl super::script::Web {
         let mut socket = loop {
             match WebSocket::connect(port, "/ws") {
                 Ok(socket) => break socket,
-                Err(e) => assert!(started.elapsed() < PATIENCE, "the web port: {e}"),
+                Err(e) if started.elapsed() >= PATIENCE => panic!("the web port: {e}"),
+                Err(_) => {}
             }
             std::thread::sleep(Duration::from_millis(20));
         };
@@ -411,11 +413,9 @@ impl WebOf {
             {
                 return;
             }
-            assert!(
-                daemon.ended().is_none() && started.elapsed() < PATIENCE,
-                "no answer: {}",
-                daemon.stdout()
-            );
+            if daemon.ended().is_some() || started.elapsed() >= PATIENCE {
+                panic!("no answer: {}", daemon.stdout());
+            }
         }
     }
 }

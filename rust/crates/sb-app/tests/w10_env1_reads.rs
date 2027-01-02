@@ -34,6 +34,10 @@ const ALLOWED: &[(&str, &str)] = &[
 /// file that starts one hands it `apply_env` or a map of its own (`env_clear`).
 const UNCHANGED_CHILDREN: &[(&str, &str)] = &[
     (
+        "sb-app/src/main.rs",
+        "the program starts itself again in place, under another name, with its own environment",
+    ),
+    (
         "sb-door/src/lib.rs",
         "hands the command to Node, which loads the `.env` itself",
     ),
