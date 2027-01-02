@@ -33,7 +33,7 @@ impl RotatingFile {
         let mut log = Self {
             // Node names the folder as it resolves it: `\` on Windows.
             dir: if cfg!(windows) {
-                path::join(&[path::dirname(&full)]).into()
+                path::join(&[&path::dirname(&full)]).into()
             } else {
                 path::dirname(&full).into()
             },
