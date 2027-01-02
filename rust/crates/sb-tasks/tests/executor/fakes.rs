@@ -572,7 +572,7 @@ impl LeaseSource for Leases {
         let path = if flag(&script, "missing") {
             format!("/nonexistent-w8/lease-{n}")
         } else {
-            let path = format!("{}/lease-{n}", scene.dir);
+            let path = sb_js::path::join(&[&scene.dir, &format!("lease-{n}")]);
             std::fs::create_dir(&path).unwrap();
             path
         };

@@ -872,8 +872,13 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         out = out.replace(id, &format!("sub-{i}"));
     }
     if cfg!(windows) {
-        // The folder as the JSON text holds it, and what lies below it as the recording writes it.
-        out = out.replace(&scratch.replace('\\', r"\\"), "<root>");
+        // The folder as the JSON text holds it, once over or, in a text that is itself JSON,
+        // twice; and what lies below it as the recording writes it.
+        let once = scratch.replace('\\', r"\\");
+        for held in [once.replace('\\', r"\\"), once] {
+            out = out.replace(&held, "<root>");
+        }
+        out = out.replace(r"<root>\\\\", "<root>/");
         out = out.replace(r"<root>\\", "<root>/");
     }
     parse(&out.replace(&scratch, "<root>")).unwrap()
