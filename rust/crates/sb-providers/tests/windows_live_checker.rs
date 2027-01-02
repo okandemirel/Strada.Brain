@@ -64,6 +64,7 @@ fn the_deadline_ends_a_child_which_sleeps() {
         5_000.0,
     );
     assert!(run.timed_out, "{run:?}");
+    assert_eq!(run.code, None);
     assert_eq!(run.stdout, "asleep");
     assert!(started.elapsed() < Duration::from_secs(14), "{run:?}");
     // A child that lived on would have written by now.
