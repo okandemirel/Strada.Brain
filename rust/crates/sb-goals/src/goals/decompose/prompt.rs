@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_js::JsString;
 
 pub(super) use super::prompt_text::REACTIVE_PROMPT;
@@ -10,6 +11,9 @@ use crate::text::js;
 
 /// A live section of the prompt: nothing to say is `None`.
 pub type Section = Rc<dyn Fn() -> Option<JsString>>;
+
+/// A live section whose read can fail; the failure fails the planning call.
+pub type FallibleSection = Rc<dyn Fn() -> Result<Option<JsString>, AppError>>;
 
 /// Runtime context, so that the model can decide how fine to cut.
 #[derive(Clone)]
@@ -21,7 +25,7 @@ pub struct DecompositionContext {
     /// The primary provider's behavioral strengths.
     pub provider_strengths: Option<JsString>,
     /// The framework API, read from the frameworks' own source.
-    pub framework_knowledge: Option<Section>,
+    pub framework_knowledge: Option<FallibleSection>,
     /// The live healthy-provider count, instead of `provider_count`.
     pub live_provider_count: Option<Rc<dyn Fn() -> f64>>,
     /// What the project already holds, measured at decomposition time.
@@ -46,10 +50,10 @@ fn said(section: Option<JsString>) -> Option<JsString> {
     section.filter(|s| !s.is_empty())
 }
 
-pub fn build_proactive_prompt(ctx: Option<&DecompositionContext>) -> JsString {
+pub fn build_proactive_prompt(ctx: Option<&DecompositionContext>) -> Result<JsString, AppError> {
     let framework = said(
         ctx.and_then(|c| c.framework_knowledge.as_ref())
-            .and_then(|f| f()),
+            .map_or(Ok(None), |f| f())?,
     )
     .map_or_else(JsString::new, |section| {
         js!(
@@ -82,7 +86,7 @@ pub fn build_proactive_prompt(ctx: Option<&DecompositionContext>) -> JsString {
             js!("\n- Provider behavioral profile: ", strengths)
         });
 
-    js!(
+    Ok(js!(
         PROACTIVE_HEAD,
         max_nodes,
         PROACTIVE_RULES,
@@ -91,5 +95,5 @@ pub fn build_proactive_prompt(ctx: Option<&DecompositionContext>) -> JsString {
         inventory,
         framework,
         PROACTIVE_TAIL
-    )
+    ))
 }

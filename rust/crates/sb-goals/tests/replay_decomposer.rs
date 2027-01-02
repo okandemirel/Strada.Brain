@@ -21,7 +21,7 @@ use sb_contracts::{AppError, CarriedUsage, ErrorClass};
 use sb_goals::goals::decompose::decomposer::{
     DecomposeError, DecomposeOptions, DecomposerSettings, GoalDecomposer,
 };
-use sb_goals::goals::decompose::prompt::{DecompositionContext, Section};
+use sb_goals::goals::decompose::prompt::{DecompositionContext, FallibleSection, Section};
 use sb_goals::goals::decompose::reply::extract_reasoning;
 use sb_js::JsString;
 use sb_js::json::{self, Value};
@@ -263,7 +263,8 @@ fn context(value: &Value) -> DecompositionContext {
     let mut context = DecompositionContext::new(num(value, "providerCount"));
     context.max_total_nodes = opt_num(value, "maxTotalNodes");
     context.provider_strengths = opt_js(value, "strengths");
-    context.framework_knowledge = section("framework");
+    context.framework_knowledge =
+        section("framework").map(|s| Rc::new(move || Ok(s())) as FallibleSection);
     context.project_inventory = section("inventory");
     context.live_provider_count =
         opt_num(value, "live").map(|n| Rc::new(move || n) as Rc<dyn Fn() -> f64>);

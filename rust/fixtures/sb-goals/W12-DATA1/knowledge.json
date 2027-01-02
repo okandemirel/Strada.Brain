@@ -1,0 +1,5 @@
+{"unit":"sb-goals W12-DATA1 framework knowledge","cases":[
+{"name":"closed","op":"plan","in":{"knowledge":"closed"},"ok":{"order":["framework"],"nodes":null,"error":"The database connection is not open"}},
+{"name":"second","op":"plan","in":{"knowledge":"second"},"ok":{"order":["framework","inventory","live","call","framework"],"nodes":null,"error":"the second read failed"}},
+{"name":"never","op":"plan","in":{"knowledge":"never"},"ok":{"order":["framework","inventory","live","call","framework","inventory","live","call"],"nodes":5,"error":null}}
+]}

@@ -8,7 +8,7 @@ use sb_contracts::agents::providers::provider_core_interface::ProviderCapabiliti
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::agents::providers::provider_types::ProviderExecutionCandidate;
 use sb_goals::goals::decompose::decomposer::GoalDecomposer;
-use sb_goals::goals::decompose::prompt::{DecompositionContext, Section};
+use sb_goals::goals::decompose::prompt::{DecompositionContext, FallibleSection, Section};
 use sb_goals::supervisor::supervisor_types::CapabilityTag;
 use sb_js::JsString;
 use sb_js::json::Value;
@@ -211,7 +211,7 @@ pub struct SupervisorStageParams {
     /// Node-status sink of the resume re-verification.
     pub goal_storage: Option<Rc<dyn NodeStatusStore>>,
     /// The framework API. A getter: its generator is wired after this runs.
-    pub get_framework_knowledge: Option<Section>,
+    pub get_framework_knowledge: Option<FallibleSection>,
     /// What the project already holds, measured when a plan is written.
     pub get_project_inventory: Option<Section>,
     /// Told when the supervisor was enabled but could not be built.

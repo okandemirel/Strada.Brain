@@ -9,7 +9,7 @@ mod support;
 use std::rc::Rc;
 
 use sb_goals::goals::decompose::decomposer::DecomposeOptions;
-use sb_goals::goals::decompose::prompt::{DecompositionContext, Section};
+use sb_goals::goals::decompose::prompt::{DecompositionContext, FallibleSection, Section};
 use support::kit::{Mock, planner, propose};
 
 const TASK: &str = "Build the game described in docs/design.md";
@@ -53,7 +53,8 @@ fn inventory(text: Option<&'static str>) -> String {
 
 fn framework(text: Option<&'static str>) -> String {
     let mut context = DecompositionContext::new(1.0);
-    context.framework_knowledge = section(text);
+    context.framework_knowledge =
+        section(text).map(|s| Rc::new(move || Ok(s())) as FallibleSection);
     prompts_of(Some(context), 2.0, "build the game in the GDD", "")
 }
 

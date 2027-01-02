@@ -8,7 +8,7 @@ use sb_agent::agents::orchestrator::ComplexityThreshold;
 use sb_contracts::AppError;
 use sb_contracts::core::bootstrap_disposables::BootstrapDisposables as _;
 use sb_contracts::core::event_bus::LearningEvent;
-use sb_goals::goals::decompose::prompt::Section;
+use sb_goals::goals::decompose::prompt::FallibleSection;
 use sb_js::JsString;
 use sb_log::logger::Logger;
 use sb_orchestrate::agents::multi::shared_orchestrator_deps::SharedOrchestratorDeps;
@@ -46,11 +46,15 @@ use sb_rt::yield_now;
 pub type LateGenerator = Rc<RefCell<Option<PromptGeneratorSlot>>>;
 
 /// `getFrameworkPromptGenerator()?.buildFrameworkKnowledgeSection() ?? null`.
-fn framework_knowledge(late: LateGenerator) -> Section {
+fn framework_knowledge(late: LateGenerator) -> FallibleSection {
     Rc::new(move || {
-        let slot = late.borrow().clone()?;
-        let generator = slot.borrow().clone()?;
-        generator.build_framework_knowledge_section().ok().flatten()
+        let slot = late.borrow().clone();
+        let Some(generator) = slot.and_then(|slot| slot.borrow().clone()) else {
+            return Ok(None);
+        };
+        generator
+            .build_framework_knowledge_section()
+            .map_err(|error| AppError::new(error.to_string()))
     })
 }
 
@@ -242,3 +246,7 @@ fn model_intelligence(host: &Rc<BootHost>) -> MakeService {
         })
     })
 }
+
+#[cfg(test)]
+#[path = "intelligence_knowledge_tests.rs"]
+mod tests;

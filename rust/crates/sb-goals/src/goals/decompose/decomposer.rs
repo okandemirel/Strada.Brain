@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_interface::IAIProvider;
 use sb_contracts::goals::goal_validator::is_read_only_request;
 use sb_contracts::goals::types::{GoalNodes, GoalStatus, GoalTree, generate_goal_node_id};
@@ -36,6 +37,9 @@ pub enum DecomposeError {
     /// The system gave no random bytes for a node id.
     #[error("{0}")]
     Random(getrandom::Error),
+    /// The framework knowledge could not be read.
+    #[error(transparent)]
+    Knowledge(#[from] AppError),
 }
 
 impl From<getrandom::Error> for DecomposeError {
@@ -158,7 +162,7 @@ impl GoalDecomposer {
         let now = sb_rt::date_now();
 
         let context = self.context();
-        let prompt = build_proactive_prompt(context.as_ref());
+        let prompt = build_proactive_prompt(context.as_ref())?;
         let max_total_nodes = self
             .context()
             .and_then(|c| c.max_total_nodes)
@@ -281,7 +285,7 @@ impl GoalDecomposer {
                 .context()
                 .unwrap_or_else(|| DecompositionContext::new(1.0));
             sub_context.max_total_nodes = Some(remaining);
-            let sub_prompt = build_proactive_prompt(Some(&sub_context));
+            let sub_prompt = build_proactive_prompt(Some(&sub_context))?;
             let asked = js!(
                 "Further decompose this sub-goal (max ",
                 remaining,
