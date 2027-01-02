@@ -1,0 +1,103 @@
+# Temporary: the terminal wizard of W12-MAC1 on macOS. Removed before the branch is merged.
+name: W12-MAC1 terminal
+
+on:
+  push:
+    branches:
+      - claude/w12-mac1-macos-tests-5fdq7g
+    paths:
+      - .github/workflows/w12-mac1-tty.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w12-mac1-tty
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  terminal:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: sudo ln -sf /var/db/timezone/zoneinfo/Europe/Istanbul /etc/localtime && date
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: w12-none
+          restore-keys: w12-
+      - name: Recorded from the original here, and the port beside it
+        working-directory: rust
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          rustup show active-toolchain || rustup toolchain install
+          cargo test -p sb-app --test w12_mac1_tty --no-run 2>&1 | tail -3
+          SB_TTY_RECORD="$RUNNER_TEMP/out/tty.macos.json" cargo test -q -p sb-app --test w12_mac1_tty 2>&1 | tail -20
+          cp "$RUNNER_TEMP/out/tty.macos.json" fixtures/sb-app/W12-MAC1/tty.macos.json
+          cargo test -q -p sb-app --test w12_mac1_tty 2>&1 | tee "$RUNNER_TEMP/out/tty.log" | tail -60
+      - name: A real browser opens the web setup
+        if: "!cancelled()"
+        run: |
+          set -o pipefail
+          (cd rust && cargo build -p sb-app --bin strada 2>&1 | tail -3)
+          cat > "$RUNNER_TEMP/setup_web.py" <<'PY'
+          import os, pty, select, signal, subprocess, sys, tempfile, time
+          which, argv = sys.argv[1], sys.argv[2:]
+          home = tempfile.mkdtemp()
+          env = dict(os.environ, HOME=os.environ["HOME"], STRADA_HOME=home, STRADA_INSTALL_ROOT=os.getcwd(),
+                     SETUP_WIZARD_PORT="3791" if which == "node" else "3792", TERM="xterm")
+          pid, fd = pty.fork()
+          if pid == 0:
+              os.execvpe(argv[0], argv, env)
+          said, sent, seen, end = b"", False, "", time.time() + 600
+          port = env["SETUP_WIZARD_PORT"]
+          while time.time() < end:
+              if select.select([fd], [], [], 0.5)[0]:
+                  try:
+                      chunk = os.read(fd, 4096)
+                  except OSError:
+                      break
+                  if not chunk:
+                      break
+                  said += chunk
+              if not sent and b"didn't open automatically)" in said:
+                  for _ in range(90):
+                      listed = subprocess.run(["lsof", "-nP", "-iTCP:" + port], capture_output=True, text=True).stdout
+                      others = [l for l in listed.splitlines()[1:] if l.split()[1] != str(pid) and "ESTABLISHED" in l]
+                      if others:
+                          seen = others[0].split()[0]
+                          break
+                      time.sleep(1)
+                  os.write(fd, b"\x03")
+                  sent = True
+                  end = time.time() + 60
+          _, status = os.waitpid(pid, 0)
+          print(said.decode("utf-8", "replace"))
+          print("== %s: client=%r ended signal=%d code=%d" % (which, seen, status & 0x7f, status >> 8))
+          sys.exit(0 if seen else 1)
+          PY
+          python3 "$RUNNER_TEMP/setup_web.py" node node --import tsx src/index.ts setup --web 2>&1 | tee "$RUNNER_TEMP/out/web-node.log" | tail -25
+          pkill -x Safari || true
+          sleep 5
+          python3 "$RUNNER_TEMP/setup_web.py" rust rust/target/debug/strada setup --web 2>&1 | tee "$RUNNER_TEMP/out/web-rust.log" | tail -25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal
+          path: ${{ runner.temp }}/out/
