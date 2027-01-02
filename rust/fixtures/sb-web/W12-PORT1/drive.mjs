@@ -165,8 +165,17 @@ async function settle() {
 
 // What the browser is refused while the wizard hands its port to the app is a matter of time.
 // A notice that leaves by itself is waited for where it is caused, and left out of the pages.
+// A turn that runs long says that it still works; whether one does is a matter of time. Its entry
+// in the activity feed is taken out, and out of the feed's count.
+function steady(shown) {
+  let beats = 0;
+  // The real-tree guardian takes its first round on a clock of its own.
+  shown = shown.replace(/^Real-tree guardian — .*$/gm, "Real-tree guardian <state>");
+  const kept = shown.replace(/\n<time>\n+PROGRESS NARRATIVE(\n+goal_<id>)?\n+Stage: working\.[^\n]*/g, () => ((beats += 1), ""));
+  return kept.replace(/\b(\d+)(?= activity events captured)/g, (count) => String(count - beats));
+}
 function lines(name, shown) {
-  const found = mask(shown).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "");
+  const found = steady(mask(shown)).split("\n").map((line) => line.trimEnd()).filter((line) => line !== "");
   // The log page lists what several parts of the daemon wrote side by side.
   if (name !== "page: logs") return found;
   // The real-tree guardian's first round and the indexer's pass over the sources come on clocks of
@@ -179,6 +188,12 @@ function lines(name, shown) {
 const progress = (name, taken) => (name === "chat: an answer held back" ? taken : { ...taken, received: taken.received.filter((type) => !type.startsWith("stream_")) });
 // Whether the model list is old enough to be asked for again after a reconnect is a matter of time.
 const refetched = (name, taken) => (name !== "connection: dropped" ? taken : { ...taken, requests: taken.requests.filter((line) => !/\/api\/providers\/models /.test(line)) });
+// A refused canvas read is tried again on a timer, which can fire after the canvas was left.
+const retried = (name, taken) => {
+  const late = name === "mode: Code" ? taken.requests.filter((line) => /GET \S+\/api\/canvas\/\S+ 403$/.test(line)) : [];
+  if (late.length === 0) return taken;
+  return { ...taken, console: taken.console.filter((line) => !/status of 403/.test(line)), requests: taken.requests.filter((line) => !late.includes(line)) };
+};
 const handedOver = (name, taken) => {
   if (name !== "setup: saved, the app is up") return taken;
   return {
@@ -193,7 +208,7 @@ class Enough extends Error {}
 async function step(name, act) {
   await act();
   await settle();
-  const taken = refetched(name, progress(name, handedOver(name, seen)));
+  const taken = retried(name, refetched(name, progress(name, handedOver(name, seen))));
   seen = { console: [], requests: [], sent: [], received: [] };
   steps.push({
     name,

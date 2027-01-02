@@ -139,7 +139,12 @@ export function startDaemon(world, engine) {
 }
 
 export function remove(world) {
-  rmSync(world.root, { recursive: true, force: true, maxRetries: 5 });
+  // Windows can keep a folder for a while after its process was ended; what stays is only litter.
+  try {
+    rmSync(world.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    process.stderr.write(`left behind: ${error.message}\n`);
+  }
 }
 
 export const log = (world) => {
