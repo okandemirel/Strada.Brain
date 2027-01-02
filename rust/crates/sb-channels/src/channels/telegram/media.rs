@@ -78,7 +78,7 @@ impl TelegramChannel {
         &self,
         kind: MediaKind,
         message: &Value,
-        name: &mut String,
+        name: &mut JsString,
     ) -> Result<Outcome, AppError> {
         // Which field holds the file, and what names it when Telegram gives no path.
         let (file, fallback) = match kind {
@@ -115,13 +115,16 @@ impl TelegramChannel {
             *name = file
                 .get("file_name")
                 .filter(|v| !matches!(v, Value::Null | Value::Undefined))
-                .map_or_else(|| "document".to_owned(), text_of);
+                .map_or_else(
+                    || "document".into(),
+                    |v| v.as_str().cloned().unwrap_or_else(|| text_of(v).into()),
+                );
         }
         let found = self.get_file(file.get("file_id")).await?;
         readable(&found, "file_path")?;
         let path = found.get("file_path").cloned().unwrap_or(Value::Undefined);
         if kind != MediaKind::Document {
-            *name = base_name(&path, fallback);
+            *name = base_name(&path, fallback).into();
         }
         let Some(downloaded) = self.download(&path).await? else {
             return Ok(Outcome::Refused(DOWNLOAD_FAILED.to_owned()));
@@ -182,7 +185,7 @@ impl TelegramChannel {
             return Ok(());
         };
 
-        let mut name = kind.name().to_owned();
+        let mut name = JsString::from(kind.name());
         let mut attachments = Vec::new();
         // Why the file was not accepted, when one was there.
         let mut rejection = None;
@@ -225,7 +228,7 @@ impl TelegramChannel {
                 [
                     ("chatId", ctx.chat_id_text().into()),
                     ("mediaType", kind.name().into()),
-                    ("name", name.as_str().into()),
+                    ("name", name.clone().into()),
                     ("reason", reason.as_str().into()),
                     ("captionLength", (caption.len() as f64).into()),
                 ],
@@ -235,13 +238,14 @@ impl TelegramChannel {
             } else {
                 " and neither was your caption"
             };
-            let text = format!(
-                "Your {} \"{name}\" was not accepted: {reason}. It was not sent to the \
-                 brain{and_caption} — please resend it in a supported format (PDF, TXT or CSV \
-                 for documents) or paste the text.",
-                kind.name()
-            );
-            return self.reply(&ctx, &text, None).await;
+            let mut text = JsString::from(format!("Your {} \"", kind.name()).as_str());
+            text.push(&name);
+            text.push_str(&format!(
+                "\" was not accepted: {reason}. It was not sent to the brain{and_caption} — \
+                 please resend it in a supported format (PDF, TXT or CSV for documents) or paste \
+                 the text."
+            ));
+            return self.reply_text(&ctx, &text, None).await;
         }
 
         let message = IncomingMessage {

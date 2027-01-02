@@ -634,14 +634,14 @@ impl OtherParts for Fake {
     fn persist_supplied_gdd(
         &self,
         gdd_text: &JsString,
-        source_name: &str,
+        source_name: &JsString,
         held: Option<bool>,
     ) -> Result<Option<String>, Error> {
         self.0.log([
             "part".into(),
             "persistSupplied".into(),
             gdd_text.clone().into(),
-            source_name.into(),
+            source_name.clone().into(),
             or_null(held),
         ]);
         let persisted = self.0.script.borrow().get("persisted").cloned();
@@ -1065,7 +1065,7 @@ async fn play(scenario: Value, whole: bool) -> Value {
                     all.iter()
                         .map(|a| Attachment {
                             r#type: AttachmentType::Document,
-                            name: plain(a, "name").unwrap(),
+                            name: plain(a, "name").unwrap().into(),
                             url: None,
                             data: Some(decode_base64(&plain(a, "b64").unwrap())),
                             mime_type: None,

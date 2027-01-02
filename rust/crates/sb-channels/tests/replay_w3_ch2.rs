@@ -94,7 +94,7 @@ fn incoming(msg: &IncomingMessage, clock: Clock) -> String {
         let list = attachments.iter().map(|a| {
             let mut one = Object::new();
             one.insert("type", text(a.r#type.as_str()));
-            one.insert("name", text(&a.name));
+            one.insert("name", Value::String(a.name.clone()));
             one.insert("url", text(a.url.as_deref().unwrap_or_default()));
             if let Some(mime) = &a.mime_type {
                 one.insert("mimeType", text(mime));

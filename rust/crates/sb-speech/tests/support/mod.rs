@@ -611,7 +611,7 @@ pub fn message_of(spec: &Value) -> IncomingMessage {
             Some("video") => AttachmentType::Video,
             _ => AttachmentType::File,
         },
-        name: text(&field(a, "name")).unwrap_or_default(),
+        name: text(&field(a, "name")).unwrap_or_default().into(),
         url: text(&field(a, "url")),
         data: text(&field(a, "data")).map(|data| base64_decode(&data)),
         mime_type: text(&field(a, "mimeType")),

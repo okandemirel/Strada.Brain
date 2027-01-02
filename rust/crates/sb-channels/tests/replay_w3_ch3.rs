@@ -309,7 +309,7 @@ fn handler(channel: SlackChannel, gates: Gates, clock: Clock) -> MessageHandler 
             array(files.iter().map(|f| {
                 array([
                     text(f.r#type.as_str()),
-                    text(&f.name),
+                    Value::String(f.name.clone()),
                     f.url.as_deref().map_or(Value::Null, text),
                     f.mime_type.as_deref().map_or(Value::Null, text),
                     f.size.map_or(Value::Null, sb_replay::number),

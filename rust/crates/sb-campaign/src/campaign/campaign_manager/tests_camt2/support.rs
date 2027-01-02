@@ -633,7 +633,7 @@ pub(super) fn share(name: &str, supplied: &str) -> IncomingMessage {
         text: JsString::new(),
         attachments: Some(vec![Attachment {
             r#type: AttachmentType::Document,
-            name: name.to_owned(),
+            name: name.into(),
             url: None,
             data: Some(supplied.as_bytes().to_vec()),
             mime_type: None,

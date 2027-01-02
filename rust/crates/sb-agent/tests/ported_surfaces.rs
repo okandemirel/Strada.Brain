@@ -48,7 +48,7 @@ fn attachment(
 ) -> Attachment {
     Attachment {
         r#type: AttachmentType::parse(kind).unwrap(),
-        name: name.to_owned(),
+        name: name.into(),
         url: url.map(str::to_owned),
         data: data.map(<[u8]>::to_vec),
         mime_type: Some(mime.to_owned()),

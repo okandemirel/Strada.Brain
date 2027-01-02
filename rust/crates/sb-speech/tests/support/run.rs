@@ -47,7 +47,7 @@ pub fn engine(script: &Rc<Script>, vars: &[(&str, &str)]) -> LocalSttEngine {
 pub fn voice(name: &str, mime_type: &str) -> Attachment {
     Attachment {
         r#type: AttachmentType::Audio,
-        name: name.to_owned(),
+        name: name.into(),
         url: None,
         data: Some(b"voice-data".to_vec()),
         mime_type: Some(mime_type.to_owned()),

@@ -198,7 +198,7 @@ fn image(name: &str, data: &str) -> Vec<Attachment> {
     let bytes = data.as_bytes().to_vec();
     vec![Attachment {
         r#type: AttachmentType::Image,
-        name: name.to_owned(),
+        name: name.into(),
         url: None,
         size: Some(bytes.len() as f64),
         data: Some(bytes),

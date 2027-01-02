@@ -283,7 +283,7 @@ impl OtherParts for Fake {
     fn persist_supplied_gdd(
         &self,
         _: &JsString,
-        _: &str,
+        _: &sb_js::JsString,
         _: Option<bool>,
     ) -> Result<Option<String>, Error> {
         unimplemented!()
@@ -993,7 +993,7 @@ impl Run {
             }
             "supplied" => or_null(manager.persist_supplied_gdd(
                 &arg(1).as_str().cloned().unwrap_or_default(),
-                &word(2),
+                &JsString::from(word(2)),
                 arg(3).as_bool(),
             )?),
             "drafted" => or_null(manager.drafted_gdd_path(

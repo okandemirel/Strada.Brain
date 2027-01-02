@@ -164,7 +164,7 @@ fn parse_attachment(v: &Value) -> Attachment {
     });
     Attachment {
         r#type: AttachmentType::parse(&text(v, "type").unwrap()).unwrap(),
-        name: text(v, "name").unwrap(),
+        name: text(v, "name").unwrap().into(),
         url: text(v, "url"),
         data,
         mime_type: text(v, "mimeType"),

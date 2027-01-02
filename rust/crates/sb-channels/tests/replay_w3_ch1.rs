@@ -499,7 +499,7 @@ impl HubMember for Member {
     fn attachment<'a>(&'a self, chat_id: &'a str, attachment: Attachment) -> Optional<'a> {
         let file = obj([
             ("type", text(attachment.r#type.as_str())),
-            ("name", text(&attachment.name)),
+            ("name", Value::String(attachment.name.clone())),
         ]);
         self.sends("sendAttachment", [text(chat_id), file])
     }
@@ -722,7 +722,7 @@ async fn hub(input: Value, clock: Clock) {
                 let file = parts.get(2).unwrap();
                 let attachment = Attachment {
                     r#type: AttachmentType::parse(&str_of(file, "type").unwrap()).unwrap(),
-                    name: str_of(file, "name").unwrap(),
+                    name: str_of(file, "name").unwrap().into(),
                     url: str_of(file, "url"),
                     data: None,
                     mime_type: None,
@@ -996,7 +996,7 @@ fn telegram_handler(channel: TelegramChannel, gates: Gates) -> MessageHandler {
             array(files.iter().map(|f| {
                 array([
                     text(f.r#type.as_str()),
-                    text(&f.name),
+                    Value::String(f.name.clone()),
                     f.mime_type.as_deref().map_or(Value::Undefined, text),
                     f.size.map_or(Value::Undefined, Value::Number),
                     text(&base64(f.data.as_deref().unwrap_or_default())),

@@ -766,7 +766,7 @@ fn submits_rich_input_goals_without_a_text_authored_tree() {
         incoming.channel_type = ChannelType::Web;
         incoming.attachments = Some(vec![Attachment {
             r#type: AttachmentType::Image,
-            name: "layout.png".to_owned(),
+            name: "layout.png".into(),
             url: None,
             mime_type: Some("image/png".to_owned()),
             data: Some(b"png-data".to_vec()),

@@ -70,7 +70,8 @@ fn format_transcript_block(
     if total_count == 1 {
         return transcript;
     }
-    let mut block = JsString::from(format!("{}:\n", attachment.name));
+    let mut block = attachment.name.clone();
+    block.push_str(":\n");
     block.push(&transcript);
     block
 }
@@ -91,7 +92,7 @@ fn mime_of(attachment: &Attachment) -> String {
 
 fn named_meta(attachment: &Attachment, key: &str, value: impl Into<JsString>) -> Meta {
     let mut meta = Meta::new();
-    meta.insert("name", attachment.name.as_str());
+    meta.insert("name", attachment.name.clone());
     meta.insert(key, value.into());
     meta
 }

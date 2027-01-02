@@ -129,7 +129,7 @@ impl DiscordChannel {
 
             attachments.push(Attachment {
                 r#type: AttachmentType::parse(&kind).unwrap_or(AttachmentType::Document),
-                name,
+                name: JsString::from(name.as_str()),
                 url: Some(attachment.url.clone()),
                 mime_type: attachment.content_type.clone(),
                 size: Some(attachment.size),

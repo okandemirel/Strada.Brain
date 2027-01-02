@@ -282,7 +282,7 @@ pub(super) fn serialize_attachments(attachments: Option<&[Attachment]>) -> Resul
         .map(|attachment| {
             let mut out = Object::new();
             out.insert("type", attachment.r#type.as_str());
-            out.insert("name", attachment.name.as_str());
+            out.insert("name", attachment.name.clone());
             if let Some(url) = attachment.url.as_deref().filter(|u| !u.is_empty()) {
                 out.insert("url", url);
             }
@@ -323,9 +323,7 @@ fn attachment(value: &Value) -> Option<Attachment> {
         r#type: field("type")
             .and_then(|t| AttachmentType::parse(&t.to_string_lossy()))
             .unwrap_or(AttachmentType::File),
-        name: field("name")
-            .map(JsString::to_string_lossy)
-            .unwrap_or_default(),
+        name: field("name").cloned().unwrap_or_default(),
         url: filled("url"),
         data,
         mime_type: filled("mimeType"),

@@ -262,7 +262,7 @@ impl OtherParts for Script {
     fn persist_supplied_gdd(
         &self,
         _gdd_text: &JsString,
-        _source_name: &str,
+        _source_name: &JsString,
         _held: Option<bool>,
     ) -> Result<Option<String>, Error> {
         panic!("not reached by these cases")

@@ -34,9 +34,9 @@ pub enum CampaignIntent {
     /// the approval gate first.
     GddAttachment {
         gdd_text: JsString,
-        source_name: String,
+        source_name: JsString,
         confirm: bool,
-        others: Option<Vec<String>>,
+        others: Option<Vec<JsString>>,
     },
     /// Build at once from the document the message named, or with no path the newest GDD under
     /// docs/.
@@ -50,7 +50,7 @@ pub enum CampaignIntent {
     },
     /// A document arrived with the request but no design could be read from it.
     GddUnreadable {
-        source_name: String,
+        source_name: JsString,
         reason: String,
     },
 }

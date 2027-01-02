@@ -100,7 +100,7 @@ pub fn message(msg: &IncomingMessage, shown: JsString) -> Value {
                             AttachmentType::File => "file",
                         }),
                     );
-                    out.insert("name", text(&a.name));
+                    out.insert("name", a.name.clone());
                     if let Some(mime) = &a.mime_type {
                         out.insert("mimeType", text(mime));
                     }

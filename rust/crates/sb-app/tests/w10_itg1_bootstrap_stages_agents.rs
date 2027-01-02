@@ -371,7 +371,7 @@ fn initializes_multi_agent_delegation_and_wires_daemon_context_and_dashboard_sta
         };
         let live: Rc<dyn AgentOrchestrator> = Rc::new(Live);
         let attachments = vec![Attachment {
-            name: "shot.png".to_owned(),
+            name: "shot.png".into(),
             r#type: sb_contracts::channels::channel_messages_interface::AttachmentType::Image,
             url: None,
             data: None,

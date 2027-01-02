@@ -259,7 +259,7 @@ impl TelegramChannel {
             .await
     }
 
-    async fn reply_text(
+    pub(super) async fn reply_text(
         &self,
         ctx: &Ctx,
         text: &JsString,

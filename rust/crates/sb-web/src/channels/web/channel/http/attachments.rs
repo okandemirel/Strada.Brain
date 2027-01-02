@@ -75,7 +75,7 @@ impl WebChannel {
         self.0
             .attachment_store
             .register(&AttachmentToStore {
-                name: attachment.name.clone(),
+                name: attachment.name.to_string_lossy(),
                 mime_type: attachment.mime_type.clone().filter(|m| !m.is_empty()),
                 path,
                 data: attachment.data.clone(),
@@ -142,13 +142,10 @@ impl WebChannel {
     ) -> Result<(), DbError> {
         let name = &attachment.name;
         let Some(token) = self.register_attachment(&attachment, chat_id)? else {
-            let text = format!(
-                "[Attachment: {name} — not deliverable: it names neither a local file nor bytes]"
-            );
-            self.send_to_client(
-                chat_id,
-                super::super::delivery::text_frame("text", text.into()),
-            );
+            let mut text = JsString::from("[Attachment: ");
+            text.push(name);
+            text.push_str(" — not deliverable: it names neither a local file nor bytes]");
+            self.send_to_client(chat_id, super::super::delivery::text_frame("text", text));
             return Ok(());
         };
         let href = format!(
@@ -164,15 +161,24 @@ impl WebChannel {
             "file"
         };
         // The fallback rendering of the structured fields.
+        let link = |open: &str, close: String| {
+            let mut text = JsString::from(open);
+            text.push(name);
+            text.push_str(&close);
+            text
+        };
         let text = if kind == "image" {
-            format!("![{name}]({href})\n[{name}]({href}){size}")
+            let mut text = link("![", format!("]({href})\n["));
+            text.push(name);
+            text.push_str(&format!("]({href}){size}"));
+            text
         } else {
-            format!("📎 [{name}]({href}){size}")
+            link("📎 [", format!("]({href}){size}"))
         };
         let mut frame = Object::new();
         frame.insert("type", "attachment");
         frame.insert("messageId", random_uuid());
-        frame.insert("name", name.as_str());
+        frame.insert("name", name.clone());
         frame.insert("href", href);
         frame.insert("kind", kind);
         if let Some(mime) = attachment.mime_type.as_deref().filter(|m| !m.is_empty()) {

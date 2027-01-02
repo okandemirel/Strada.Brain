@@ -576,7 +576,7 @@ fn pre_route_never_probes_a_message_with_an_attachment() {
         let mut msg = said_by_u("continue", "c");
         msg.attachments = Some(vec![Attachment {
             r#type: sb_contracts::channels::channel_messages_interface::AttachmentType::Image,
-            name: "mock.png".to_owned(),
+            name: "mock.png".into(),
             url: None,
             data: None,
             mime_type: None,

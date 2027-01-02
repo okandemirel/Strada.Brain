@@ -311,7 +311,7 @@ fn lets_concurrent_complex_background_tasks_use_supervisor_on_different_channels
 fn png_attachment(name: &str, kind: &str, mime: &str, data: &[u8]) -> Attachment {
     Attachment {
         r#type: AttachmentType::parse(kind).unwrap(),
-        name: name.to_owned(),
+        name: name.into(),
         url: None,
         data: Some(data.to_vec()),
         mime_type: Some(mime.to_owned()),

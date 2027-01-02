@@ -17,27 +17,30 @@ pub(crate) fn is_vision_image(a: &Attachment) -> bool {
         && (a.data.is_some() || a.url.as_deref().is_some_and(|u| !u.is_empty()))
 }
 
-fn notes<'a>(attachments: impl Iterator<Item = &'a Attachment>) -> String {
-    attachments
-        .map(|a| {
-            format!(
-                "[Attached: {} ({})]",
-                a.name,
-                a.mime_type.as_deref().unwrap_or("unknown")
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+fn notes<'a>(attachments: impl Iterator<Item = &'a Attachment>) -> JsString {
+    let mut out = JsString::new();
+    for (i, a) in attachments.enumerate() {
+        if i > 0 {
+            out.push_str("\n");
+        }
+        out.push_str("[Attached: ");
+        out.push(&a.name);
+        out.push_str(&format!(
+            " ({})]",
+            a.mime_type.as_deref().unwrap_or("unknown")
+        ));
+    }
+    out
 }
 
 /// `text ? `${text}\n\n${notes}` : notes`.
-fn with_notes(text: &JsString, notes: &str) -> JsString {
+fn with_notes(text: &JsString, notes: &JsString) -> JsString {
     if text.is_empty() {
-        return JsString::from(notes);
+        return notes.clone();
     }
     let mut out = text.clone();
     out.push_str("\n\n");
-    out.push_str(notes);
+    out.push(notes);
     out
 }
 

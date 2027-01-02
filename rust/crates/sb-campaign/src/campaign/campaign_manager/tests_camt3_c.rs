@@ -159,7 +159,7 @@ async fn attach(h: &Harness, chat_id: &str, text: &str, name: &str) -> bool {
     let mut msg = message(chat_id, "u1", text);
     msg.attachments = Some(vec![Attachment {
         r#type: AttachmentType::Document,
-        name: name.to_owned(),
+        name: name.into(),
         url: None,
         data: Some(design().into_bytes()),
         mime_type: None,

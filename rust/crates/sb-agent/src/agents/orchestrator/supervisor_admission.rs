@@ -159,7 +159,7 @@ fn extract_prompt_text(content: Option<&UserContent>) -> Result<JsString, AgentE
     Ok(join(&parts, "\n"))
 }
 
-fn describe_attachment(attachment: &Attachment) -> String {
+fn describe_attachment(attachment: &Attachment) -> JsString {
     let label = match attachment.r#type {
         AttachmentType::Image => "Image attachment",
         AttachmentType::Audio => "Audio attachment",
@@ -167,15 +167,22 @@ fn describe_attachment(attachment: &Attachment) -> String {
         AttachmentType::Document => "Document attachment",
         AttachmentType::File => "File attachment",
     };
-    let name = sb_js::trim(&attachment.name);
-    let name = if name.is_empty() { "unnamed" } else { name };
+    let mut out = JsString::from(label);
+    out.push_str(": ");
+    let name = sb_js::trim_units(attachment.name.units());
+    if name.is_empty() {
+        out.push_str("unnamed");
+    } else {
+        out.push(&JsString::from_units(name.to_vec()));
+    }
     let mime = attachment.mime_type.as_deref().map(sb_js::trim);
     let mime = mime.filter(|m| !m.is_empty()).unwrap_or("unknown");
-    format!("{label}: {name} ({mime})")
+    out.push_str(&format!(" ({mime})"));
+    out
 }
 
-fn attachment_notes(params: &SupervisorAdmissionRequest) -> Vec<String> {
-    let notes: Vec<String> = params
+fn attachment_notes(params: &SupervisorAdmissionRequest) -> Vec<JsString> {
+    let notes: Vec<JsString> = params
         .attachments
         .iter()
         .flatten()
@@ -191,8 +198,8 @@ fn attachment_notes(params: &SupervisorAdmissionRequest) -> Vec<String> {
             .count();
         if images > 0 {
             let plural = if images == 1 { "" } else { "s" };
-            return vec![format!(
-                "Image attachment{plural} available for analysis ({images})"
+            return vec![JsString::from(
+                format!("Image attachment{plural} available for analysis ({images})").as_str(),
             )];
         }
     }
@@ -211,9 +218,13 @@ fn base_prompt_text(params: &SupervisorAdmissionRequest) -> Result<JsString, Age
     Ok(base)
 }
 
-fn bullet_list(title: &str, notes: &[String]) -> String {
-    let lines: Vec<String> = notes.iter().map(|note| format!("- {note}")).collect();
-    format!("{title}\n{}", lines.join("\n"))
+fn bullet_list(title: &str, notes: &[JsString]) -> JsString {
+    let mut out = JsString::from(title);
+    for note in notes {
+        out.push_str("\n- ");
+        out.push(note);
+    }
+    out
 }
 
 fn planning_prompt(params: &SupervisorAdmissionRequest) -> Result<JsString, AgentError> {
@@ -221,7 +232,7 @@ fn planning_prompt(params: &SupervisorAdmissionRequest) -> Result<JsString, Agen
     let notes = attachment_notes(params);
     if !notes.is_empty() {
         prompt.push_str("\n\n");
-        prompt.push_str(&bullet_list("Available inputs:", &notes));
+        prompt.push(&bullet_list("Available inputs:", &notes));
     }
     Ok(prompt)
 }
@@ -230,7 +241,7 @@ fn append_attachment_notes(
     content: &[MessageContent],
     attachments: Option<&[Attachment]>,
 ) -> Vec<MessageContent> {
-    let notes: Vec<String> = attachments
+    let notes: Vec<JsString> = attachments
         .unwrap_or_default()
         .iter()
         .filter(|a| !is_vision_image(a))
@@ -240,7 +251,7 @@ fn append_attachment_notes(
     if notes.is_empty() {
         return updated;
     }
-    let supplement = JsString::from(bullet_list("Additional attachments:", &notes).as_str());
+    let supplement = bullet_list("Additional attachments:", &notes);
     let texts: Vec<&JsString> = content
         .iter()
         .filter_map(|block| match block {
@@ -255,10 +266,7 @@ fn append_attachment_notes(
         updated.insert(0, MessageContent::Text { text: supplement });
         return updated;
     };
-    let included = |note: &String| {
-        let note = JsString::from(note.as_str());
-        texts.iter().any(|text| text.index_of(&note, 0).is_some())
-    };
+    let included = |note: &JsString| texts.iter().any(|text| text.index_of(note, 0).is_some());
     if notes.iter().all(included) {
         return updated;
     }

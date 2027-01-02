@@ -1160,7 +1160,7 @@ fn delegation_wires_the_daemon_context_and_the_dashboard_and_hands_the_factories
             text: "Fix the broken flow".into(),
             attachments: Some(vec![Attachment {
                 r#type: AttachmentType::Image,
-                name: "shot.png".to_owned(),
+                name: "shot.png".into(),
                 url: None,
                 mime_type: None,
                 data: None,

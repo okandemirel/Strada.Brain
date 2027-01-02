@@ -1044,7 +1044,7 @@ async fn call(
                     "image" => AttachmentType::Image,
                     _ => AttachmentType::File,
                 },
-                name: string(spec, "name").unwrap(),
+                name: string(spec, "name").unwrap().into(),
                 url: string(spec, "url"),
                 data: string(spec, "dataText").map(String::into_bytes),
                 mime_type: string(spec, "mimeType"),

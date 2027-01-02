@@ -232,7 +232,7 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 fn attachment(kind: AttachmentType, name: &str, mime: Option<&str>, data: &[u8]) -> Attachment {
     Attachment {
         r#type: kind,
-        name: name.to_owned(),
+        name: name.into(),
         url: None,
         data: Some(data.to_vec()),
         mime_type: mime.map(str::to_owned),

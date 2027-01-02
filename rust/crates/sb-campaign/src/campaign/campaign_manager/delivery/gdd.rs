@@ -309,7 +309,7 @@ impl CampaignManager {
     pub(crate) fn persist_supplied_gdd(
         &self,
         gdd_text: &JsString,
-        source_name: &str,
+        source_name: &JsString,
         held: Option<bool>,
     ) -> Result<Option<String>, Error> {
         match self.write_supplied_gdd(gdd_text, source_name, held) {
@@ -327,12 +327,12 @@ impl CampaignManager {
     fn write_supplied_gdd(
         &self,
         gdd_text: &JsString,
-        source_name: &str,
+        source_name: &JsString,
         held: Option<bool>,
     ) -> Result<Option<String>, String> {
         let thrown = |e: sb_js::JsError| e.message;
         let stem = LAST_EXTENSION
-            .sub(&units(source_name), "")
+            .sub(source_name.units(), "")
             .map_err(thrown)?;
         let word = NOT_WORD_RUN.sub(&stem, "_").map_err(thrown)?;
         let trimmed = EDGE_UNDERSCORES.sub(&word, "").map_err(thrown)?;

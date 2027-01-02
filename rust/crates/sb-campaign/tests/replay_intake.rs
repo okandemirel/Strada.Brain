@@ -67,7 +67,7 @@ fn message(input: &Value) -> IncomingMessage {
                         "file" => AttachmentType::File,
                         _ => AttachmentType::Image,
                     },
-                    name: text_of(a, "name"),
+                    name: text_of(a, "name").into(),
                     url: None,
                     data: match (a.get("data"), a.get("b64")) {
                         (Some(data), _) => {
@@ -123,7 +123,7 @@ fn intent(intent: Option<CampaignIntent>) -> Value {
             let mut fields = vec![
                 ("kind", "gdd-attachment".into()),
                 ("gddText", Value::String(gdd_text)),
-                ("sourceName", source_name.as_str().into()),
+                ("sourceName", source_name.clone().into()),
             ];
             if confirm {
                 fields.push(("confirm", Value::Bool(true)));
@@ -131,7 +131,7 @@ fn intent(intent: Option<CampaignIntent>) -> Value {
             if let Some(others) = others {
                 fields.push((
                     "others",
-                    Value::Array(others.iter().map(|o| o.as_str().into()).collect()),
+                    Value::Array(others.iter().map(|o| o.clone().into()).collect()),
                 ));
             }
             with(fields)
@@ -161,7 +161,7 @@ fn intent(intent: Option<CampaignIntent>) -> Value {
             reason,
         } => with(vec![
             ("kind", "gdd-unreadable".into()),
-            ("sourceName", source_name.as_str().into()),
+            ("sourceName", source_name.clone().into()),
             ("reason", reason.as_str().into()),
         ]),
     }
@@ -196,7 +196,7 @@ fn run(case: &Case) -> Outcome {
         }
         "caption" => {
             let text = JsString::from_units(units(input, "text"));
-            let form = caption_form(&text, &text_of(input, "name")).unwrap();
+            let form = caption_form(&text, &text_of(input, "name").into()).unwrap();
             Outcome::ok(form.as_str())
         }
         "names" => {
