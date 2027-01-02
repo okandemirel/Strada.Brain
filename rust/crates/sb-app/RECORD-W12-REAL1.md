@@ -71,6 +71,8 @@ added to the repository's permanent workflows.
 - macOS (a temporary workflow of this branch, now removed): two green runs in a row on the same
   code, 53306205874 and 53317329324 (second attempt; the first got no runner). Both ran the four
   dotnet flows, both fidelity runs, and this unit's tests, the `ignored` ones among them.
+  After them one test file changed: `w12_real1_neighbours.rs` now reads through `sb_replay`
+  (run again on Linux: 2 passed).
 - Independent check: 68 dotnet steps, 65 `strada sync` command lines, 62 MCP calls and daemon sync
   variants with inputs of its own; one porting error, repaired.
 - Gates, after the merge of `feat/rust-next` (ba438516): `cargo fmt --all --check` and
@@ -89,3 +91,7 @@ added to the repository's permanent workflows.
     differences are those three. With `SB_CMP2_LIVE=1`, which runs the original beside the port,
     all 18 scenarios end "same". Left to do: record W10-CMP2 again (`SB_CMP2_RECORD=1`).
   - `w10_back1` (step 1, 20 differences: campaigns numbered 21 and 19): cause not found.
+
+Base tested: `feat/rust-next` at ba438516.
+
+- End: Sat Jan  2 17:20:01 UTC 2027
