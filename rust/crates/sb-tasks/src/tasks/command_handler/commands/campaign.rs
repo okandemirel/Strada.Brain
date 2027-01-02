@@ -109,10 +109,12 @@ impl CommandHandler {
                 command_privilege(TaskCommand::Campaign, args)
             {
                 let what = format!("/campaign {sub}");
-                let decision = self.decide_for_caller(caller, surface, &what, None, false)?;
+                let decision =
+                    self.decide_for_caller(caller, surface, &what.into(), None, false)?;
                 if !decision.allowed {
-                    let text = format!("Refused: {}.", decision.reason);
-                    return self.say(chat_id, &text).await;
+                    return self
+                        .say_about(chat_id, "Refused: ", &decision.reason, ".")
+                        .await;
                 }
             }
             let target = words.get(1).cloned().unwrap_or_default();

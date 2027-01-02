@@ -10,15 +10,17 @@ use sb_contracts::channels::web::instance_access::{InstanceFacts, InstanceRole};
 use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::{Task, TaskCommand};
+use sb_js::JsString;
 use sb_js::json::Value;
 use sb_js::number::number_to_string;
 use sb_log::logger::MetaValue;
 use sb_security::channels::web::instance_access::{
-    AccessDecision, AccessRequest, CommandAuthorization, InstanceActor, InstanceResource,
-    InstanceSurface, command_privilege, decide_instance_access,
+    AccessRequest, CommandAuthorization, InstanceActor, InstanceResource, InstanceSurface,
+    command_privilege, decide_instance_access,
 };
 
-use super::commands::CommandHandler;
+use super::commands::{CommandHandler, joined, lossy};
+use super::format::{cat, units};
 use crate::js::{Level, log};
 
 /// How one chat channel's callers stand in the shared-instance model.
@@ -262,6 +264,26 @@ fn task_resource(task: &Task) -> InstanceResource {
     }
 }
 
+/// What was decided for a caller, and why.
+pub(super) struct Decided {
+    pub allowed: bool,
+    pub reason: JsString,
+}
+
+/// `reason` with the thing it quotes as it was typed.
+fn reason_about(reason: &str, what: &JsString) -> JsString {
+    match reason.split_once(&format!("\"{}\"", what.to_string_lossy())) {
+        Some((before, after)) => cat(&[
+            &units(before),
+            &units("\""),
+            what.units(),
+            &units("\""),
+            &units(after),
+        ]),
+        None => reason.into(),
+    }
+}
+
 impl CommandHandler {
     fn standing_of(&self, caller: &ChatCaller) -> Result<ChatInstanceStanding, AppError> {
         match &self.instance_authority {
@@ -276,10 +298,10 @@ impl CommandHandler {
         &self,
         caller: &ChatCaller,
         surface: InstanceSurface,
-        what: &str,
+        what: &JsString,
         resource: Option<&InstanceResource>,
         quiet: bool,
-    ) -> Result<AccessDecision, AppError> {
+    ) -> Result<Decided, AppError> {
         let ChatInstanceStanding { facts, role } = self.standing_of(caller)?;
         let actor = InstanceActor {
             role,
@@ -290,9 +312,10 @@ impl CommandHandler {
             surface,
             actor: &actor,
             instance: &facts,
-            what: Some(what),
+            what: Some(&what.to_string_lossy()),
             resource,
         });
+        let reason = reason_about(&decision.reason, what);
         if !decision.allowed && !quiet {
             log(
                 Level::Warn,
@@ -302,11 +325,14 @@ impl CommandHandler {
                     ("code", decision.code.as_str().into()),
                     ("chatId", caller.chat_id.as_str().into()),
                     ("channelType", channel_value(caller)),
-                    ("reason", decision.reason.as_str().into()),
+                    ("reason", reason.clone().into()),
                 ],
             );
         }
-        Ok(decision)
+        Ok(Decided {
+            allowed: decision.allowed,
+            reason,
+        })
     }
 
     /// `quiet` when filtering a chat's list: skipping a neighbour's task is not a refusal worth
@@ -322,7 +348,7 @@ impl CommandHandler {
             .decide_for_caller(
                 caller,
                 InstanceSurface::TaskControl,
-                &task.id,
+                &task.id.as_str().into(),
                 Some(&resource),
                 quiet,
             )?
@@ -346,19 +372,24 @@ impl CommandHandler {
         &self,
         caller: &ChatCaller,
         command: TaskCommand,
-        args: &[String],
+        args: &[JsString],
     ) -> Result<bool, AppError> {
-        let CommandAuthorization::OwnerOnly { surface } = command_privilege(command, args) else {
+        let privilege = command_privilege(command, &lossy(args));
+        let CommandAuthorization::OwnerOnly { surface } = privilege else {
             return Ok(false);
         };
-        let what = format!("/{} {}", command.as_str(), args.join(" "));
-        let decision = self.decide_for_caller(caller, surface, sb_js::trim(&what), None, false)?;
+        let typed = cat(&[
+            &units(&format!("/{} ", command.as_str())),
+            joined(args, 0).units(),
+        ]);
+        let what = JsString::from_units(sb_js::trim_units(typed.units()).to_vec());
+        let decision = self.decide_for_caller(caller, surface, &what, None, false)?;
         if decision.allowed {
             return Ok(false);
         }
         // The refusal stands whether or not the notice arrives.
-        let notice = format!("Refused: {}.", decision.reason);
-        if let Err(error) = self.say(&caller.chat_id, &notice).await {
+        let said = self.say_about(&caller.chat_id, "Refused: ", &decision.reason, ".");
+        if let Err(error) = said.await {
             log(
                 Level::Warn,
                 "[CommandHandler] refusal notice not delivered",

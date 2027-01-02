@@ -79,7 +79,7 @@ pub struct CommandHandler {
     wired: RefCell<Wired>,
 }
 
-pub(super) fn lossy(words: &[JsString]) -> Vec<String> {
+pub(in super::super) fn lossy(words: &[JsString]) -> Vec<String> {
     words.iter().map(JsString::to_string_lossy).collect()
 }
 
@@ -89,7 +89,7 @@ pub(super) fn said(words: &[JsString], at: usize) -> Option<&JsString> {
 }
 
 /// `words.slice(from).join(" ")`.
-pub(super) fn joined(words: &[JsString], from: usize) -> JsString {
+pub(in super::super) fn joined(words: &[JsString], from: usize) -> JsString {
     let rest = words.get(from..).unwrap_or_default();
     let space = [u16::from(b' ')];
     JsString::from_units(
@@ -204,6 +204,7 @@ impl CommandHandler {
         let handler = self.clone();
         Rc::new(move |caller, command, args| {
             let handler = handler.clone();
+            let args: Vec<JsString> = args.iter().map(|a| a.as_str().into()).collect();
             Box::pin(async move { handler.refused_for_caller(&caller, command, &args).await })
         })
     }
@@ -321,7 +322,7 @@ impl CommandHandler {
         channel_type: Option<&str>,
     ) -> Result<(), AppError> {
         let caller = Self::caller_of(chat_id, user_id, channel_type);
-        if awaited(self.refused_for_caller(&caller, command, &lossy(args))).await? {
+        if awaited(self.refused_for_caller(&caller, command, args)).await? {
             return Ok(());
         }
         self.dispatch(&caller, command, args).await
@@ -336,8 +337,7 @@ impl CommandGate for CommandHandler {
         command: TaskCommand,
         args: Vec<JsString>,
     ) -> Result<bool, AppError> {
-        self.refused_for_caller(&caller, command, &lossy(&args))
-            .await
+        self.refused_for_caller(&caller, command, &args).await
     }
 
     async fn handle(

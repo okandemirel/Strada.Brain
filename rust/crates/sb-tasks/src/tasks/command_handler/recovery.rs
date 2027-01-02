@@ -381,7 +381,7 @@ impl CommandHandler {
             // The instance-wide budget, set by sentence instead of by `/token`: the same owner
             // rule. Refused means not resumed either.
             let caller = Self::caller_of(chat_id, user_id, channel_type.as_deref());
-            let figure = [format!("{}k", number_to_string(token_k))];
+            let figure = [format!("{}k", number_to_string(token_k)).into()];
             if awaited(self.refused_for_caller(&caller, TaskCommand::Token, &figure)).await? {
                 return Ok(true);
             }

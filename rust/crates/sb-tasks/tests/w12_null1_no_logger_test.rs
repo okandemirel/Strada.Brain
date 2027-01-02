@@ -58,7 +58,6 @@ fn a_refusal_is_answered_the_same_without_a_logger() {
         let hooks = Hooks {
             rejection: Box::new(|_, _| {}),
             uncaught: Box::new(|_| {}),
-            ..Hooks::default()
         };
         let got = sb_rt::run_with(hooks, command_world::play(case.input.clone(), trace)).unwrap();
         let wanted = without_log_lines(wanted);
