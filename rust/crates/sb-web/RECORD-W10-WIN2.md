@@ -128,7 +128,8 @@ again); the port and the fixture do not.
 - [53275303298](https://github.com/okandemirel/strada.brain/actions/runs/53275303298), commit
   dd617de53, xtask alone: 27 programs, 201 passed, none failed.
 - [53279144787](https://github.com/okandemirel/strada.brain/actions/runs/53279144787), commit
-  36c176ac5, the whole list, the last code of this branch: still running; result not in yet.
+  36c176ac5, the whole list, the last code of this branch: success. The workspace compiles; 14187
+  passed, none failed, 14 ignored.
 
 ## One Windows case the original does not always answer alike
 
