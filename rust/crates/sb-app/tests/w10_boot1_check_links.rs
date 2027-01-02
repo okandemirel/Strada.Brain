@@ -207,6 +207,8 @@ fn replay_all(op: &str) {
             panic!("{} threw", case.name);
         };
         let (name, input, expected) = (case.name.clone(), case.input.clone(), expected.clone());
+        // Names the case a run ends in: a step that never settles says no more than its file.
+        eprintln!("case {name}");
         sb_rt::run(async move { replay(&name, &input, &expected).await }).unwrap();
         replayed += 1;
     }

@@ -323,6 +323,12 @@ fn a_name_of_the_dotenv_reaches_a_child() {
 #[test]
 fn the_dotenv_does_not_choose_the_node() {
     let (said, seen) = doctor_with("STRADA_NODE_PATH=/no/such/node\n");
+    if cfg!(windows) {
+        // No `npm` of `.env`'s run notes anything there: the version the report names is the
+        // launching Node's.
+        assert!(said.contains("Detected Node.js 22.12.0."), "{said}");
+        return;
+    }
     assert!(
         seen.contains("STRADA_NODE_PATH=/the/real/node\n"),
         "{seen}{said}"

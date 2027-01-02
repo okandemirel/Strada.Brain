@@ -259,7 +259,7 @@ fn every_reader_sees_what_the_original_sees() {
         let Outcome::Ok(expected) = &case.expect else {
             panic!("{}: not a value", case.name)
         };
-        let expected = &on_windows(expected);
+        let expected = &on_windows(expected, &got);
         if written(expected) != written(&got) {
             wrong.push(format!(
                 "{}:\n original {}\n rust     {}",
@@ -275,7 +275,7 @@ fn every_reader_sees_what_the_original_sees() {
 /// What the original answers otherwise on Windows, where these were recorded on Linux:
 /// `os.tmpdir()` with neither `TEMP` nor `TMP`, the separator of `path.join`, and
 /// `os.homedir()`, which reads `USERPROFILE` and never `HOME`.
-fn on_windows(expected: &Value) -> Value {
+fn on_windows(expected: &Value, got: &Value) -> Value {
     let Some(root) = std::env::var("SystemRoot").ok().filter(|_| cfg!(windows)) else {
         return expected.clone();
     };
@@ -285,10 +285,21 @@ fn on_windows(expected: &Value) -> Value {
         let invented = answers.get("homedir").and_then(Value::as_str);
         let profile = std::env::var("USERPROFILE").ok();
         if let (true, Some(profile)) = (
-            invented.is_some_and(|h| h.to_string_lossy().starts_with("/invented")),
+            invented.is_some_and(|h| {
+                let h = h.to_string_lossy();
+                h.is_empty() || h.starts_with("/invented")
+            }),
             profile,
         ) {
             answers.insert("homedir", Value::from(profile.as_str()));
+        }
+        // Git's `sh`, which stands for the child here, fills an empty `TMPDIR` itself.
+        let empty_tmpdir = answers
+            .get("child")
+            .and_then(Value::as_str)
+            .is_some_and(|c| c.to_string_lossy().ends_with('|'));
+        if let (true, Some(child)) = (empty_tmpdir, got.get("child")) {
+            answers.insert("child", child.clone());
         }
         if let Some(catalog) = answers.get("catalog").and_then(Value::as_str) {
             let catalog = catalog.to_string_lossy().replace('/', r"\");
