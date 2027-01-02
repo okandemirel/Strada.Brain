@@ -19,10 +19,8 @@ use sb_config::config::strada_deps::*;
 use sb_config::core::setup_env_reload::{ReloadEnvOptions, reload_env_after_setup};
 use sb_js::JsString;
 use sb_js::json::{Object, Value};
-use sb_log::node_fs::{set_mode, symlink};
+use sb_log::node_fs::symlink;
 use sb_log::runtime_paths::{Env, Platform};
-// Windows replays a list of its own, without this.
-#[cfg(unix)]
 use sb_replay::assert_replay;
 use sb_replay::{Case, Outcome, TempDir, object};
 use sb_values::common::setup_contract::{
@@ -124,16 +122,18 @@ fn build(input: &Value, root: &str) {
         fs::create_dir_all(Path::new(&full).parent().unwrap()).unwrap();
         symlink(&fill(need(entry.get(1))), &full).unwrap();
     }
+    // A script names the world's folder with `/`, which `sh` on Windows reads too.
+    let sh = root.replace('\\', "/");
     for (name, body) in input
         .get("scripts")
         .and_then(Value::as_object)
         .into_iter()
         .flat_map(Object::iter)
     {
-        let full = format!("{root}/bin/{}", name.to_string_lossy());
-        let body = fill(body.as_str().unwrap().to_string_lossy());
-        fs::write(&full, format!("#!/bin/sh\n{body}\n")).unwrap();
-        set_mode(&full, 0o755).unwrap();
+        let body = body.as_str().unwrap().to_string_lossy();
+        let bin = PathBuf::from(format!("{root}/bin"));
+        let body = format!("{}\n", body.replace("<tmp>", &sh));
+        sb_replay::stand_in(&bin, &name.to_string_lossy(), &body).unwrap();
     }
 }
 
@@ -245,7 +245,7 @@ async fn perform(call: Value, host: Rc<DepsHost>, root: String) -> Value {
             ok(Value::Object(out))
         }
         "incomplete" => {
-            let dir = if project_text.starts_with('/') {
+            let dir = if Path::new(&project_text).has_root() {
                 project_text
             } else {
                 format!("{}/{project_text}", host.cwd)
@@ -286,7 +286,7 @@ async fn perform(call: Value, host: Rc<DepsHost>, root: String) -> Value {
                     ]))
                 })
             };
-            let manifest = if project_text.starts_with('/') {
+            let manifest = if Path::new(&project_text).has_root() {
                 format!("{project_text}/Packages/manifest.json")
             } else {
                 format!("{root}/{project_text}/Packages/manifest.json")
@@ -304,12 +304,37 @@ async fn perform(call: Value, host: Rc<DepsHost>, root: String) -> Value {
     }
 }
 
+fn sh_root(root: &str) -> String {
+    root.replace('\\', "/")
+}
+
+/// As the recorder masks it on Windows: a string that names the world's folder is read with `/`.
+fn slashed(value: &Value) -> Value {
+    match value {
+        Value::String(s) if s.to_string_lossy().contains("<tmp>") => swap(value, "\\", "/"),
+        Value::Array(list) => Value::Array(list.iter().map(slashed).collect()),
+        Value::Object(o) => {
+            let mut out = Object::new();
+            for (key, v) in o.iter() {
+                out.insert(key.clone(), slashed(v));
+            }
+            Value::Object(out)
+        }
+        other => other.clone(),
+    }
+}
+
 fn world(input: &Value) -> Outcome {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
     build(input, &root);
+    let path = if cfg!(windows) {
+        sb_js::path::join(&[&root, "bin"])
+    } else {
+        format!("{root}/bin:/usr/bin:/bin")
+    };
     let mut env = Env::from([
-        ("PATH".to_owned(), format!("{root}/bin:/usr/bin:/bin")),
+        ("PATH".to_owned(), path),
         (
             "STRADA_INSTALL_ROOT".to_owned(),
             format!("{root}/home/Strada.Brain"),
@@ -322,7 +347,11 @@ fn world(input: &Value) -> Outcome {
         env,
         cwd: root.clone(),
         install_root: "/nowhere".to_owned(),
-        platform: Platform::Posix,
+        platform: if cfg!(windows) {
+            Platform::Win32
+        } else {
+            Platform::Posix
+        },
     });
     let calls = items(input.get("calls"));
     let calls: Vec<Value> = calls.iter().map(|c| swap(c, "<tmp>", &root)).collect();
@@ -335,7 +364,11 @@ fn world(input: &Value) -> Outcome {
         Value::Array(results)
     })
     .unwrap();
-    Outcome::Ok(shorten(&swap(&results, &root, "<tmp>")))
+    let mut results = swap(&results, &root, "<tmp>");
+    if cfg!(windows) {
+        results = slashed(&swap(&results, &sh_root(&root), "<tmp>"));
+    }
+    Outcome::Ok(shorten(&results))
 }
 
 fn failures(value: Option<&Value>) -> Option<Vec<SetupProviderFailure>> {
@@ -669,12 +702,10 @@ fn the_recorded_cases_replay_equal() {
     let cases = std::env::var_os("SB_CASES").map_or_else(|| fixture("cases.json"), PathBuf::from);
     #[cfg(unix)]
     assert_replay(&cases, run);
-    // The worlds' fake `git`, `npm` and `which` are `/bin/sh` scripts, which Windows cannot
-    // run: every case that has one is left out of its list. The other operations all stay.
+    // On Windows each case is the one `cases.windows.json` recorded there, where it differs.
     #[cfg(not(unix))]
     {
-        let mut cases = sb_replay::load_here(&cases).unwrap();
-        cases.retain(|case| case.input.get("scripts").is_none());
+        let cases = sb_replay::load_here(&cases).unwrap();
         let report = sb_replay::replay(&cases, run);
         assert!(report.total > 0 && report.failed == 0, "{report}");
     }

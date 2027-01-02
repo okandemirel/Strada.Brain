@@ -11,6 +11,9 @@ export function standIn(dir, name, body) {
   }
   const launcher = process.env.SB_STANDIN;
   if (!launcher) throw new Error("SB_STANDIN names no launcher");
-  writeFileSync(join(dir, `${name}.sh`), `#!/bin/sh\n${body}`);
+  // Git's `sh` names folders its own way: what a script prints of `pwd` is Windows' spelling.
+  writeFileSync(join(dir, `${name}.sh`), `#!/bin/sh\n${body.replaceAll("$(pwd -P)", '$(cygpath -m "$(pwd -P)")')}`);
+  // `npm` is asked for as `npm.cmd` there, through the command processor.
+  if (name === "npm") writeFileSync(join(dir, "npm.cmd"), `@"%~dp0npm.exe" %*\r\n`);
   copyFileSync(launcher, join(dir, `${name}.exe`));
 }

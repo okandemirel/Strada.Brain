@@ -63,6 +63,7 @@ const RECORDERS = [
   ["sb-testkit/W10-ITG2", "heldout-record.ts", "heldout", undefined, { whole: true }],
   ["sb-speech/W7-SPCH", "record.ts", "cases"],
   ["sb-speech/W7-SPCH", "record.ts", "heldout", "7001"],
+  ["sb-config/W2-CFG2", "record.ts", "cases"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 900_000;

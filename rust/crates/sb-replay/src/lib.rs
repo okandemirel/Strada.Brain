@@ -22,9 +22,9 @@ use std::path::Path;
 
 pub use diff::{Difference, first_difference};
 pub use root_mask::mask_root;
-pub use stand_in::stand_in;
 use sb_js::json::{self, Object, Value};
 use sb_js::{JsError, JsString};
+pub use stand_in::stand_in;
 pub use stored::{PACK_OVER, exists, leaked, list, read, read_to_string};
 pub use temp::TempDir;
 

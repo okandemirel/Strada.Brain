@@ -8,7 +8,6 @@
 // package folders are spelled with capitals, which a file system that folds case answers
 // otherwise.
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -55,6 +54,7 @@ import {
 import { reloadEnvAfterSetup } from "../../../../src/core/setup-env-reload.js";
 import { isIncompleteCheckout } from "../../../../src/config/package-checkout.js";
 import { recorder, random } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 if (process.version !== "v26.15.0") throw new Error(`record with Node 26.15.0, not ${process.version}`);
 
@@ -96,16 +96,22 @@ function build(w: World, root: string): void {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     symlinkSync(fill(target), join(root, path));
   }
+  // A script names the world's folder with `/`, which `sh` on Windows reads too.
+  const sh = process.platform === "win32" ? root.replaceAll("\\", "/") : root;
   for (const [name, body] of Object.entries(w.scripts)) {
-    writeFileSync(join(root, "bin", name), `#!/bin/sh\n${fill(body)}\n`);
-    chmodSync(join(root, "bin", name), 0o755);
+    standIn(join(root, "bin"), name, `${body.split("<tmp>").join(sh)}\n`);
   }
 }
 
 /** Every string with `root` put as `<tmp>`. */
 function mask(value: unknown, root: string): unknown {
   if (typeof value === "string") {
-    const masked = value.split(root).join("<tmp>");
+    let masked = value.split(root).join("<tmp>");
+    // On Windows the folder is spelled both ways, and what is under it is read back with `/`.
+    if (process.platform === "win32") {
+      masked = masked.split(root.replaceAll("\\", "/")).join("<tmp>");
+      if (masked.includes("<tmp>")) masked = masked.replaceAll("\\", "/");
+    }
     // What a buffer's worth of output leaves is held by its length and its ends.
     return masked.length > 5000
       ? `${masked.slice(0, 100)}<${masked.length} units>${masked.slice(-100)}`
@@ -200,7 +206,7 @@ async function record(name: string, w: World): Promise<void> {
   try {
     build(w, root);
     process.chdir(root);
-    process.env["PATH"] = `${root}/bin:/usr/bin:/bin`;
+    process.env["PATH"] = process.platform === "win32" ? join(root, "bin") : `${root}/bin:/usr/bin:/bin`;
     process.env["STRADA_INSTALL_ROOT"] = `${root}/home/Strada.Brain`;
     for (const [k, v] of Object.entries(w.env)) process.env[k] = v.split("<tmp>").join(root);
     const results = [];

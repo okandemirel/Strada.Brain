@@ -16,7 +16,13 @@ pub fn stand_in(dir: &Path, name: &str, body: &str) -> io::Result<()> {
 /// launcher of `node/standin.rs`, compiled once for this process.
 #[cfg(windows)]
 pub fn stand_in(dir: &Path, name: &str, body: &str) -> io::Result<()> {
+    // Git's `sh` names folders its own way: what a script prints of `pwd` is Windows' spelling.
+    let body = body.replace("$(pwd -P)", "$(cygpath -m \"$(pwd -P)\")");
     std::fs::write(dir.join(format!("{name}.sh")), format!("#!/bin/sh\n{body}"))?;
+    // `npm` is asked for as `npm.cmd` there, through the command processor.
+    if name == "npm" {
+        std::fs::write(dir.join("npm.cmd"), "@\"%~dp0npm.exe\" %*\r\n")?;
+    }
     std::fs::copy(launcher()?, dir.join(format!("{name}.exe"))).map(|_| ())
 }
 
