@@ -47,6 +47,7 @@ type Booted = (
     BackgroundExecutor,
     Rc<TaskCheckpointStore>,
     Rc<GoalStorage>,
+    Rc<TaskStorage>,
 );
 
 fn boot(root: &str) -> Booted {
@@ -95,14 +96,14 @@ fn boot(root: &str) -> Booted {
     }));
     let executor = BackgroundExecutor::new(options);
     let manager = TaskManager::new(
-        storage,
+        storage.clone(),
         Rc::new(executor.clone()) as Rc<dyn IBackgroundExecutor>,
         Some(goals.clone()),
     );
     executor.set_task_manager(manager.clone());
     let checkpoints = Rc::new(checkpoints);
     manager.set_checkpoint_store(checkpoints.clone());
-    (manager, executor, checkpoints, goals)
+    (manager, executor, checkpoints, goals, storage)
 }
 
 /// Raises the crash points; on request names each write first.
@@ -159,7 +160,7 @@ fn port_side() {
         }
         // The process ends by itself: the stores close their files, as better-sqlite3 does at
         // exit. The executor and the manager hold each other until then.
-        if let Some((manager, executor, checkpoints, goals)) = process.take() {
+        if let Some((manager, executor, checkpoints, goals, storage)) = process.take() {
             executor.abandon_timers();
             executor.abandon_task_manager();
             drop(manager);
@@ -168,9 +169,10 @@ fn port_side() {
             {
                 checkpoints.close_shared().unwrap();
                 goals.close_shared().unwrap();
+                storage.close().unwrap();
             }
             #[cfg(not(windows))]
-            drop((checkpoints, goals));
+            drop((checkpoints, goals, storage));
         }
     })
     .unwrap();
