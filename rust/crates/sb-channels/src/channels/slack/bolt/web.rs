@@ -362,6 +362,12 @@ impl Transport for HttpTransport {
         start(async move {
             let mut method = reqwest::Method::POST;
             let mut redirects = 0;
+            // The agent behind a proxy is an `https.Agent`: Node takes no `http:` with it.
+            let refused = |url: &reqwest::Url| exchange.proxied && url.scheme() == "http";
+            const NOT_HTTPS: &str = r#"Protocol "http:" not supported. Expected "https:""#;
+            if reqwest::Url::parse(&url).is_ok_and(|url| refused(&url)) {
+                return Err(NOT_HTTPS.to_owned());
+            }
             loop {
                 let sent = exchange.send(method.clone(), &url, &headers, body.clone());
                 let response = sent.await?;
@@ -386,6 +392,9 @@ impl Transport for HttpTransport {
                     .map_err(|_| failed("Invalid URL".to_owned()))?;
                 if !matches!(next.scheme(), "http" | "https") {
                     return Err(failed(format!("Unsupported protocol {}:", next.scheme())));
+                }
+                if refused(&next) {
+                    return Err(failed(NOT_HTTPS.to_owned()));
                 }
                 // The library passes no name or password on.
                 let _ = next.set_username("");

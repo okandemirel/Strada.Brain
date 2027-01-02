@@ -39,6 +39,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [dev-dependencies]
+rcgen = "0.14"
 base64 = "0.22"
 sb-channels = { path = ".", features = ["test-hooks"] }
 sb-replay.workspace = true

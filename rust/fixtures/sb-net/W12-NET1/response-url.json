@@ -1,0 +1,79 @@
+[
+ {
+  "name": "plain http",
+  "proxied": true,
+  "noProxy": "",
+  "url": "http://127.0.0.1:{plain}/first",
+  "told": "err Protocol \"http:\" not supported. Expected \"https:\"",
+  "asked": []
+ },
+ {
+  "name": "plain http, a host NO_PROXY names",
+  "proxied": true,
+  "noProxy": "hooks.test",
+  "url": "http://localhost:{plain}/first",
+  "told": "err Protocol \"http:\" not supported. Expected \"https:\"",
+  "asked": []
+ },
+ {
+  "name": "https redirected to plain http",
+  "proxied": true,
+  "noProxy": "",
+  "url": "https://localhost:{secure}/redirect",
+  "told": "err Redirected request failed: Protocol \"http:\" not supported. Expected \"https:\"",
+  "asked": [
+   "https POST /redirect"
+  ]
+ },
+ {
+  "name": "https",
+  "proxied": true,
+  "noProxy": "",
+  "url": "https://localhost:{secure}/first",
+  "told": "ok",
+  "asked": [
+   "https POST /first"
+  ]
+ },
+ {
+  "name": "plain http",
+  "proxied": false,
+  "noProxy": "",
+  "url": "http://127.0.0.1:{plain}/first",
+  "told": "ok",
+  "asked": [
+   "http POST /first"
+  ]
+ },
+ {
+  "name": "plain http, a host NO_PROXY names",
+  "proxied": false,
+  "noProxy": "hooks.test",
+  "url": "http://localhost:{plain}/first",
+  "told": "ok",
+  "asked": [
+   "http POST /first"
+  ]
+ },
+ {
+  "name": "https redirected to plain http",
+  "proxied": false,
+  "noProxy": "",
+  "url": "https://localhost:{secure}/redirect",
+  "told": "ok",
+  "asked": [
+   "https POST /redirect",
+   "http POST /after"
+  ]
+ },
+ {
+  "name": "https",
+  "proxied": false,
+  "noProxy": "",
+  "url": "https://localhost:{secure}/first",
+  "told": "ok",
+  "asked": [
+   "https POST /first"
+  ]
+ }
+]

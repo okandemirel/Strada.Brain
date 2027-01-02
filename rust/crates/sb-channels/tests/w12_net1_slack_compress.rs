@@ -28,7 +28,7 @@ async fn play(case: Value) {
         let _ = stream.read(&mut chunk).await.unwrap();
         let head = format!(
             "HTTP/1.1 200 X\r\ncontent-type: application/json\r\ncontent-encoding: {encoding}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-            body.iter().count()
+            body.len()
         );
         let answer = [head.into_bytes(), body].concat();
         stream.write_all(&answer).await.unwrap();
