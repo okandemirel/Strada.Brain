@@ -351,8 +351,8 @@ returns nothing when the turn carries no user	lrn2_trajectory_replay_retriever_t
 does not let another user's newer rows crowd out the owner's within the limit	lrn2_trajectory_replay_retriever_test::does_not_let_another_users_newer_rows_crowd_out_the_owners_within_the_limit
 reads replay candidates without their steps	lrn2_trajectory_replay_retriever_test::reads_replay_candidates_without_their_steps
 shows a legacy row with no recorded owner to nobody, without rewriting it	lrn2_trajectory_replay_retriever_test::shows_a_legacy_row_with_no_recorded_owner_to_nobody_without_rewriting_it
-the per-turn context build asks for the turn's own user and project	lrn2_trajectory_replay_retriever_test::the_per_turn_context_build_asks_for_the_turns_own_user_and_project
-records the route-level owner so it reaches that owner and nobody else	lrn2_trajectory_replay_retriever_test::records_the_route_level_owner_so_it_reaches_that_owner_and_nobody_else
+the per-turn context build asks for the turn's own user and project	sb-prompt/tests/w12_null1_replay_scope_test.rs::a_recorded_run_reaches_its_own_users_prompt_and_no_other
+records the route-level owner so it reaches that owner and nobody else	sb-agent/tests/w12_null1_route_owner_test.rs::records_the_route_level_owner_so_it_reaches_that_owner_and_nobody_else
 
 # src/learning/runtime-artifact-manager.test.ts
 materializes workflow and knowledge patch artifacts with aligned evolution proposals	lrn2_runtime_artifact_manager_test::materializes_workflow_and_knowledge_patch_artifacts_with_aligned_evolution_proposals
