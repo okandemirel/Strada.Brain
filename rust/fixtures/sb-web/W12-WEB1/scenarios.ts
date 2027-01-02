@@ -3,7 +3,7 @@
 // All data is invented.
 
 type Step = Record<string, any>;
-const join = (name: string): Step[] => [{ open: name }, { send: name, json: { type: "session_init" }, until: name }];
+const join = (name: string): Step[] => [{ open: name, until: name }, { send: name, json: { type: "session_init" }, until: name }];
 const send = (name: string, json: unknown): Step => ({ send: name, json });
 const call = (method: string, ...args: unknown[]): Step => ({ call: method, args });
 const message = (name: string, text: unknown, extra: object = {}): Step => send(name, { type: "message", text, ...extra });
@@ -54,10 +54,16 @@ export const scenarios = [
       message("b", "/daemon \ud800 stop"),
       send("b", { type: "provider_switch", provider: " p\ud800\"q\udc00 " }),
       send("b", { type: "provider_switch", provider: "\ud800" }),
-      { open: "c" },
+      { open: "c", until: "c" },
       message("c", "/daemon stop\ud800"),
       message("c", "/model pin \udc00"),
       message("a", "/daemon status\ud800"),
     ],
   },
 ];
+
+// The steps whose sender is answered: each waits for that answer, however slow the machine.
+const ANSWERED: Record<string, number[]> = {"attachment names in":[5,6],"refusals quote the text as written":[5,6,8,9,12]};
+for (const scenario of scenarios) {
+  for (const at of ANSWERED[scenario.name] ?? []) scenario.steps[at] = { ...scenario.steps[at], until: scenario.steps[at]!.send };
+}

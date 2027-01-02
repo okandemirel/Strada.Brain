@@ -2,7 +2,7 @@
 // Recorded by ../W10-WEB1/record.ts (its second argument). All data is invented.
 
 type Step = Record<string, any>;
-const join = (name: string): Step[] => [{ open: name }, { send: name, json: { type: "session_init" }, until: name }];
+const join = (name: string): Step[] => [{ open: name, until: name }, { send: name, json: { type: "session_init" }, until: name }];
 const send = (name: string, json: unknown): Step => ({ send: name, json });
 const call = (method: string, ...args: unknown[]): Step => ({ call: method, args });
 const message = (name: string, text: unknown, extra: object = {}): Step => send(name, { type: "message", text, ...extra });
@@ -66,7 +66,7 @@ export const scenarios = [
       send("b", { type: "provider_switch", provider: "\ufffd \ud800\u3000" }),
       send("a", { type: "provider_switch", provider: "on\ud800e", model: "\udc00m" }),
       message("a", "/model pin \ud800"),
-      { open: "c" },
+      { open: "c", until: "c" },
       message("c", "/goal cancel theirs \ud800"),
       message("c", "/cancel \ud800 x"),
       message("c", "/model \"\ud800\""),
@@ -78,3 +78,9 @@ export const scenarios = [
     ],
   },
 ];
+
+// The steps whose sender is answered: each waits for that answer, however slow the machine.
+const ANSWERED: Record<string, number[]> = {"more attachment names in":[4],"more refusals quote the text as written":[4,5,6,7,8,9,10,15,16,17,19,23,24,25,26,27,28,29,30]};
+for (const scenario of scenarios) {
+  for (const at of ANSWERED[scenario.name] ?? []) scenario.steps[at] = { ...scenario.steps[at], until: scenario.steps[at]!.send };
+}

@@ -53,8 +53,12 @@ Linux, Node 26.15.0, on the base `feat/rust-next` at `ba4385169` merged into thi
   tests of `src/tests/fix-guarded.test.ts`: this machine's git is 2.43, older than 2.44.
 - Shard 0: 3922 tests passed; `sb-app --test w10_back1` and `--test w10_cmp2_shadow` fail, and
   fail alike on `71ef97b1`, without this unit. The first differs in the numbers the comparison
-  gives campaign ids, the second in how it masks the host's name.
-- Shards 0 and 1 ran before the last commit, which changes no behaviour in their crates.
+  gives campaign ids. The second gives the same 212 differences there and here, in the requests
+  sent and in how the host's name is masked.
+- Shards 0 and 1 ran before `stage_agents.rs` (`sb-app`) and the `sb-campaign` library were
+  shortened; `sb-campaign` is in shard 2, run after.
+- After the shards, only the two channel recordings and their scripts changed (steps now wait
+  for their answer); `w10_web1_scenarios` passed again, also under load.
 - `w10_web1_scenarios`, `outgoing attachments`, failed once: a file id drawn at random was
   taken for a key by the log's redaction. It passed run again.
-- End: Sat Jan  2 17:19:11 UTC 2027
+- End: Sat Jan  2 17:39:32 UTC 2027
