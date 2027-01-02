@@ -79,3 +79,17 @@ Only test code has `async` functions.
   `start_streaming_message`, `update_streaming_message` and `handshake`, and one 50 ms
   `sleep` per budget sentence after all expected was seen.
 - `verify_env`: `Ws::open`, `wait_messages`, `until`.
+
+## Gates (Linux, Node 26.15.0)
+
+Base: the `feat/rust-next` merged in `97d414b3`, with W10-WEB3, which was not yet on it, from
+its branch as merged in `7326bb08`.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `python3 ci/shard.py 0 4` to `3 4`: 4082, 3480, 4199 and 3826 tests passed. In part 2 one
+  program, `sb-goals` `decomposition_failure_archive_test`, failed twice: it expects no `/x`
+  on the machine, and a mistyped command of this session had left an empty one. With the file
+  removed its 4 tests pass.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 3 passed.
+- Both recording scripts, played again at a load above 30, wrote the committed files byte for
+  byte.
