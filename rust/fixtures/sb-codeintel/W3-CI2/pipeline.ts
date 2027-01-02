@@ -58,8 +58,11 @@ async function world(w: World): Promise<unknown[]> {
   process.env.FAKE_GIT_REPOS = join(real, "repos");
   const path = process.env.PATH;
   if (w.noGit) process.env.PATH = join(real, "nothing");
+  // On Windows a root inside a text that is JSON has its `\` doubled.
+  const spellings = [real, root].flatMap((r) => [r.replaceAll("\\", "\\\\"), r]);
+  const masked = (v: string) => spellings.reduce((text, r) => text.replaceAll(r, "$T"), v);
   const mask = (v: unknown): unknown =>
-    typeof v === "string" ? v.replaceAll(real, "$T").replaceAll(root, "$T").replace(/\.clone-\d+-\d+/g, ".clone-N").replace(/"(extractedAt)":1[5-9]\d{11}/g, '"$1":"$$NOW"').replace(/fingerprint [0-9a-f]{12}/g, "fingerprint F")
+    typeof v === "string" ? masked(v).replace(/\.clone-\d+-\d+/g, ".clone-N").replace(/"(extractedAt)":1[5-9]\d{11}/g, '"$1":"$$NOW"').replace(/fingerprint [0-9a-f]{12}/g, "fingerprint F")
       : typeof v === "number" ? (v > 1.5e12 ? "$NOW" : v)
         : v instanceof Date ? "$NOW"
           : Array.isArray(v) ? v.map(mask)

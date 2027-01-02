@@ -1,6 +1,6 @@
 // A git that answers from the disk, for the pipeline and the sync command: `.githash` is HEAD,
 // and a clone copies `$FAKE_GIT_REPOS/<name of the URL>`. `$FAKE_GIT_REPOS/hook` runs first.
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
@@ -20,6 +20,9 @@ export function fakeGit(): void {
   const bin = mkdtempSync(join(tmpdir(), "fake-"));
   writeFileSync(join(bin, "git"), GIT);
   chmodSync(join(bin, "git"), 0o755);
+  // Windows starts no script: `tests/win_git/shim.rs`, built, runs it. Without it the real git
+  // would answer, and go to the network.
+  if (process.platform === "win32") copyFileSync(process.env.SB_GIT_SHIM!, join(bin, "git.exe"));
   process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
 }
 

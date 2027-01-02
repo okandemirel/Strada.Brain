@@ -48,3 +48,19 @@ jobs:
       - name: Break what the tests guard
         if: always()
         run: bash .github/w12-win4/mutate.sh
+  record:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: node .github/w12-win4/record-pipeline.mjs
