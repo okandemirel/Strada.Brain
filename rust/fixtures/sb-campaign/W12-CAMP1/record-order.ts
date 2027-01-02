@@ -160,7 +160,6 @@ async function play(): Promise<unknown> {
   other.milestones[0].taskIds = ["tb"];
   storage.save(other);
   tasks.set("tb", { ...tasks.get("t1"), id: "tb", chatId: "c2" });
-  await sleep(20);
   write("Recordings/playthrough/playthrough-verdict.json", JSON.stringify(verdict));
 
   gating = true;

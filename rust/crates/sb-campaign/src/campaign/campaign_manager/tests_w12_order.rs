@@ -280,7 +280,12 @@ async fn beside(input: Value) -> Value {
         .await
         .unwrap();
     until("the first sprint", || {
-        world.task("t1").is_some() && run.side.rows().len() == 1
+        let stored = run
+            .side
+            .rows()
+            .first()
+            .and_then(|row| plain(row, "milestones_json"));
+        world.task("t1").is_some() && stored.is_some_and(|m| m.contains("\"taskId\""))
     })
     .await;
     // The second campaign: the first one's row again, its own chat and its own sprint task.
@@ -295,7 +300,6 @@ async fn beside(input: Value) -> Value {
     task.id = "tb".into();
     task.chat_id = "c2".into();
     world.keep(task);
-    sb_rt::sleep(20.0).await;
     write_at(
         &at("Recordings/playthrough/playthrough-verdict.json"),
         &verdict,
