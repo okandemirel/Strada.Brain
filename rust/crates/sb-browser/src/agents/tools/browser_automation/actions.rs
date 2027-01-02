@@ -190,14 +190,14 @@ async fn make_directory(directory: &str) -> Result<(), BrowserError> {
         .map_err(|e| fs_error(&e, &format!("mkdir '{directory}'")))
 }
 
-/// `validatePath` for a file whose folders may be missing. It asks the file system.
+/// `validatePath` for a file whose folders may be missing.
 async fn check_path(root: String, file: String) -> Result<PathValidationResult, BrowserError> {
     let options = ValidatePathOptions {
         allow_missing_parents: true,
         ..ValidatePathOptions::default()
     };
     let checked = validate_path(&root, &file, options).await;
-    io(checked).await.map_err(|e| thrown(e.to_string()))
+    checked.map_err(|e| thrown(e.to_string()))
 }
 
 /// `openFileInsideRoot` for a download.
@@ -747,3 +747,7 @@ pub(super) async fn fallback_download(
     }
     outcome
 }
+
+#[cfg(test)]
+#[path = "actions_tests.rs"]
+mod tests;
