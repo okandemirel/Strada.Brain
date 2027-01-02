@@ -50,7 +50,11 @@ fn the_portal_shows_of_the_port_what_it_shows_of_the_original() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-web/W12-PORT1");
     let original = std::env::var_os("SB_PORTAL_ORIGINAL")
         .map_or_else(|| fixtures.join("portal.json"), PathBuf::from);
-    let out = std::env::temp_dir().join(format!("sb-portal-port-{}.json", std::process::id()));
+    // `SB_PORTAL_OUT` keeps the port's side for a person to read.
+    let kept = std::env::var_os("SB_PORTAL_OUT").map(PathBuf::from);
+    let out = kept.clone().unwrap_or_else(|| {
+        std::env::temp_dir().join(format!("sb-portal-port-{}.json", std::process::id()))
+    });
     let status = Command::new("node")
         .arg(fixtures.join("drive.mjs"))
         .arg("port")
@@ -61,7 +65,9 @@ fn the_portal_shows_of_the_port_what_it_shows_of_the_original() {
     assert!(status.success(), "the drive of the port failed: {status}");
 
     let (want, got) = (read(&original), read(&out));
-    let _ = std::fs::remove_file(&out);
+    if kept.is_none() {
+        let _ = std::fs::remove_file(&out);
+    }
     let steps = |of: &Value| {
         of.get("steps")
             .and_then(Value::as_array)

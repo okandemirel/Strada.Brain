@@ -1,0 +1,93 @@
+# Temporary, for one unit: the portal in a headless browser on macOS and Windows. Removed before
+# the end of the unit.
+name: w12-port1 temporary
+
+on:
+  push:
+    branches:
+      - claude/portal-rust-port-close-iuscfu
+    paths:
+      - .github/workflows/w12-port1-temp.yml
+      - rust/fixtures/sb-web/W12-PORT1/**
+      - rust/crates/sb-app/tests/portal_browser.rs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w12-port1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix web-portal ci && npm --prefix web-portal run build
+      - run: npx playwright install chromium
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: w12-port1-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: The original
+        run: node rust/fixtures/sb-web/W12-PORT1/drive.mjs original "$RUNNER_TEMP/original.json"
+      - name: The port beside it
+        working-directory: rust
+        env:
+          SB_PORTAL_ORIGINAL: ${{ runner.temp }}/original.json
+          SB_PORTAL_OUT: ${{ runner.temp }}/port.json
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo test -p sb-app --test portal_browser -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-portal
+          path: |
+            ${{ runner.temp }}/original.json
+            ${{ runner.temp }}/port.json
+          if-no-files-found: warn
+
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix web-portal ci && npm --prefix web-portal run build
+      - run: npx playwright install chromium
+      - name: The original, twice
+        run: |
+          node rust/fixtures/sb-web/W12-PORT1/drive.mjs original "$RUNNER_TEMP/original.json"
+          node rust/fixtures/sb-web/W12-PORT1/drive.mjs original "$RUNNER_TEMP/original-again.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-portal
+          path: ${{ runner.temp }}/original*.json
+          if-no-files-found: warn

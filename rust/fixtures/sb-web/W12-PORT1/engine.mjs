@@ -1,7 +1,7 @@
 // Starts one daemon, the original or the port, in a throwaway install and home: the sources and
 // the built portal, fake programs that sign in or publish first on PATH, and a local model
 // endpoint.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,6 +93,8 @@ export function startDaemon(world, engine) {
     // State and `.env` live in STRADA_HOME, as for an installed package.
     STRADA_SOURCE_CHECKOUT: "false",
     TMPDIR: world.root,
+    // Nor by git's own transports: this holds on Windows, where the stand-in above is none.
+    GIT_ALLOW_PROTOCOL: "file",
     TZ: "UTC",
     LANG: "en_US.UTF-8",
     OPENCODE_BASE_URL: world.sinkUrl,
@@ -126,7 +128,9 @@ export function startDaemon(world, engine) {
     lines,
     output: () => lines.join(""),
     async stop() {
-      child.kill("SIGTERM");
+      // The launcher hands a signal on; Windows has none, so the whole tree is ended there.
+      if (windows) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+      else child.kill("SIGTERM");
       const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
       await ended;
       clearTimeout(timer);
