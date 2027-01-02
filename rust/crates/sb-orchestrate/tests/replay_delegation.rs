@@ -907,6 +907,7 @@ fn replay(fixture: impl AsRef<Path>) {
         let kept = out.clone();
         sb_rt::run(async move {
             sb_rt::use_virtual_time();
+            sb_log::logger::drive_stamps(sb_rt::date_now);
             let value = scenario(input, scratch, false).await;
             *kept.borrow_mut() = value;
         })

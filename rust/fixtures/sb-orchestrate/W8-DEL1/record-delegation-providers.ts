@@ -63,8 +63,7 @@ const drawn = (n: number): Scenario => {
     ...(maybe(0.4) ? { health: some(NAMES, 0.25).map((name): [string, string] => [pick(["recordQuotaExhausted", "recordOverloaded", "recordFailure", "recordOverloadedShort"]), name]) } : {}),
     ...(maybe(0.25) ? { overrides: [[pick([type!.name, ...TIERS]), pick(TIERS)]] as [string, string][] } : {}),
     selection: maybe(0.35),
-    // A history moves the clock on, and the port's logger keeps the machine's: a refusal logged
-    // after one would look older than the run, so no scenario has both.
+    // A scenario drawn here has a history or a refusal, not both; the named ones below have both.
     ...(maybe(0.2) ? { answers: [{ status: 400 }, { text: "Done at last." }] } : maybe(0.1) ? { answers: [{ text: "Slow.", delayMs: 1200 }] } : maybe(0.12) ? { history: Array.from({ length: 1 + int(4) }, () => pick(["timeout", "ok"])) } : {}),
     ...(maybe(0.2) ? { cap: pick([0, 0.5, 1.005, -1]), spent: pick([0, 0.4, 0.5, 1.004, 2]) } : {}),
     ...(maybe(0.15) ? { caller: pick(["tree", "link", "gone"] as const), lease: { written: [] } } : {}),
@@ -98,6 +97,8 @@ const swarmed: [string, Partial<Scenario>, Record<string, unknown>][] = [
   ["a member refused twice", { answers: [{ status: 400 }, { text: "One." }, { status: 400 }, { text: "Two." }] }, three],
   ["a type with no text", {}, { tasks: [audit("parser"), audit("lexer", { type: { toString: 1 } }), audit("printer")] }],
   ["a type with no text, met while others run", { maxConcurrent: 2, answers: [{ text: "Done.", delayMs: 100 }] }, { tasks: [audit("parser"), audit("lexer"), audit("printer", { type: { toString: 1 } }), audit("linker")] }],
+  ["a member refused after a history", { history: ["timeout", "ok", "ok"], answers: [{ status: 400 }, { text: "One." }, { status: 400 }, { text: "Two." }] }, three],
+  ["every answer refused after a history", { history: ["timeout", "timeout", "timeout", "timeout"], answers: [{ status: 400 }] }, three],
   ["a cancel on the way", { cancelAtMs: 300, maxConcurrent: 1, answers: [{ text: "Done.", delayMs: 200 }] }, three],
 ];
 for (const [name, over, input] of swarmed) scenarios.push({ name: `swarm: ${name}`, calls: [{ type: "swarm", input }], ...over });

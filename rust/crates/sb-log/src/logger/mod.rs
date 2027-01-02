@@ -83,7 +83,23 @@ impl LogEntry {
 /// Epoch milliseconds.
 pub type Clock = Box<dyn Fn() -> f64 + Send + Sync>;
 
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static STAMPS: std::cell::Cell<Option<fn() -> f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// From here on the lines this thread logs are stamped by `clock`: a test whose time is virtual
+/// moves the stamps with it, as a faked `Date` does.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn drive_stamps(clock: fn() -> f64) {
+    STAMPS.set(Some(clock));
+}
+
 fn system_clock() -> f64 {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(clock) = STAMPS.get() {
+        return clock();
+    }
     sb_js::test_clock::wall(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
