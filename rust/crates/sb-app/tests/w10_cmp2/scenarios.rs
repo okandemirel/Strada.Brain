@@ -466,6 +466,11 @@ fn told() {
     // The hash of a random token in which the first comparison's rules found a time.
     let hash = measured("'<uuid 2>' | X'D1B29CC11C<epoch-ms>F5CB' | <epoch-ms> | 0");
     assert_eq!(hash, "'<uuid 2>' | <token-hash> | <epoch-ms> | 0");
+    // Nor is a chunk whose hash has digits that read as a time.
+    assert_eq!(
+        measured("'c764eb54c13f4cec07d<epoch-ms>' | 'knowledge/a.md'"),
+        "'<chunk-id>' | 'knowledge/a.md'"
+    );
     // A slow start is no difference.
     assert_eq!(
         measured(r#""storedInMs":1765000"#),
@@ -574,6 +579,16 @@ fn measured(line: &str) -> String {
     .unwrap();
     let line = token
         .replace_with(line, |_| "<token-hash>".to_owned())
+        .unwrap();
+    let line = line.as_str();
+    // The hash a chunk is named with, likewise. Its name stands before the note's.
+    let mut chunk = sb_js::Regex::new(
+        r"(?<=')[0-9a-f]*(?:<epoch-ms>[0-9a-f]*)+(?=' \| 'knowledge/)",
+        "g",
+    )
+    .unwrap();
+    let line = chunk
+        .replace_with(line, |_| "<chunk-id>".to_owned())
         .unwrap();
     let line = line.as_str();
     // Durations that were measured.
