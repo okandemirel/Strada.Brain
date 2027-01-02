@@ -379,20 +379,6 @@ impl Source {
         }
     }
 
-    /// The watch a file has of its own, on whatever its name leads to now.
-    fn watch_file(&self, path: &str) {
-        self.watch_linked(path, path);
-        if PER_FILE && !self.polling {
-            self.watch(path, RecursiveMode::NonRecursive);
-        }
-    }
-
-    fn unwatch_file(&self, path: &str) {
-        if PER_FILE && !self.polling {
-            self.unwatch(path);
-        }
-    }
-
     /// The watch of what a followed link to a file leads to.
     fn watch_target(&self, path: &str, target: &str) {
         if PER_FILE || self.polling {

@@ -10,8 +10,6 @@ use sb_agent::agents::orchestrator::{
     SupervisorAdmissionDecision, SupervisorAdmissionReason, SupervisorAdmissionRequest,
 };
 use sb_contracts::agent_core::control::budget::ChildBudget;
-use sb_contracts::agent_core::events::agent_event::{ProgressInput, agent_event_to_task_progress};
-use sb_contracts::agents::agent_state::AgentState;
 use sb_contracts::agents::multi::workspace_commit_result::WorkspaceCommitResult;
 use sb_contracts::agents::multi::workspace_lease_manager::WorkspaceLease;
 use sb_contracts::agents::providers::provider_core_interface::UserContent;
@@ -31,7 +29,7 @@ use sb_contracts::tasks::types::{
 };
 use sb_contracts::{AppError, LocalFuture};
 use sb_engine::agent_core::runner::agent_runner::{
-    AgentRunRequest, IOStrategy, RunnerMode, to_worker_run_result,
+    AgentRunRequest, RunnerMode, to_worker_run_result,
 };
 use sb_goals::supervisor::supervisor_feedback::normalize_supervisor_progress_markdown;
 use sb_js::JsString;
@@ -53,6 +51,7 @@ use sb_workspace::tasks::publication::{
 use super::goal_projection::{conversation_scope, kickoff_progress_signal, monitor_scope, signal};
 use super::log;
 use super::mission_recovery::KeepAlive;
+use super::noop_io::NoopIo;
 use super::ports::{SupervisorAdmitter, admitter_of};
 use super::run_budget::Reserved;
 use super::scheduler::{BackgroundExecutor, DesignDocs, DevKnowledgeHook, QueueEntry};
@@ -198,29 +197,6 @@ fn keep(lease: &dyn WorkspaceLease, message: &str, fields: &[(&str, &str)]) {
 
 fn first_twenty(files: &[String]) -> MetaValue {
     MetaValue::from(files.iter().take(20).cloned().collect::<Vec<_>>())
-}
-
-struct NoopIo {
-    mode: RunnerMode,
-    on_progress: ProgressSink,
-    signal: AbortSignal,
-}
-
-impl IOStrategy for NoopIo {
-    fn mode(&self) -> RunnerMode {
-        self.mode
-    }
-    fn on_event(&self, event: ProgressInput) -> Result<(), Thrown> {
-        (self.on_progress)(agent_event_to_task_progress(event))
-            .map_err(|error| Thrown(error.message))
-    }
-    // Background and worker runs never deliver to a channel: the result carries the text.
-    fn deliver_final(&self, _text: &JsString, _state: &AgentState) -> Result<(), Thrown> {
-        Ok(())
-    }
-    fn external_signal(&self) -> AbortSignal {
-        self.signal.clone()
-    }
 }
 
 #[derive(Clone)]

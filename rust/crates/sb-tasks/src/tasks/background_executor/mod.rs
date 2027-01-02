@@ -8,6 +8,7 @@ mod lease_publication;
 mod lineage;
 mod log;
 mod mission_recovery;
+mod noop_io;
 mod ports;
 mod run_budget;
 mod scheduler;

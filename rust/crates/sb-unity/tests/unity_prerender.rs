@@ -432,6 +432,7 @@ fn a_render_with_no_frames_is_given_up_after_thirty_minutes_and_reaped() {
             Some(true)
         )
     );
-    assert!(waited >= 30.0 * 60_000.0, "{waited}");
+    // Virtual time: the wait is the thirty minutes to the millisecond.
+    assert_eq!(waited, 30.0 * 60_000.0);
     assert_eq!(*calls.borrow(), ["open", "pkill -f StradaPrerenderRun"]);
 }

@@ -1,5 +1,6 @@
-//! A file with more than one name, outside macOS: the watch of its folder does not hear what is
-//! written through a name elsewhere, so the file is watched too.
+//! The watch a file has of its own. macOS has one for every file; elsewhere a file with more
+//! than one name has one too, as the watch of its folder does not hear what is written through
+//! a name elsewhere.
 
 use std::path::Path;
 
@@ -19,6 +20,20 @@ fn has_other_names(_: &str) -> bool {
 }
 
 impl Source {
+    /// The watch a file has of its own, on whatever its name leads to now.
+    pub(super) fn watch_file(&self, path: &str) {
+        self.watch_linked(path, path);
+        if PER_FILE && !self.polling {
+            self.watch(path, RecursiveMode::NonRecursive);
+        }
+    }
+
+    pub(super) fn unwatch_file(&self, path: &str) {
+        if PER_FILE && !self.polling {
+            self.unwatch(path);
+        }
+    }
+
     /// Watches `file`, which the tracked `path` is or leads to, when it has other names.
     pub(super) fn watch_linked(&self, path: &str, file: &str) {
         if PER_FILE || self.polling || self.refusal.is_some() {

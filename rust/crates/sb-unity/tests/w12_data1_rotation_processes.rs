@@ -99,11 +99,11 @@ impl Fetch for Endpoint {
 }
 
 fn wait_for(path: &str) {
-    let since = Instant::now();
-    while !Path::new(path).exists() {
-        assert!(since.elapsed() < Duration::from_secs(60), "no {path}");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !Path::new(path).exists() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(5));
     }
+    assert!(Path::new(path).exists(), "no {path}");
 }
 
 /// What a child process does; nothing when the test program runs as usual.
@@ -160,11 +160,11 @@ fn two_processes_send_each_refresh_token_once() {
     let ended: Vec<Value> = children
         .iter_mut()
         .map(|child| {
-            let since = Instant::now();
-            while child.try_wait().unwrap().is_none() {
-                assert!(since.elapsed() < Duration::from_secs(60), "a process hangs");
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while child.try_wait().unwrap().is_none() && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(5));
             }
+            assert!(child.try_wait().unwrap().is_some(), "a process hangs");
             let ok = child.wait().unwrap().success();
             Value::from(if ok { "fulfilled" } else { "rejected" })
         })
