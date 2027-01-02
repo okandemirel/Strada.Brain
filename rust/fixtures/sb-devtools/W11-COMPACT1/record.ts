@@ -380,4 +380,11 @@ const smokes: Case[] = [
 ];
 
 const recorded = { rehearsal: await recordAll("ci/first-run-rehearsal.mjs", rehearsals), smoke: await recordAll("provider-smoke.mjs", smokes) };
+// What the system words itself goes to a file of its own, which another system's recording is laid
+// beside (`system.macos.json`).
+const SYSTEMS = ["json-full-disk", "home-not-removed", "project-not-removed"];
+const own = recorded.rehearsal.filter((c) => SYSTEMS.includes(c.name));
+recorded.rehearsal = recorded.rehearsal.filter((c) => !SYSTEMS.includes(c.name));
 writeFileSync(out, `${JSON.stringify(recorded, null, 1)}\n`);
+const system = { cases: own.map((c) => ({ name: c.name, op: "rehearsal", in: null, ok: c })) };
+writeFileSync(path.join(path.dirname(out), "system.json"), `${JSON.stringify(system, null, 1)}\n`);

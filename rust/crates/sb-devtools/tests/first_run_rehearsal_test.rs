@@ -14,6 +14,7 @@ use std::rc::Rc;
 use sb_devtools::scripts::ci::first_run_rehearsal::{Persist, Tools, main, production_persist};
 use sb_js::json::{Value, parse, stringify};
 use sb_log::runtime_paths::Env;
+use sb_replay::Outcome;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/sb-devtools/W11-COMPACT1")
@@ -337,6 +338,48 @@ fn passes_over_modes() -> bool {
     reads
 }
 
+/// What of a recorded case the port does otherwise.
+fn differences_of(case: &Value) -> Vec<String> {
+    let ran = run(case);
+    let mut differences = Vec::new();
+    let mut check = |what: &str, got: &str, want: &str| {
+        if got != want {
+            differences.push(format!("{what}:\n  got  {got:?}\n  want {want:?}"));
+        }
+    };
+    let code = match case.get("code") {
+        Some(Value::Number(n)) => *n as i32,
+        _ => -1,
+    };
+    check("code", &ran.code.to_string(), &code.to_string());
+    check("stdout", &ran.stdout, &text(case, "stdout").unwrap());
+    let thrown = text(case, "error").map(|e| format!("{e}\n"));
+    let stderr = thrown.or_else(|| text(case, "stderr")).unwrap_or_default();
+    check("stderr", &ran.stderr, &stderr);
+    let (calls, persisted) = split_calls(&text(case, "calls").unwrap_or_default());
+    check("calls", &ran.calls, &calls);
+    check("persisted", &ran.persisted, &persisted);
+    check(
+        "lines",
+        &ran.lines,
+        &text(case, "lines").unwrap_or_default(),
+    );
+    check("left", &ran.left, &text(case, "left").unwrap_or_default());
+    let kept: Vec<(String, String)> = case
+        .get("kept")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|o| o.iter())
+        .map(|(k, v)| (k.to_string_lossy(), v.as_str().unwrap().to_string_lossy()))
+        .collect();
+    check("kept", &format!("{:?}", ran.kept), &format!("{kept:?}"));
+    for (rel, found) in &ran.after {
+        let want = case.get("after").and_then(|a| text(a, rel));
+        check(rel, &format!("{found:?}"), &format!("{want:?}"));
+    }
+    differences
+}
+
 #[test]
 fn the_rehearsal_does_what_the_original_recorded() {
     let recorded = recorded();
@@ -349,6 +392,27 @@ fn the_rehearsal_does_what_the_original_recorded() {
         if name == "npx-absent" {
             continue;
         }
+        let differences = differences_of(case);
+        if !differences.is_empty() {
+            failed.push(format!("{name}\n{}", differences.join("\n")));
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n\n"));
+}
+
+/// The refusals the system words itself, as this platform's original has them.
+#[test]
+fn the_systems_own_refusals_read_as_the_original_recorded() {
+    let file = std::env::var_os("SB_DEVTOOLS_COMPACT1_FIXTURE").map_or_else(
+        || fixtures().join("system.json"),
+        |cases| Path::new(&cases).with_file_name("system.json"),
+    );
+    let mut failed = Vec::new();
+    for case in sb_replay::load_here(&file).unwrap() {
+        let name = case.name;
+        let Outcome::Ok(case) = case.expect else {
+            panic!("{name}: no recorded run");
+        };
         // Root passes over a file's mode, and then nothing refuses.
         if case.get("plain").is_some() && passes_over_modes() {
             println!("{name}: not run by a user no file refuses");
@@ -357,43 +421,7 @@ fn the_rehearsal_does_what_the_original_recorded() {
         if name == "json-full-disk" && !Path::new("/dev/full").exists() {
             continue;
         }
-        let ran = run(case);
-        let mut differences = Vec::new();
-        let mut check = |what: &str, got: &str, want: &str| {
-            if got != want {
-                differences.push(format!("{what}:\n  got  {got:?}\n  want {want:?}"));
-            }
-        };
-        let code = match case.get("code") {
-            Some(Value::Number(n)) => *n as i32,
-            _ => -1,
-        };
-        check("code", &ran.code.to_string(), &code.to_string());
-        check("stdout", &ran.stdout, &text(case, "stdout").unwrap());
-        let thrown = text(case, "error").map(|e| format!("{e}\n"));
-        let stderr = thrown.or_else(|| text(case, "stderr")).unwrap_or_default();
-        check("stderr", &ran.stderr, &stderr);
-        let (calls, persisted) = split_calls(&text(case, "calls").unwrap_or_default());
-        check("calls", &ran.calls, &calls);
-        check("persisted", &ran.persisted, &persisted);
-        check(
-            "lines",
-            &ran.lines,
-            &text(case, "lines").unwrap_or_default(),
-        );
-        check("left", &ran.left, &text(case, "left").unwrap_or_default());
-        let kept: Vec<(String, String)> = case
-            .get("kept")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flat_map(|o| o.iter())
-            .map(|(k, v)| (k.to_string_lossy(), v.as_str().unwrap().to_string_lossy()))
-            .collect();
-        check("kept", &format!("{:?}", ran.kept), &format!("{kept:?}"));
-        for (rel, found) in &ran.after {
-            let want = case.get("after").and_then(|a| text(a, rel));
-            check(rel, &format!("{found:?}"), &format!("{want:?}"));
-        }
+        let differences = differences_of(&case);
         if !differences.is_empty() {
             failed.push(format!("{name}\n{}", differences.join("\n")));
         }

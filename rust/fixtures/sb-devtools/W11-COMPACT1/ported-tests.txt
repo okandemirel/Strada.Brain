@@ -10,9 +10,12 @@ left	says out loud that the ablation harness currently exits 1, and why	reads do
 # entry guard), and "no entry guard compares process.argv[1] by its spelling" scans scripts/ and
 # src/ for that guard; it is about the TypeScript tree.
 #
-# No ported-tests.txt under rust/fixtures left a case for these files.
+# No ported-tests.txt under rust/fixtures left a case for these files. The one row that names what
+# this unit was to drop, sb-launcher's for scripts/eval/compaction-replay.mjs, is already left as not
+# ported; the owner has dropped that script.
 #
 # The recorded runs of the original, replayed:
 #   cases.json "rehearsal"  first_run_rehearsal_test::the_rehearsal_does_what_the_original_recorded
 #                           ("npx-absent": a_missing_program_is_not_a_failing_doctor)
+#   system.json             first_run_rehearsal_test::the_systems_own_refusals_read_as_the_original_recorded
 #   cases.json "smoke"      provider_smoke_test (each case in a process of its own)
