@@ -80,7 +80,8 @@ page.on("requestfailed", (request) => {
   // While the daemon starts, and while the wizard hands its port to the app, how many requests
   // are refused is a matter of time.
   const path = request.url().slice(origin.length);
-  if (path !== "/" && path !== "/health") seen.requests.push(`${request.method()} ${request.url()} failed`);
+  // A request the next navigation cancels was or was not under way by then.
+  if (request.failure()?.errorText !== "net::ERR_ABORTED" && path !== "/" && path !== "/health") seen.requests.push(`${request.method()} ${request.url()} failed`);
 });
 // An answer ends the wait for a request: where the portal leaves a body unread, `requestfinished`
 // never comes.
@@ -167,6 +168,8 @@ function lines(name, shown) {
 // The progress line streams only when a turn takes long enough, so its frames are kept only
 // where the script holds the answer.
 const progress = (name, taken) => (name === "chat: an answer held back" ? taken : { ...taken, received: taken.received.filter((type) => !type.startsWith("stream_")) });
+// Whether the model list is old enough to be asked for again after a reconnect is a matter of time.
+const refetched = (name, taken) => (name !== "connection: dropped" ? taken : { ...taken, requests: taken.requests.filter((line) => !/\/api\/providers\/models /.test(line)) });
 const handedOver = (name, taken) => {
   if (name !== "setup: saved, the app is up") return taken;
   return {
@@ -181,7 +184,7 @@ class Enough extends Error {}
 async function step(name, act) {
   await act();
   await settle();
-  const taken = progress(name, handedOver(name, seen));
+  const taken = refetched(name, progress(name, handedOver(name, seen)));
   seen = { console: [], requests: [], sent: [], received: [] };
   steps.push({
     name,
