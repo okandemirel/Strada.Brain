@@ -41,11 +41,24 @@ impl Server {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { continue };
                 let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
-                let request = lines.next().and_then(Result::ok).unwrap_or_default();
-                for line in lines.by_ref() {
-                    if line.unwrap_or_default().is_empty() {
-                        break;
+                let mut head = || {
+                    let first = lines.next().and_then(Result::ok).unwrap_or_default();
+                    for line in lines.by_ref() {
+                        if line.unwrap_or_default().is_empty() {
+                            break;
+                        }
                     }
+                    first
+                };
+                let mut request = head();
+                // As a proxy: the tunnel is accepted and the request inside it served.
+                if request.starts_with("CONNECT ") {
+                    log.lock().unwrap().push(request.clone());
+                    if !request.contains(":80 ") {
+                        continue;
+                    }
+                    let _ = stream.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n");
+                    request = head();
                 }
                 let path = request.split(' ').nth(1).unwrap_or_default().to_owned();
                 log.lock().unwrap().push(path.clone());
@@ -433,55 +446,91 @@ fn the_version_started_last_is_kept() {
     assert_eq!(install.store(), [".started", "1.0.0", "3.0.0", "4.0.0"]);
 }
 
-/// npm puts a new folder in the place of the package's, and runs its scripts while the old one
-/// is still beside it.
+/// npm puts a new folder in the place of the package's, scripts run or not: the store beside it
+/// keeps the programs.
 #[test]
 fn an_update_of_the_npm_package_keeps_the_program_before() {
     let server = Server::start();
     let modules = tempfile::tempdir().unwrap();
     let folder = modules.path().join("node_modules");
     fs::create_dir(&folder).unwrap();
-    let (root, replaced) = (
-        folder.join("strada-brain"),
-        folder.join(".strada-brain-Ab12Cd34"),
-    );
-    let install = Install::new("1.0.0");
-    install.publish(&server, "1.0.0", "1.0.0");
-    install.install(&server.url, "", None);
-    install.strada(Some("rust"), &["status"]);
-    fs::rename(install.folder.path(), &replaced).unwrap();
-
-    let update = Install::new("2.0.0");
-    update.publish(&server, "2.0.0", "2.0.0");
-    fs::rename(update.folder.path(), &root).unwrap();
-    let run = |url: &str| {
+    let root = folder.join("strada-brain");
+    let store = folder.join(".strada-native");
+    let put = |install: Install| {
+        let _ = fs::remove_dir_all(&root);
+        fs::rename(install.folder.path(), &root).unwrap();
+    };
+    let run = |args: &[&str]| {
         Command::new("node")
             .arg(root.join("scripts/native-binary.mjs"))
-            .args(["install", "--base-url", url])
+            .args(args)
             .output()
             .unwrap()
     };
-    let store = root.join("node_modules/.strada-native");
-    // A download that fails keeps it too.
-    let failed = run(&format!("{}/nowhere", server.url));
-    assert!(text(&failed.stdout).contains("HTTP 404"), "{failed:?}");
+    let releases = Install::new("0.0.0");
+    for version in ["1.0.0", "2.0.0"] {
+        releases.set_version(version);
+        releases.publish(&server, version, version);
+    }
+    put(Install::new("1.0.0"));
+    run(&["install", "--base-url", &server.url]);
     assert!(store.join("1.0.0/strada").exists());
-    fs::remove_dir_all(&store).unwrap();
 
-    let done = run(&server.url);
+    // An update whose scripts did not run, as with npm 12: the program before is there.
+    put(Install::new("2.0.0"));
+    assert!(store.join("1.0.0/strada").exists());
+    let done = run(&["install", "--base-url", &server.url]);
     assert!(text(&done.stdout).contains("installed"), "{done:?}");
-    assert!(store.join("2.0.0/strada").exists());
-    fs::remove_dir_all(&replaced).unwrap();
+    let asked = server.asked();
+
+    // A rollback without network: nothing is downloaded.
+    put(Install::new("1.0.0"));
+    let back = run(&["install", "--base-url", &format!("{}/nowhere", server.url)]);
+    assert!(back.status.success(), "{back:?}");
+    assert_eq!(server.asked(), asked, "{back:?}");
     let kept = Command::new(store.join("1.0.0/strada"))
         .arg("--strada-native-version")
         .output()
         .unwrap();
     assert_eq!(text(&kept.stdout), "1.0.0\n");
+    assert!(!root.join("node_modules").exists());
+}
+
+/// Node's fetch follows no proxy variable by itself.
+#[test]
+fn the_download_goes_through_the_proxy_the_environment_names() {
+    let server = Server::start();
+    let install = Install::new("9.8.7");
+    install.publish(&server, "9.8.7", "9.8.7");
+    let run = |variable: &str, base: &str| {
+        let mut command = install.node();
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "NO_PROXY",
+            "NODE_USE_ENV_PROXY",
+        ] {
+            command.env_remove(name).env_remove(name.to_lowercase());
+        }
+        let done = command
+            .env(variable, &server.url)
+            .arg("scripts/native-binary.mjs")
+            .args(["install", "--base-url", base])
+            .output()
+            .unwrap();
+        text(&done.stdout)
+    };
+    // A name that does not resolve: only the proxy can answer for it.
+    let secure = run("HTTPS_PROXY", "https://releases.invalid");
+    assert!(secure.contains("could not download"), "{secure}");
     assert_eq!(
-        fs::read_to_string(store.join(".started")).unwrap(),
-        "1.0.0",
-        "the program of the running version"
+        server.asked.lock().unwrap().first().map(String::as_str),
+        Some("CONNECT releases.invalid:443 HTTP/1.1")
     );
+    let _ = fs::remove_file(install.at("node_modules/.strada-native/.unavailable-9.8.7"));
+    let plain = run("HTTP_PROXY", "http://releases.invalid");
+    assert!(plain.contains("installed"), "{plain}");
+    assert!(install.stored("9.8.7").exists());
 }
 
 /// A package that another user installed: its store cannot be made.

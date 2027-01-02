@@ -83,6 +83,13 @@ fn install_root() -> String {
         return root;
     }
     let program = std::env::current_exe().and_then(std::fs::canonicalize);
+    if let Some(root) = program
+        .as_deref()
+        .ok()
+        .and_then(sb_app::native::package_beside_store)
+    {
+        return root;
+    }
     let folder = program
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_string_lossy().into_owned()))

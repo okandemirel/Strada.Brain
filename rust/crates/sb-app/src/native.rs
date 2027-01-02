@@ -9,8 +9,28 @@ use sb_js::path;
 /// The sole argument that makes the program print the version it was built as.
 pub const VERSION_ARGUMENT: &str = "--strada-native-version";
 
-/// Where `scripts/native-binary.mjs` keeps the programs, below the install root.
-const STORE: [&str; 2] = ["node_modules", ".strada-native"];
+const STORE: &str = ".strada-native";
+const NODE_MODULES: &str = "node_modules";
+
+/// `storeDir` of `scripts/native-binary.mjs`: beside an npm package, which npm replaces at an
+/// update, else in the checkout's own `node_modules`.
+fn store_dir(root: &str) -> String {
+    let parent = path::dirname(root);
+    if path::basename(&parent) == NODE_MODULES {
+        path::join(&[&parent, STORE])
+    } else {
+        path::join(&[root, NODE_MODULES, STORE])
+    }
+}
+
+/// The package a program in a store beside it belongs to, for a start that was told no root.
+pub fn package_beside_store(program: &Path) -> Option<String> {
+    let store = program.parent()?.parent()?;
+    let modules = store.parent()?;
+    let root = modules.join("strada-brain");
+    let beside = store.file_name()? == STORE && modules.file_name()? == NODE_MODULES;
+    (beside && root.join("package.json").is_file()).then(|| root.to_string_lossy().into_owned())
+}
 
 /// The install `scripts/native-binary.mjs` started this program for, which the program's own
 /// place does not tell where that install's `node_modules` is a link to another's.
@@ -24,7 +44,7 @@ pub fn handed_root() -> Option<String> {
 /// Whether `program` is in the store of the install at `root`, links resolved: macOS names a
 /// running program by the path it was started with.
 pub fn is_installed(root: &str, program: &Path) -> bool {
-    let store = path::join(&[root, STORE[0], STORE[1]]);
+    let store = store_dir(root);
     match (std::fs::canonicalize(program), std::fs::canonicalize(store)) {
         (Ok(program), Ok(store)) => program.starts_with(store),
         _ => false,
@@ -48,7 +68,7 @@ pub fn installed_binary(root: &str) -> Option<String> {
         && version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ".+-".contains(c));
-    let program = path::join(&[root, STORE[0], STORE[1], &version, "strada"]);
+    let program = path::join(&[&store_dir(root), &version, "strada"]);
     (usable && Path::new(&program).exists()).then_some(program)
 }
 

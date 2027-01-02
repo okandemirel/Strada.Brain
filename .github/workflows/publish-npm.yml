@@ -208,7 +208,7 @@ jobs:
             exit 1
           fi
           node scripts/release/verify-installed-shrinkwrap.mjs "$PREFIX/lib/node_modules/strada-brain"
-          if [ ! -x "$PREFIX/lib/node_modules/strada-brain/node_modules/.strada-native/$VERSION/strada" ]; then
+          if [ ! -x "$PREFIX/lib/node_modules/.strada-native/$VERSION/strada" ]; then
             echo "::error::The install did not fetch the native program."
             exit 1
           fi

@@ -6,18 +6,24 @@
 // `install` runs from package.json's postinstall and postbuild and always exits 0: without the
 // program, Strada runs on Node.
 //
-// Layout: <install>/node_modules/.strada-native/<version>/strada[.exe]. git ignores it at every
-// commit, and npm leaves a folder of this name alone. A version folder appears by one rename,
+// Layout: <store>/<version>/strada[.exe]. An npm package's store is beside it,
+// node_modules/.strada-native, because npm replaces the package's folder at an update; a
+// checkout's is its own node_modules/.strada-native. git ignores that at every commit, and npm
+// leaves a folder of this name alone. A version folder appears by one rename,
 // after the download matched its checksum and the program said it is that version.
 
 import { createHash } from "node:crypto";
 import {
-  chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync,
+  chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync,
   rmSync, statSync, utimesSync, writeFileSync,
 } from "node:fs";
+import { isIP, isIPv6 } from "node:net";
+import http from "node:http";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import tls from "node:tls";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
@@ -43,7 +49,8 @@ export const archiveName = (version, key) => `strada-${version}-${key}.gz`;
 export const checksumName = (version) => `strada-${version}-SHA256SUMS`;
 
 export function storeDir(root = ROOT_DIR) {
-  return path.join(root, "node_modules", ".strada-native");
+  const parent = path.dirname(root);
+  return path.join(path.basename(parent) === "node_modules" ? parent : path.join(root, "node_modules"), ".strada-native");
 }
 
 function programName(platform = process.platform) {
@@ -134,38 +141,6 @@ function lastStarted(store) {
   }
 }
 
-/**
- * npm replaces a package's folder, the store in it included, and keeps the old one beside it as
- * `.<folder>-<hash>` until the scripts are done: the programs in there are kept. Without scripts
- * (npm 12, `--ignore-scripts`) they are gone.
- */
-function keepReplaced(root, store, work) {
-  const parent = path.dirname(root);
-  if (path.basename(parent) !== "node_modules") return;
-  for (const name of readdirSync(parent)) {
-    if (!name.startsWith(`.${path.basename(root)}-`)) continue;
-    const from = storeDir(path.join(parent, name));
-    if (!existsSync(from)) continue;
-    for (const { name: version, at } of versions(from)) {
-      const target = path.join(store, version);
-      const program = path.join(from, version, programName());
-      if (existsSync(target) || !existsSync(program)) continue;
-      const beside = path.join(work, version);
-      mkdirSync(beside, { recursive: true });
-      const kept = path.join(beside, programName());
-      try {
-        linkSync(program, kept);
-      } catch {
-        copyFileSync(program, kept);
-      }
-      utimesSync(beside, new Date(at), new Date(at));
-      renameSync(beside, target);
-    }
-    const started = lastStarted(from);
-    if (started && !lastStarted(store)) writeFileSync(path.join(store, STARTED), started);
-  }
-}
-
 /** Keeps the version just installed, the one installed before it, and the one started last. */
 function prune(store, version) {
   const started = lastStarted(store);
@@ -200,10 +175,118 @@ function firstTime(store, marker) {
   return true;
 }
 
-async function download(url, timeoutMs) {
+/**
+ * The proxy the environment names for `url`, read as src/common/env-proxy.ts reads it, or null.
+ * Loopback is direct whatever NO_PROXY says, and a value that is no http(s) URL counts as unset.
+ */
+function proxyFor(url, env) {
+  const value = (upper, lower) => (env[upper] ?? env[lower] ?? "").trim() || undefined;
+  const proxy = (upper, lower) => {
+    const named = value(upper, lower);
+    if (!named) return null;
+    try {
+      const parsed = new URL(/^[a-z][a-z\d+.-]*:\/\//iu.test(named) ? named : `http://${named}`);
+      return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const secure = url.protocol === "https:";
+  const http_ = proxy("HTTP_PROXY", "http_proxy");
+  const chosen = secure ? (proxy("HTTPS_PROXY", "https_proxy") ?? http_) : http_;
+  if (!chosen) return null;
+  const host = url.hostname.toLowerCase();
+  const port = Number(url.port) || (secure ? 443 : 80);
+  const direct = (value("NO_PROXY", "no_proxy") ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .map((entry) => (isIPv6(entry) ? `[${entry}]` : entry))
+    .concat("localhost", "127.0.0.1", "[::1]")
+    .some((entry) => {
+      const pinned = /^(.+):(\d+)$/u.exec(entry);
+      const name = (pinned?.[1] ?? entry).replace(/^\*?\./u, "");
+      if (pinned && Number(pinned[2]) !== port) return false;
+      return name === "*" || host === name || host.endsWith(`.${name}`);
+    });
+  return direct ? null : chosen;
+}
+
+/** A socket to the host of `url` through a CONNECT tunnel of `proxy`. */
+function tunnel(proxy, url, signal) {
+  const authority = `${url.hostname}:${url.port || (url.protocol === "https:" ? 443 : 80)}`;
+  return new Promise((resolve, reject) => {
+    const headers = { host: authority };
+    if (proxy.username || proxy.password) {
+      const credentials = `${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`;
+      headers["proxy-authorization"] = `Basic ${Buffer.from(credentials).toString("base64")}`;
+    }
+    const asked = (proxy.protocol === "https:" ? https : http).request({
+      host: proxy.hostname.replace(/^\[(.*)\]$/u, "$1"),
+      port: proxy.port || (proxy.protocol === "https:" ? 443 : 80),
+      method: "CONNECT",
+      path: authority,
+      headers,
+      agent: false,
+      signal,
+    });
+    asked.once("connect", (response, socket) => {
+      if (response.statusCode === 200) return resolve(socket);
+      socket.destroy();
+      reject(new Error(`the proxy answered HTTP ${response.statusCode}`));
+    });
+    asked.once("error", reject);
+    asked.end();
+  });
+}
+
+/**
+ * `fetch` through the proxy the environment names: Node's own follows none unless
+ * NODE_USE_ENV_PROXY is set. Redirects are followed, as a release download has them.
+ */
+async function proxiedFetch(address, { signal }, env) {
+  let url = new URL(address);
+  if ((env.NODE_USE_ENV_PROXY ?? "").trim()) return fetch(url, { signal });
+  for (let followed = 0; followed <= 20; followed++) {
+    const proxy = proxyFor(url, env);
+    if (!proxy) return fetch(url, { signal });
+    try {
+      const socket = await tunnel(proxy, url, signal);
+      const secure = url.protocol === "https:";
+      const host = url.hostname.replace(/^\[(.*)\]$/u, "$1");
+      // An address has no server name; `host` is what the certificate is checked against.
+      const over = { socket, host, ...(isIP(host) ? {} : { servername: host }) };
+      const response = await new Promise((resolve, reject) => {
+        const asked = (secure ? https : http).request(url, {
+          signal,
+          createConnection: () => (secure ? tls.connect(over) : socket),
+        });
+        asked.once("response", resolve);
+        asked.once("error", reject);
+        asked.end();
+      });
+      const { statusCode: status, headers } = response;
+      if ([301, 302, 303, 307, 308].includes(status) && headers.location) {
+        socket.destroy();
+        url = new URL(headers.location, url);
+        continue;
+      }
+      const chunks = [];
+      for await (const chunk of response) chunks.push(chunk);
+      socket.destroy();
+      return new Response(Buffer.concat(chunks), { status });
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      throw new TypeError("fetch failed", { cause: error });
+    }
+  }
+  throw new TypeError("fetch failed", { cause: new Error("redirect count exceeded") });
+}
+
+async function download(url, timeoutMs, env) {
   let response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    response = await proxiedFetch(url, { signal: AbortSignal.timeout(timeoutMs) }, env);
     if (response.ok) return Buffer.from(await response.arrayBuffer());
   } catch (error) {
     const cause = error.cause?.code ?? error.cause?.message ?? error.name;
@@ -250,11 +333,6 @@ export async function installNativeBinary(options = {}) {
     const name = archiveName(version, key);
     const work = path.join(store, `.tmp-${process.pid}`);
     try {
-      try {
-        keepReplaced(root, store, work);
-      } catch {
-        // A rollback downloads it again.
-      }
       const there = existsSync(installed);
       if (there && !probeProgram(installed, version)) {
         try {
@@ -270,11 +348,12 @@ export async function installNativeBinary(options = {}) {
       // Before the download, which is for nothing where this fails.
       mkdirSync(path.join(work, version), { recursive: true });
       onStep("checksums");
-      const sums = await download(`${base}/${checksumName(version)}`, SUMS_TIMEOUT_MS);
+      const env = options.env ?? process.env;
+      const sums = await download(`${base}/${checksumName(version)}`, SUMS_TIMEOUT_MS, env);
       const expected = listedChecksum(sums.toString("utf8"), name);
       if (!expected) throw new Error(`${checksumName(version)} lists no ${name}`);
       onStep("archive");
-      const archive = await download(`${base}/${name}`, ARCHIVE_TIMEOUT_MS);
+      const archive = await download(`${base}/${name}`, ARCHIVE_TIMEOUT_MS, env);
       onStep("write");
       const beside = path.join(work, name);
       writeFileSync(beside, archive);
