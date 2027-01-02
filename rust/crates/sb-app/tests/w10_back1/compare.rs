@@ -47,7 +47,6 @@ pub fn related(
     for (name, lines) in &mut stores {
         lines.retain(|line| !drop(name, line));
     }
-    stores.retain(|_, lines| !lines.is_empty());
     agents_by_content(named_by_place(stores))
 }
 

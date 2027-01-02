@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [w10_cmp1_shadow, w10_cmp2_shadow, w10_cmp3_shadow, w10_back1]
+        target: [w10_back1]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
