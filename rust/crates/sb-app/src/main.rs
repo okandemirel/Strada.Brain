@@ -32,12 +32,43 @@ fn main() -> ExitCode {
 
 /// The root commands in this process.
 fn rust_engine(root: &str, args: &[OsString]) -> ExitCode {
+    name_as_the_app(root, args);
     ignore_file_size_signal();
     let args: Vec<String> = args
         .iter()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
     ExitCode::from(sb_app::index::run(root, &args, widths()))
+}
+
+/// `status`, `kill` and `restart` of the Node engine find a runtime by its command line, which
+/// names the app's script before `start`, `cli` or `supervise`
+/// (`parsePsRuntimeProcesses`). A command that stays up is started once more, in place and under
+/// the same pid, with that script in its first argument. Where that fails, it runs as it is and
+/// the runtime lock still names it.
+#[cfg(unix)]
+fn name_as_the_app(root: &str, args: &[OsString]) {
+    use std::os::unix::process::CommandExt;
+
+    let stays = args
+        .first()
+        .is_some_and(|first| first == "start" || first == "cli" || first == "supervise");
+    let script = sb_js::path::join(&[root, "dist", "index.js"]);
+    let name = format!("strada {script}");
+    if !stays
+        || std::env::args_os()
+            .next()
+            .is_some_and(|first| *first == *name)
+    {
+        return;
+    }
+    if let Ok(program) = std::env::current_exe() {
+        // Returns only when the program could not be started.
+        let _ = std::process::Command::new(program)
+            .arg0(name)
+            .args(args)
+            .exec();
+    }
 }
 
 /// The install this program belongs to: the nearest folder above it, links resolved, whose

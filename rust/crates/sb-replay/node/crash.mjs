@@ -1,7 +1,7 @@
 // The crash points of the original, preloaded so that no source of it changes: each SQL
-// statement of better-sqlite3 (`before sql <text>`, `after sql <text>`) and each synchronous
-// write, rename, link and unlink of a file (`before fs rename <name>`, ...). `point` is for a
-// script that names its own. The protocol is that of `sb_replay::crash`.
+// statement of better-sqlite3 (`before sql <text>`, `after sql <text>`) and each write, rename,
+// link and unlink of a file, synchronous or promised (`before fs rename <name>`, ...). `point` is
+// for a script that names its own. The protocol is that of `sb_replay::crash`.
 import fs from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { basename } from "node:path";
@@ -14,10 +14,13 @@ if (at !== undefined && !(/^[0-9]+$/.test(count) && Number(count) > 0)) {
 }
 const nth = Number(count);
 const announce = process.env.SB_CRASH_ANNOUNCE;
-const { writeFileSync, renameSync } = fs;
+const trace = process.env.SB_CRASH_TRACE;
+const { writeFileSync, renameSync, openSync, writeSync } = fs;
+const traced = trace === undefined ? undefined : openSync(trace, "a");
 let seen = 0;
 
 export function point(name) {
+  if (traced !== undefined) writeSync(traced, `${name.replaceAll("\n", " ")}\n`);
   if (at === undefined || !name.startsWith(at) || ++seen !== nth) return;
   writeFileSync(`${announce}.part`, name);
   renameSync(`${announce}.part`, announce);
@@ -37,14 +40,46 @@ function around(target, method, name) {
   };
 }
 
+/** The name of a file without what is drawn for each run, so that a later run has it too. */
+function named(path) {
+  return basename(String(path))
+    .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "<uuid>")
+    .replace(/^[0-9a-f]{16}\./, "<hash>.")
+    .replace(/^[0-9a-f]{8}$/, "<hash>")
+    .replace(/^(strada-.*-)[A-Za-z0-9]{6}$/, "$1<drawn>")
+    .replace(/^task-[0-9a-f]{8}-/, "task-<id>-")
+    .replace(/(\.\d+)+(\.[0-9a-f]{8})?\.tmp$/, ".<drawn>.tmp")
+    .replace(/\.abandoned\.\d+\.[0-9a-f]+$/, ".abandoned.<drawn>");
+}
+
+/** Whether `open` with these flags makes a file or empties one. */
+const makes = (flags) => typeof flags === "number"
+  ? (flags & (fs.constants.O_TRUNC | fs.constants.O_EXCL)) !== 0
+  : /[wx]/.test(String(flags ?? "r"));
+
 // Every point is raised, whatever the prefix asked for reads like: `""` and `"before"` are
 // prefixes of them too.
-if (at !== undefined) {
+if (at !== undefined || trace !== undefined) {
   // The name of the file that changes: the destination, where there are two.
-  const files = { writeFileSync: ["write", 0], renameSync: ["rename", 1], linkSync: ["link", 1], unlinkSync: ["unlink", 0] };
+  const files = {
+    writeFile: ["write", 0], copyFile: ["write", 1], rename: ["rename", 1], link: ["link", 1],
+    unlink: ["unlink", 0], rm: ["unlink", 0],
+  };
+  const opened = (target, method) => {
+    const plain = target[method];
+    around(target, method, (path) => `fs write ${named(path)}`);
+    const pointed = target[method];
+    target[method] = function (path, flags, ...rest) {
+      return (makes(flags) ? pointed : plain).call(this, path, flags, ...rest);
+    };
+  };
   for (const [method, [verb, which]] of Object.entries(files)) {
-    around(fs, method, (...args) => `fs ${verb} ${basename(String(args[which]))}`);
+    const name = (...args) => `fs ${verb} ${named(args[which])}`;
+    around(fs, `${method}Sync`, name);
+    around(fs.promises, method, name);
   }
+  opened(fs, "openSync");
+  opened(fs.promises, "open");
   syncBuiltinESMExports();
 
   const require = createRequire(new URL("../../../../package.json", import.meta.url));

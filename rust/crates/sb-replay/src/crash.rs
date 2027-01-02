@@ -4,10 +4,11 @@
 //! there to be killed. Without those the call costs a flag read. `node/crash.mjs` is the same
 //! for the original.
 
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 struct Plan {
     at: String,
@@ -45,8 +46,27 @@ fn count(text: &str) -> u64 {
     }
 }
 
+/// `SB_CRASH_TRACE`: the file each point reached is appended to, a line each, so that a test can
+/// choose the points it stops at.
+fn trace() -> Option<&'static Mutex<File>> {
+    static TRACE: OnceLock<Option<Mutex<File>>> = OnceLock::new();
+    TRACE
+        .get_or_init(|| {
+            let path = std::env::var_os("SB_CRASH_TRACE")?;
+            let file = OpenOptions::new().append(true).create(true).open(path);
+            file.ok().map(Mutex::new)
+        })
+        .as_ref()
+}
+
 /// A named point. Returns unless this is where the run is to stop.
 pub fn point(name: &str) {
+    if let Some(trace) = trace() {
+        let mut file = trace.lock().unwrap_or_else(PoisonError::into_inner);
+        let line = format!("{}\n", name.replace('\n', " "));
+        // A trace that cannot be written chooses no points, which the test sees.
+        let _ = file.write_all(line.as_bytes());
+    }
     let Some(plan) = plan() else { return };
     if !name.starts_with(&plan.at) || plan.seen.fetch_add(1, Ordering::SeqCst) + 1 != plan.nth {
         return;
@@ -68,7 +88,7 @@ pub fn point(name: &str) {
 /// The point before or after an SQL statement: `before sql <text>`, the white space of the text
 /// (JavaScript's) collapsed to single spaces.
 pub fn sql_point(phase: &str, sql: &str) {
-    if plan().is_some() {
+    if plan().is_some() || trace().is_some() {
         let words: Vec<&str> = sql
             .split(sb_js::is_js_space)
             .filter(|w| !w.is_empty())

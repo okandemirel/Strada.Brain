@@ -8,6 +8,14 @@ use sb_replay::shadow::{Frame, PATIENCE, Running, ShadowError, WebSocket};
 /// How long nothing has to happen for the daemon to count as at rest.
 const QUIET: Duration = Duration::from_secs(3);
 
+/// `SB_QUIET_MS` shortens it for a long sweep, whose differences are then run again without.
+fn quiet() -> Duration {
+    let asked = std::env::var("SB_QUIET_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok());
+    asked.map_or(QUIET, Duration::from_millis)
+}
+
 pub struct Web {
     socket: WebSocket,
     /// Every frame of the server, in order.
@@ -34,13 +42,18 @@ pub fn settle(running: &mut Running<'_>) -> Result<(), ShadowError> {
             seen = now;
             since = Instant::now();
         }
-        since.elapsed() > QUIET
+        since.elapsed() > quiet()
     })
 }
 
 impl Web {
     /// Connects when the port answers, and identifies itself.
     pub fn open(running: &mut Running<'_>, port: u16) -> Result<Web, ShadowError> {
+        Web::open_as(running, port, r#"{"type":"session_init"}"#)
+    }
+
+    /// As [`Web::open`], identifying itself with `init` (a browser that comes back).
+    pub fn open_as(running: &mut Running<'_>, port: u16, init: &str) -> Result<Web, ShadowError> {
         let mut socket = None;
         let mut last = String::new();
         running
@@ -62,7 +75,7 @@ impl Web {
             socket,
             frames: Vec::new(),
         };
-        web.send(r#"{"type":"session_init"}"#, running)?;
+        web.send(init, running)?;
         web.until(running, "the identity", |f| f.contains("\"profileToken\""))?;
         Ok(web)
     }

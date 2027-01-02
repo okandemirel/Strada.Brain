@@ -180,6 +180,18 @@ impl Bench {
         self.drive_here(side, input, None, script)
     }
 
+    /// [`Bench::drive`] with the process killed at `crash`.
+    pub fn drive_to_crash(
+        &self,
+        side: &Side,
+        input: &Input,
+        crash: &Crash,
+        script: impl FnOnce(&mut Running<'_>) -> Result<(), ShadowError>,
+    ) -> Result<Effects, ShadowError> {
+        self.seed(input)?;
+        self.drive_here(side, input, Some(crash), script)
+    }
+
     /// Drives a side in what is there. The script ends the process (or leaves that to this: a
     /// process still there after it is sent SIGTERM). With `crash`, the process is killed when
     /// it reaches that point.
@@ -211,7 +223,7 @@ impl Bench {
             pipe.write_all(&input.stdin)?;
         }
         let said = script(&mut running);
-        let reached = running.crashed();
+        let mut reached = running.crashed();
         if reached {
             running.group.kill()?;
         } else {
@@ -224,6 +236,11 @@ impl Bench {
         let status = loop {
             if let Some(status) = running.child.try_wait()? {
                 break status;
+            }
+            // A point reached in the teardown: it waits there to be killed.
+            if !reached && running.crashed() {
+                reached = true;
+                running.group.kill()?;
             }
             if started.elapsed() > self.timeout {
                 return Err(ShadowError::Hung {
