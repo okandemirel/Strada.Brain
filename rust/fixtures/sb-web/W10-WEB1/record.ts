@@ -38,7 +38,7 @@ const out = resolve(process.argv[2]!);
 const root = realpathSync(mkdtempSync(join(tmpdir(), "sb-web-")));
 process.chdir(root);
 
-const src = `${repository}/src`;
+const src = pathToFileURL(resolve(repository, "src")).href;
 await import(`${src}/core/database-backup.js`);
 const { createLogger, getLogRingBuffer, getLogger } = await import(`${src}/utils/logger.js`);
 createLogger("debug", join(root, "record.log"));

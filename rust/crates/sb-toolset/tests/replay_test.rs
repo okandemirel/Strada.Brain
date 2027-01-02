@@ -168,7 +168,8 @@ async fn scenario(name: String, spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>
     let at = format!("s{}", stand.scenarios.get());
     let root = temp.dir(&at);
     let temp_path = temp.path().to_str().unwrap().to_owned();
-    let project = temp.dir(&format!("{at}/Game"));
+    temp.dir(&format!("{at}/Game"));
+    let project = sb_js::path::join(&[&root, "Game"]);
     temp.dir(&format!("{at}/Game/Assets"));
     let in_project = flag(&spec, "inProject") == Some(true);
     let package = if in_project {
@@ -638,7 +639,8 @@ async fn life(spec: Value, temp: Rc<TempDir>, stand: Rc<Stand>) -> Value {
     let at = format!("l{}", stand.scenarios.get());
     let root = temp.dir(&at);
     let temp_path = temp.path().to_str().unwrap().to_owned();
-    let project = temp.dir(&format!("{at}/Game"));
+    temp.dir(&format!("{at}/Game"));
+    let project = sb_js::path::join(&[&root, "Game"]);
     temp.dir(&format!("{at}/Game/Assets"));
     if let Some(mcps) = member(&spec, "mcps").as_object() {
         for (name, mcp) in mcps.iter() {
