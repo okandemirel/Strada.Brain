@@ -1475,8 +1475,12 @@ fn replay(path: &Path) {
     // Left out on Windows: the worlds that overwrite or delete the database while it is open,
     // which Windows allows neither. Listed in sb-proc/RECORD-W10-WIN1.md.
     let mut cases = sb_replay::load_here(path).expect("the fixture");
-    // The recording's folder and separators, read as the actual side is.
-    for case in &mut cases {
+    // The recording's folder and separators, read as the actual side is: the operations that run
+    // in a folder of their own.
+    for case in cases
+        .iter_mut()
+        .filter(|case| ["brokenStore", "authorizeFile"].contains(&case.op.as_str()))
+    {
         case.expect = match &case.expect {
             Outcome::Ok(value) => Outcome::Ok(masked(value, "\u{1}")),
             Outcome::Err { name, message } => {

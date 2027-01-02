@@ -292,7 +292,8 @@ fn shown(path: &str) -> String {
 /// `/a/b` is a place nobody has. Resolved on Windows it takes the drive, where `$UP2` can be a
 /// folder as near the top as `D:\a` (CI's) and take its first name for itself.
 fn unplaced(target: &str, resolved: String) -> String {
-    if cfg!(windows) && target.starts_with('/') && resolved.as_bytes().get(1) == Some(&b':') {
+    let derived = cfg!(windows) && !NATIVE.get();
+    if derived && target.starts_with('/') && resolved.as_bytes().get(1) == Some(&b':') {
         return resolved.chars().skip(2).collect();
     }
     resolved

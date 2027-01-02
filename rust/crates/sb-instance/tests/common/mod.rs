@@ -220,6 +220,11 @@ pub fn with_recorded_separators(value: &Value) -> Value {
     }
 }
 
+thread_local! {
+    /// The case being played was recorded on this system.
+    pub static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Whether an input holds a lock of this host that names no pid namespace. On Linux that is
 /// another container's lock, elsewhere this system's own, so the answer is Linux's alone.
 pub fn names_no_namespace(input: &Value) -> bool {
@@ -325,10 +330,11 @@ impl World {
     }
 
     fn fill(&self, template: &str) -> String {
-        // Where a lock records no pid namespace, neither does a template of one.
+        // Where a lock records no pid namespace, neither does a template of one: for the Linux
+        // answers. A recording of this system was made with the field in place, naming "none".
         let template = match self.namespace.get() {
-            Some(_) => template.to_owned(),
-            None => without_field(template, "pidNamespace", "$NS"),
+            None if !NATIVE.get() => without_field(template, "pidNamespace", "$NS"),
+            _ => template.to_owned(),
         };
         template
             .replace("$PID", &std::process::id().to_string())

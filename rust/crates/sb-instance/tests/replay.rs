@@ -78,7 +78,9 @@ fn replay(name: &str) {
     for case in &mut cases {
         let derived = derived(case);
         if let Outcome::Ok(value) = &mut case.expect {
-            *value = common::without_linux_identity(value);
+            if derived || !cfg!(windows) {
+                *value = common::without_linux_identity(value);
+            }
             if derived {
                 *value = common::as_on_windows(value);
             }
@@ -96,7 +98,11 @@ fn replay(name: &str) {
             .filter(|case| derived(case))
             .for_each(below_a_link_to_a_file_on_windows);
     }
-    let compared = |case: &Case| match run(case) {
+    let played = |case: &Case| {
+        common::NATIVE.set(cfg!(windows) && here.contains(&case.name));
+        run(case)
+    };
+    let compared = |case: &Case| match played(case) {
         Outcome::Ok(value) if cfg!(windows) => {
             Outcome::Ok(common::with_recorded_separators(&value))
         }

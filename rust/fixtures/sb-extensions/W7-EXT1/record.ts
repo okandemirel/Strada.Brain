@@ -57,7 +57,7 @@ for (const registry of I.registries) {
 }
 
 const bin = realpathSync(mkdtempSync(join(tmpdir(), "sb-bin-")));
-standIn(bin, "which", "case \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n");
+for (const name of process.platform === "win32" ? ["which", "where"] : ["which"]) standIn(bin, name, "case \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n");
 const oldPath = process.env.PATH;
 process.env.PATH = `${bin}${delimiter}${oldPath}`;
 process.env.SBT_SET = "1";

@@ -59,7 +59,8 @@ export async function run(scenario: Scenario): Promise<unknown> {
   const bin = at("bin");
   mkdirSync(bin);
   standIn(bin, "git", FAKE_GIT.slice("#!/bin/sh\n".length));
-  standIn(bin, "which", "case \"$1\" in sh|git) exit 0;; *) exit 1;; esac\n");
+  // Windows asks `where` in its place.
+  for (const name of process.platform === "win32" ? ["which", "where"] : ["which"]) standIn(bin, name, "case \"$1\" in sh|git) exit 0;; *) exit 1;; esac\n");
   const saved = { ...process.env };
   const savedFetch = globalThis.fetch;
   process.env.PATH = `${bin}${delimiter}${saved.PATH}`;
