@@ -68,7 +68,7 @@ jobs:
       - name: Record the original on Windows
         if: always() && steps.check.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows"
       - name: Upload the recordings
         if: always() && steps.check.outcome == 'success'

@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { existsFixture, readFixtureText, writeFixture } from "../crates/sb-replay/node/pack.mjs";
 
-/** Fixture folder, recording script, fixture name, seed of the held-out inputs. */
+/** Fixture folder, recording script, fixture name, seed of the held-out inputs, time zone. */
 const RECORDERS = [
   ["sb-workspace/W4-WS1", "record.ts", "cases"],
   ["sb-workspace/W4-WS1", "record.ts", "heldout", "90210"],
@@ -40,7 +40,7 @@ const RECORDERS = [
   // A `.env` laid over an environment.
   ["sb-app/W10-ENV1", "heldout.ts", "heldout"],
   // Log lines end as the system's do, and the rotation counts their bytes.
-  ["sb-log", "record-logger.ts", "logger"],
+  ["sb-log", "record-logger.ts", "logger", undefined, "America/St_Johns"],
   // The root commands as processes.
   ["sb-app/W10-SWT1", "record.ts", "root"],
   // `path.join` names the folders of the commands' reports.
@@ -81,7 +81,7 @@ const RECORDERS = [
   ["sb-daemon/W9-DMN4", "deploy.ts", "edges", "edges"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
-const LIMIT = 240_000;
+const LIMIT = 420_000;
 
 const windows = process.platform === "win32";
 const repository = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -164,10 +164,10 @@ const machine = [temp, RUNNER_TEMP, GITHUB_WORKSPACE, repository, USERPROFILE, S
   .filter((dir) => dir !== undefined && dir.length > 5)
   .map(plain);
 
-function record(script, full, seed, log) {
+function record(script, full, seed, log, tz) {
   return new Promise((done) => {
     const file = openSync(log, "w");
-    const child = spawn(process.execPath, [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full], {
+    const child = spawn(process.execPath, [join(repository, "rust/crates/sb-replay/node/record.mjs"), script, full, ...(tz === undefined ? [] : ["--tz", tz])], {
       cwd: repository,
       env: seed === undefined ? env : { ...env, SB_SEED: seed },
       stdio: ["ignore", file, file],
@@ -252,7 +252,7 @@ function differing(full, base, to) {
 }
 
 if (!windows || linksWork()) {
-  for (const [unit, script, name, seed] of RECORDERS) {
+  for (const [unit, script, name, seed, tz] of RECORDERS) {
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);
@@ -262,7 +262,7 @@ if (!windows || linksWork()) {
       mkdirSync(aside, { recursive: true });
       const log = join(out, `${unit.replace("/", "-")}-${name}.log`);
       const started = Date.now();
-      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log);
+      const code = await record(join(fixtures, script), join(aside, `${name}.full.json`), seed, log, tz);
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
