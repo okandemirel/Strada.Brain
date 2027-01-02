@@ -28,7 +28,7 @@ jobs:
   build:
     # Pinned to the image of windows-test in ci.yml.
     runs-on: windows-2025-vs2026
-    timeout-minutes: 200
+    timeout-minutes: 320
     defaults:
       run:
         shell: bash
