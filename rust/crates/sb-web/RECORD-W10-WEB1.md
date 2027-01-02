@@ -99,8 +99,6 @@ Sends, streaming calls and `send_attachment` await nothing, as in the original.
 
 ## Differences that remain
 
-- A lone surrogate becomes `U+FFFD` in inbound and outgoing attachment names, the feedback
-  `messageRef`, and the refusal texts of typed commands and `provider_switch`.
 - The uptime of `/health` can differ in its last digits (`sb-rt` `exec.rs` uses
   `as_secs_f64`; a shared crate, left as it is).
 - `Connection: close` in a trailer with another request in the same write: Node answers 400

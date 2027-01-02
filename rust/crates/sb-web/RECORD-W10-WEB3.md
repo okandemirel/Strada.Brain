@@ -99,10 +99,6 @@ original uses `void` or `.then`.
 
 ## Differences from the original that are known
 
-- Webhook: a `context` that is not an object is passed on as none; the trigger never reads it.
-- Provider switch: a `chatId`, `provider` or `model` that is not a string reaches
-  `setPreference` as `String(value)`; a `chatId` that `String()` cannot convert gets no answer.
-- Webhook trigger: a non-string `action` is turned into text when it is queued.
 - Learning health: the answer for a failed module import is left out; a Rust module cannot
   fail to import.
 - `isReadOnly` is not kept: the server stores it and nothing reads it.
@@ -118,12 +114,13 @@ original uses `void` or `.then`.
   the WebSocket server.
 - `isHealthy` of a channel, the heartbeat's `isRunning`, the configuration snapshot and the
   autonomy state cannot fail here.
-- A trigger or provider name or a chat id with a lone surrogate, in a body, reaches the
-  service with U+FFFD; the answer keeps what was asked.
 - `stopAgent` gets `force: false` where the original hands on `undefined`.
 - The live models handed to `getDynamicModelRankings` have no order; the router only looks a
   provider up in them.
 - `read_json_body` is awaited directly, as the other dashboard routes of this crate do.
+
+The values of webhook `context` and `action` and of the provider switch, and names and ids
+holding half of a character, are handed on as sent since W12-WEB1.
 
 ## Changes to files of other units
 

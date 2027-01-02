@@ -69,7 +69,7 @@ Every other function of the unit is synchronous, as in the original.
 
 `rust/fixtures/sb-web/W10-WEB2/record.ts` calls the original's handlers over invented stores and writes `cases.json`: the route probe (caller, status, headers, body, gate events), the monitor bridge's frames for a scripted run, and the canvas rows. `tests/w10_web2_replay.rs` answers the same requests over a loopback server. Clock values and random ids are masked on both sides. The replay holds symlinks, so it is `cfg(unix)`. Recorded again under load (60 busy processes on 4 cores): the same; that was before the rows for refusals were added.
 
-Refusals of the original with no probe row: the workspace routes' 500 `Failed to list directory` and `Failed to read file` and 403 `Access denied` need a file system that refuses a read, and the recorder runs as root; 404 `Diff not found` is left out (W10-21).
+Refusals of the original with no probe row: the workspace routes' 500 `Failed to list directory` and `Failed to read file` and 403 `Access denied` need a file system that refuses a read (recorded and replayed by W12-WEB1); 404 `Diff not found` is left out (W10-21).
 
 Every case of the original test files: `rust/fixtures/sb-web/W10-WEB2/ported-tests.txt`.
 
