@@ -2,7 +2,7 @@
 //! milestone tasks and their gates, as far as a machine without Unity takes it.
 
 use sb_replay::shadow::Seed;
-use sb_replay::sink::{Reply, Responder};
+use sb_replay::sink::{Body, Reply, Responder};
 
 use super::run::{self, Ran};
 use super::script::Web;
@@ -36,8 +36,34 @@ pub fn planner() -> Responder {
     })
 }
 
+/// The planner's rule, with the first answer to the milestone's task held back past the 1.5 s
+/// after which a running task says where it is. Left to the machine, whether that is said went by
+/// how loaded it was.
+fn slow_milestone() -> Responder {
+    let mut answer = planner();
+    let mut held = false;
+    Box::new(move |request| {
+        let reply = answer(request);
+        let body = String::from_utf8_lossy(&request.body);
+        let task = body.contains("## LANGUAGE RULE")
+            && body.contains("Create the scene with one player and coins");
+        if held || !task {
+            return reply;
+        }
+        held = true;
+        reply.map(|mut reply| {
+            if let Body::Whole(bytes) = reply.body {
+                reply.body = Body::Paced(vec![(2_500, bytes)]);
+            } else {
+                panic!("the held answer is not a whole one");
+            }
+            reply
+        })
+    })
+}
+
 pub fn script() {
-    let bench = run::bench("campaign").with_sink(planner).unwrap();
+    let bench = run::bench("campaign").with_sink(slow_milestone).unwrap();
     let web = world::free_port();
     let mut input = world::input(&bench, web, &[]);
     input

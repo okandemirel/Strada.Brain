@@ -50,8 +50,16 @@ pub fn script() {
                     String::from_utf8_lossy(&q.body).contains("Decompose this task into sub-goals")
                 })
             })?;
+            // The run retries at once until its plans bring nothing new, and then waits: a
+            // loaded machine looks quiet long before that.
+            client.until(running, "the last report", |f| {
+                f.contains("fresh plans produced nothing new")
+            })?;
             client.rest(running)?;
             frames = client.frames;
+            // Where a running task says how far it is goes by the clock. The campaign script
+            // holds its answer back and compares that; a run this long has many such places.
+            frames.retain(|f| !f.contains(r#""type":"stream_"#));
             Ok(())
         });
         Ran {

@@ -89,6 +89,26 @@ comparison does not look at the headers or query strings of those calls. The che
 headers once, outside it: what is left is that the `User-Agent` of Discord and of Slack names no
 Node version and no operating system (records W3-CH2 and W3-CH3).
 
+## What goes by the clock
+
+Found by replaying every recording under load (24 busy loops on 4 cores), after which all pass:
+
+- A task that runs past 1.5 s says where it is. `campaign` holds the milestone's first answer back
+  for 2.5 s, so that both sides always say it. `goal` leaves the frames of these progress streams
+  out on both sides: a run that long says it in places that go with the load.
+- `goal` ends its run only when no retry follows at once ("fresh plans produced nothing new").
+
+## Gates
+
+On the merged tree (`origin/feat/rust-next` with W10-TMS1), git 2.43, Node 26.15.0:
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, the provider-key test: pass.
+- `ci/shard.py 0..3 4`: shards 1 and 3 passed. Shard 0's only failure is the known
+  `xtask --test fix_guarded_rewrite_test` (3 tests, git older than 2.44). Shard 2 passed 5153 tests
+  and failed the four `sb-testkit` golden runs on the day in their recording; with the mask above
+  all four pass (run again by themselves, not the whole shard).
+- Both comparisons pass with `SB_CMP3_LIVE=1`.
+
 ## `/health` during the first index
 
 W10-CMP1 left open one answer of about 1.2 s on an empty home. Measured again with its
@@ -115,7 +135,7 @@ it. It is not shown to be repaired: the base of this unit was not measured again
 - **A pending question that survives a restart.** The question in `inflight` is the `/run`
   confirmation, which lives in the process; what is compared is the late answer to it.
 - Timers (budget wait expiry, approval expiry and the others): W10-CMP2.
-- macOS and Windows runs wait. The comparison does nothing on Windows. On macOS `/tmp` is a link,
+- macOS and Windows runs wait: both comparisons and the four shards. The comparison does nothing on Windows. On macOS `/tmp` is a link,
   and the fixed folders `/tmp/sb-cmp/<script>` have not been tried there.
 - The fixed folders are shared: two runs of the comparison must not overlap on one machine.
 
