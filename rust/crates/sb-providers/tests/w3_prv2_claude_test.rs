@@ -437,16 +437,39 @@ fn default_model_is_in_the_offline_list() {
     });
 }
 
+/// Every `.rs` file under `dir`.
+fn sources(dir: &std::path::Path, into: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            sources(&path, into);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            into.push(path);
+        }
+    }
+}
+
 #[test]
 fn default_call_sites_hardcode_only_listed_ids() {
     run(|| async {
         let known = offline_models().await;
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src/agents");
-        for site in [
-            "providers/provider-manager.ts",
-            "multi/delegation/delegation-manager.ts",
-        ] {
-            let source = std::fs::read_to_string(root.join(site)).unwrap();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(crates).unwrap() {
+            let src = entry.unwrap().path().join("src");
+            if src.is_dir() {
+                sources(&src, &mut files);
+            }
+        }
+        let mut seen = 0;
+        for file in files {
+            // The provider names the ids it has retired, its catalogue every id it prices.
+            if file.ends_with("providers/claude/mod.rs")
+                || file.ends_with("providers/claude_model_catalog.rs")
+            {
+                continue;
+            }
+            let source = std::fs::read_to_string(&file).unwrap();
             // /"(claude-(?:opus|sonnet|haiku)[a-z0-9.-]*)"/g
             for (at, _) in source.match_indices("\"claude-") {
                 let rest = source.get(at + 1..).unwrap();
@@ -460,10 +483,16 @@ fn default_call_sites_hardcode_only_listed_ids() {
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-');
                 if family && legal {
-                    assert!(known.iter().any(|k| k == id), "{site} hardcodes {id}");
+                    seen += 1;
+                    assert!(
+                        known.iter().any(|k| k == id),
+                        "{} hardcodes {id}",
+                        file.display()
+                    );
                 }
             }
         }
+        assert!(seen >= 10, "only {seen} ids were found");
     });
 }
 

@@ -121,7 +121,7 @@ builds user messages as { role: 'user', content: ... }	w3_prv2_claude_test::buil
 builds tool result messages as tool_result blocks	w3_prv2_claude_test::builds_tool_result_blocks
 builds assistant messages with tool_calls as tool_use blocks	w3_prv2_claude_test::builds_assistant_tool_use_blocks
 is in the provider's own offline model list	w3_prv2_claude_test::default_model_is_in_the_offline_list
-is the only Claude id the default-model call sites hardcode	w3_prv2_claude_test::default_call_sites_hardcode_only_listed_ids	partial: scans the TypeScript call sites; they have no Rust port yet
+is the only Claude id the default-model call sites hardcode	w3_prv2_claude_test::default_call_sites_hardcode_only_listed_ids
 # src/agents/providers/claude-backoff.test.ts
 chat(): a 429 with Retry-After fires onBackoff once, then the retry succeeds	w3_prv2_claude_test::chat_reports_one_backoff_then_succeeds
 chatStream(): the same, on the streaming path	w3_prv2_claude_test::chat_stream_reports_the_backoff
