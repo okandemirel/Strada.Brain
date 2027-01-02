@@ -24,7 +24,8 @@ use sb_rt::{date_now, start};
 use sb_security::security::dm_policy::AutonomousPreferences;
 use sb_session::agents::orchestrator_session_manager::{SessionRef, format_plan_review_message};
 use sb_turn::agents::orchestrator_clarification::{
-    ClarificationContext, ClarificationIntervention, resolve_ask_user_clarification_intervention,
+    ClarificationContext, ClarificationIntervention, read_ask_user_input,
+    resolve_ask_user_clarification_intervention,
 };
 use sb_turn::agents::orchestrator_intervention_pipeline::deps::{
     ExecutionTraceRecord, InterventionDeps, PhaseOutcomeCallParams, PhaseTelemetryRequest,
@@ -333,56 +334,7 @@ impl Orchestrator {
             return Ok(hook());
         }
         let input = super::interactive_driver::fields_read(&params.tool_call.input, "question")?;
-        let field = |name: &str| {
-            self.normalize_interactive_text(input.get(name).unwrap_or(&Value::Undefined))
-        };
-        let question = field("question");
-        let context = field("context");
-        let options: Vec<JsString> = input
-            .get("options")
-            .and_then(Value::as_array)
-            .map(|options| {
-                options
-                    .iter()
-                    .map(|option| self.normalize_interactive_text(option))
-                    .filter(|option| !option.is_empty())
-                    .collect()
-            })
-            .unwrap_or_default();
-        let recommended = field("recommended");
-
-        let mut lines: Vec<JsString> = Vec::new();
-        let mut line = |label: &str, value: &JsString| {
-            if !value.is_empty() {
-                let mut text = JsString::from(label);
-                text.push(value);
-                lines.push(text);
-            }
-        };
-        line("Context: ", &context);
-        line("Question: ", &question);
-        if !options.is_empty() {
-            let mut text = JsString::from("Options: ");
-            for (index, option) in options.iter().enumerate() {
-                if index > 0 {
-                    text.push_str(" | ");
-                }
-                text.push(option);
-            }
-            lines.push(text);
-        }
-        if !recommended.is_empty() {
-            let mut text = JsString::from("Recommended: ");
-            text.push(&recommended);
-            lines.push(text);
-        }
-        let mut draft = JsString::new();
-        for (index, text) in lines.iter().enumerate() {
-            if index > 0 {
-                draft.push_str("\n");
-            }
-            draft.push(text);
-        }
+        let draft = read_ask_user_input(&input, |v| self.normalize_interactive_text(v)).draft;
 
         let deps = self.build_intervention_deps(None);
         let review = review_clarification(
