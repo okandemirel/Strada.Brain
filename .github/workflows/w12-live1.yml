@@ -6,29 +6,84 @@ on:
       - claude/rust-port-closeout-ho0c8s
     paths:
       - .github/workflows/w12-live1.yml
-      - rust/**
+      - rust/crates/**
+      - rust/fixtures/sb-speech/**
 permissions:
   contents: read
 concurrency:
   group: w12-live1-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_TERM_COLOR: never
 jobs:
-  probe:
+  live:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
-      - run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
-          sleep 3
-          curl -s --retry 10 --retry-connrefused --max-time 20 http://127.0.0.1:11434/api/version
-          echo
-          ollama pull all-minilm 2>&1 | tail -3
-          curl -s http://127.0.0.1:11434/api/embed -d '{"model":"all-minilm","input":["probe"]}' | head -c 300 > probe.txt
-          cat probe.txt
-          echo
-          ffmpeg -version | head -1 || echo no-ffmpeg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          name: probe
-          path: probe.txt
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: w12-live1-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.w12-models
+          key: w12-live1-whisper-tiny-en
+      - name: FFmpeg, a speaker and Ollama
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+          ffmpeg -version | head -1
+          curl -fsSL https://ollama.com/install.sh | sh > "$RUNNER_TEMP/install.log" 2>&1
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          curl -s --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:11434/api/version
+          echo
+          ollama pull all-minilm > "$RUNNER_TEMP/pull.log" 2>&1
+          ollama list
+      - name: The speech model
+        run: |
+          cat > "$GITHUB_WORKSPACE/w12-model.mjs" <<'JS'
+          const t = await import("@huggingface/transformers");
+          t.env.cacheDir = process.argv[2];
+          await t.pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny.en");
+          console.log("model ready");
+          JS
+          node "$GITHUB_WORKSPACE/w12-model.mjs" "$GITHUB_WORKSPACE/.w12-models"
+          rm "$GITHUB_WORKSPACE/w12-model.mjs"
+      - name: Invented speech
+        run: |
+          out="$RUNNER_TEMP/audio" && mkdir -p "$out" && cd "$out"
+          espeak-ng -v en-us -s 140 -w a.wav "Please check why the player spawner does not start."
+          espeak-ng -v en-us -s 140 -w other.wav "Add a score counter to the main menu."
+          ffmpeg -loglevel error -i other.wav -c:a libmp3lame b.mp3
+          ffmpeg -loglevel error -i a.wav -c:a libopus c.ogg
+          ffmpeg -loglevel error -i other.wav -c:a libopus d.webm
+          ffmpeg -loglevel error -i a.wav -c:a aac e.m4a
+          rm other.wav && ls -l
+      - name: Both engines, one beside the other
+        working-directory: rust
+        env:
+          SB_LIVE1_OLLAMA: 127.0.0.1:11434
+          SB_LIVE1_AUDIO: ${{ runner.temp }}/audio
+          SB_LIVE1_STT_CACHE: ${{ github.workspace }}/.w12-models
+          SB_LIVE1_REPORT: ${{ runner.temp }}/report/run
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          mkdir -p "$RUNNER_TEMP/report"
+          set -o pipefail
+          cargo test -p sb-app --test w12_live1_shadow 2>&1 | tee "$RUNNER_TEMP/report/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
