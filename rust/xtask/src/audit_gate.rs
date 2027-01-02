@@ -227,7 +227,7 @@ pub fn main(ctx: &mut Ctx<'_>) -> Result<i32> {
     if project.is_empty() {
         ".".clone_into(&mut project);
     }
-    let file = ctx.root.join("scripts/ci/audit-exceptions.json");
+    let file = crate::ratchets::under(&ctx.root, &["scripts/ci/audit-exceptions.json"]);
     let exceptions = read_json(&file)?;
     let problems = validate_exceptions(&exceptions);
     if !problems.is_empty() {

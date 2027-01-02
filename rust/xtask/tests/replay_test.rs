@@ -542,6 +542,17 @@ fn the_port_says_what_the_original_said_to_the_checks_own_inputs() {
     let mut cases = load_here(&fixture).unwrap();
     // Unix only: a file of this case is named with `"`, which Windows refuses.
     cases.retain(|c| !(cfg!(windows) && c.name == "integrity-odd-names"));
-    let report = replay(&cases, run);
-    assert!(report.failed == 0, "{report}");
+    assert_all(&cases, run);
+}
+
+/// Names every case that differs, so that one run of a system not at hand shows them all.
+fn assert_all(cases: &[Case], mut run: impl FnMut(&Case) -> Outcome) {
+    let failed: Vec<String> = cases
+        .iter()
+        .filter_map(|case| {
+            let report = replay(std::slice::from_ref(case), &mut run);
+            (report.failed != 0).then(|| report.to_string())
+        })
+        .collect();
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }

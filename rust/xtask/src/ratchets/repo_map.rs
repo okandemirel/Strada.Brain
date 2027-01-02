@@ -297,6 +297,16 @@ fn is_key(set: &[(String, String)], key: &str) -> bool {
     set.iter().any(|(k, _)| k == key) || inherited(key)
 }
 
+/// `statSync(file).isFile()`: on Windows libuv drops a trailing separator before it asks.
+fn stats_as_file(file: &Path) -> bool {
+    if cfg!(windows) {
+        let text = file.to_string_lossy();
+        Path::new(text.trim_end_matches('\\')).is_file()
+    } else {
+        file.is_file()
+    }
+}
+
 /// Every way the cards disagree with the code, one sentence each.
 #[must_use]
 pub fn check_map(
@@ -358,7 +368,7 @@ pub fn check_map(
             let e = e.to_string_lossy();
             if !e.starts_with(&home) {
                 problems.push(format!("{at}: entrypoint {e} is not inside {home}"));
-            } else if !under(root, &[&e]).is_file() {
+            } else if !stats_as_file(&under(root, &[&e])) {
                 problems.push(format!("{at}: entrypoint {e} does not exist"));
             }
         }
