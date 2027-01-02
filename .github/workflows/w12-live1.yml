@@ -19,8 +19,9 @@ jobs:
     steps:
       - run: |
           curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
           sleep 3
-          curl -s --retry 10 --retry-connrefused http://127.0.0.1:11434/api/version
+          curl -s --retry 10 --retry-connrefused --max-time 20 http://127.0.0.1:11434/api/version
           echo
           ollama pull all-minilm 2>&1 | tail -3
           curl -s http://127.0.0.1:11434/api/embed -d '{"model":"all-minilm","input":["probe"]}' | head -c 300 > probe.txt
