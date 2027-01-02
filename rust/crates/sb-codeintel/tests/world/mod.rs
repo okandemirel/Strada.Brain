@@ -136,6 +136,16 @@ fn as_windows_errors(value: &Value) -> Value {
     }
 }
 
+/// The names of the cases whose recording is the original's own on Windows, there.
+pub fn recorded_here(path: &std::path::Path) -> std::collections::HashSet<String> {
+    let own = path.with_extension("windows.json");
+    if !cfg!(windows) || !sb_replay::exists(&own) {
+        return std::collections::HashSet::new();
+    }
+    let recorded = sb_replay::load(&own).unwrap();
+    recorded.into_iter().map(|case| case.name).collect()
+}
+
 /// `assert_replay`, with the recording read as Windows words it there.
 pub fn replay_worlds(
     path: &std::path::Path,

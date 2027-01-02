@@ -42,14 +42,18 @@ impl WatchFactory for NoWatch {
 
 const DAY: f64 = 86_400_000.0;
 
-/// `"validatedAt"` and the times a run stamped, as the recorder masks them.
-fn mask(v: &Value, roots: &[String]) -> Value {
+/// `"validatedAt"` and the times a run stamped, as the recorder masks them. Against a recording of
+/// this system's `own` the separators stay as they are written.
+fn mask(v: &Value, root: &str, own: bool) -> Value {
     match v {
         Value::String(t) => {
-            let mut t = t.to_string_lossy();
-            for root in roots {
-                t = common::masked(&t, root, &[]);
-            }
+            let t = t.to_string_lossy();
+            let t = if own {
+                t.replace(&root.replace('\\', "\\\\"), "$T")
+                    .replace(root, "$T")
+            } else {
+                common::masked(&t, root, &[])
+            };
             let t = replace_all(&t, r"\.clone-\d+-\d+", ".clone-N");
             let t = replace_all(
                 &t,
@@ -59,14 +63,14 @@ fn mask(v: &Value, roots: &[String]) -> Value {
             Value::from(replace_all(&t, "fingerprint [0-9a-f]{12}", "fingerprint F").as_str())
         }
         Value::Number(n) if *n > 1.5e12 => s("$NOW"),
-        Value::Array(items) => list(items.iter().map(|i| mask(i, roots))),
+        Value::Array(items) => list(items.iter().map(|i| mask(i, root, own))),
         Value::Object(o) => Value::Object(
             o.iter()
                 .map(|(k, v)| {
                     let v = if k.to_string_lossy() == "validatedAt" {
                         s("$NOW")
                     } else {
-                        mask(v, roots)
+                        mask(v, root, own)
                     };
                     (k.clone(), v)
                 })
@@ -93,28 +97,17 @@ fn set_path(path: &str) {
     }
 }
 
-fn run_world(input: &Value) -> Value {
+fn run_world(input: &Value, own: bool) -> Value {
     let path = std::env::var("PATH").unwrap();
     if input.get("noGit").is_some() {
         set_path("/nothing");
     }
-    let seen = run_steps(input);
+    let seen = run_steps(input, own);
     set_path(&path);
     seen
 }
 
-/// A path of a case in the world's folder. Windows has two spellings, and the store tells
-/// sources apart by theirs: it is the one of `path.join`, which a clone's path has.
-fn placed(path: &str, root: &str) -> String {
-    let path = path.replace("$T", root);
-    if cfg!(windows) {
-        sb_js::path::join(&[&path])
-    } else {
-        path
-    }
-}
-
-fn run_steps(input: &Value) -> Value {
+fn run_steps(input: &Value, own: bool) -> Value {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
     write_tree(&root, input.get("files").unwrap());
@@ -124,7 +117,7 @@ fn run_steps(input: &Value) -> Value {
     unsafe {
         std::env::set_var("FAKE_GIT_REPOS", format!("{root}/repos"));
     }
-    let early = |v: &Value| optional(v).map(|p| placed(&p, &root));
+    let early = |v: &Value| optional(v).map(|p| p.replace("$T", &root));
     let deps_in = input.get("deps").unwrap();
     let dep = |k: &str| deps_in.get(k).and_then(&early);
     let deps = StradaDepsStatus {
@@ -139,14 +132,14 @@ fn run_steps(input: &Value) -> Value {
         watch_enabled: setting("watchEnabled") != Some(&b(false)),
         watch_debounce_ms: setting("watchDebounceMs").map_or(100_000.0, sb_replay::to_number),
         git_fallback_enabled: setting("gitFallbackEnabled") == Some(&b(true)),
-        git_cache_dir: format!("{root}/cache"),
+        git_cache_dir: sb_js::path::join(&[&root, "cache"]),
         git_cache_max_age_ms: setting("gitCacheMaxAgeMs").map_or(DAY, sb_replay::to_number),
         max_drift_score: 100.0,
     };
     let steps = array(input.get("steps").unwrap()).to_vec();
     let at = {
         let root = root.clone();
-        move |v: &Value| optional(v).map(|p| placed(&p, &root))
+        move |v: &Value| optional(v).map(|p| p.replace("$T", &root))
     };
 
     sb_rt::run(async move {
@@ -156,7 +149,7 @@ fn run_steps(input: &Value) -> Value {
         );
         store.initialize().unwrap();
         let mut deps = deps;
-        let project = format!("{root}/project");
+        let project = sb_js::path::join(&[&root, "project"]);
         let make = |deps: &StradaDepsStatus| {
             FrameworkSyncPipeline::new(
                 Rc::clone(&store),
@@ -264,7 +257,7 @@ fn run_steps(input: &Value) -> Value {
                     ),
                 ),
             ]);
-            seen.push(mask(&entry, std::slice::from_ref(&root)));
+            seen.push(mask(&entry, &root, own));
         }
         pipeline.stop().await;
         store.close().unwrap();
@@ -279,6 +272,7 @@ fn the_pipeline_replays() {
     let _git = fake_git();
     create_logger("debug", &logs.join("w3ci2p.log")).unwrap();
     for file in ["pipeline.json", "check_pipeline.json"] {
+        let own = recorded_here(&fixtures().join(file));
         replay_worlds(&fixtures().join(file), |case| {
             if case.op == "ignored" {
                 return Outcome::ok(list(
@@ -287,7 +281,7 @@ fn the_pipeline_replays() {
                         .map(|p| b(is_framework_watch_ignored(&text(p)))),
                 ));
             }
-            Outcome::ok(run_world(&case.input))
+            Outcome::ok(run_world(&case.input, own.contains(&case.name)))
         });
     }
 }

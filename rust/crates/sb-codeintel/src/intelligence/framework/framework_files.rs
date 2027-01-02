@@ -48,7 +48,7 @@ fn node_error(e: &std::io::Error, call: &str) -> JsError {
 
 /// `rmSync(path, { recursive: true, force: true })`.
 pub(crate) fn remove_dir(path: &str) -> Result<(), JsError> {
-    // Nor, on Windows, is one through a link that never ends (`ERROR_CANT_RESOLVE_FILENAME`).
+    // On Windows neither is one through a link that never ends (`ERROR_CANT_RESOLVE_FILENAME`).
     let absent = |e: &std::io::Error| {
         matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
             || (cfg!(windows) && e.raw_os_error() == Some(1921))
@@ -66,7 +66,7 @@ pub(crate) fn remove_dir(path: &str) -> Result<(), JsError> {
     };
     let removed = match std::fs::symlink_metadata(path) {
         Ok(kind) if kind.is_dir() => std::fs::remove_dir_all(path),
-        Ok(_) => std::fs::remove_file(path),
+        Ok(_) => node_fs::remove_file(path),
         // A path below a file is no more there than one that is missing.
         Err(e) if absent(&e) => return Ok(()),
         Err(e) if e.kind() != ErrorKind::PermissionDenied => {

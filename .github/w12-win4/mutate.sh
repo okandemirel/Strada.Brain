@@ -46,6 +46,11 @@ break_and_expect_failure win2-commit crates/sb-codeintel/src/intelligence/framew
   cargo test -p sb-codeintel --test real_git_test
 break_and_expect_failure win2-clone crates/sb-codeintel/src/intelligence/framework/framework_sync_pipeline.rs 's/rename(&clone_dir, &cache_dir)\.map_err(|e| e\.message)$/Ok(())/' \
   cargo test -p sb-codeintel --test git_fallback_test
+F=crates/sb-codeintel/src/intelligence/framework/framework_files.rs
+break_and_expect_failure win2-endless-link "$F" 's/Some(1921)/Some(0)/' \
+  cargo test -p sb-codeintel --test replay_pipeline
+break_and_expect_failure win2-linked-cache "$F" 's/=> node_fs::remove_file(path),/=> std::fs::remove_file(path),/' \
+  cargo test -p sb-codeintel --test replay_pipeline
 break_and_expect_failure win18-controls-slash crates/sb-acceptance/src/campaign/negative_controls.rs 's/let assets = path::join(&\[project_root, "Assets"\]);/let assets = format!("{project_root}\/Assets");/' \
   cargo test -p sb-acceptance --test replay_w6a checker_evidence
 break_and_expect_failure win18-analysis-slash crates/sb-codeintel/src/intelligence/code_quality/analyze.rs 's/let relative = path::relative(project_path, file_path, cwd);/let relative = path::relative(project_path, file_path, cwd).replace(char::from(92), "\/");/' \
