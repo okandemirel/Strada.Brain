@@ -76,7 +76,7 @@ The compaction replay and the bench gate were dropped by the owner and are not p
 - `sb-log` opens its file at once. A call that fails before it waits for anything leaves an empty log
   file, where the original ends before its file is opened.
 - `sb-providers` holds a reply's text as a text. For a `content` that is an array the original prints
-  `OK` and the provider's name and then fails on `.trim`; the port prints `[object Object]`.
+  the provider's name and then counts the call as failed; the port prints `[object Object]`, exit 0.
 
 ## Platforms
 

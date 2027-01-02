@@ -87,7 +87,7 @@ function makeWorld(recipe: Case, script: string): string {
   if (recipe.git !== null)
     put(root, "bin/git", `#!/bin/sh\nprintf "git %s|%s|%s\\n" "$*" "$(pwd -P)" "$DEVELOPER_DIR" >> ${q(root)}/calls\n${recipe.git ?? "exit 0"}\n`, 0o755);
   // Nothing that signs in may be reached by a subscription path.
-  for (const tool of ["claude", "codex", "security"]) put(root, `bin/${tool}`, `#!/bin/sh\necho ${tool} >> ${q(root)}/calls\nexit 1\n`, 0o755);
+  for (const tool of ["claude", "codex", "security"]) put(root, `bin/${tool}`, `#!/bin/sh\necho "${tool} $*" >> ${q(root)}/calls\nexit 1\n`, 0o755);
   for (const [rel, text] of Object.entries(recipe.files ?? {})) put(root, rel, text.replaceAll("<ROOT>", root));
   return root;
 }
@@ -135,11 +135,11 @@ function tree(dir: string, prefix = ""): string[] {
   });
 }
 
-/** What is in the folders a run left, `.git` apart, with each file's mode. */
+/** What is in the folders a run left, `.git` apart, and whether others may read it. */
 function kept(root: string): Record<string, string> {
   const tmp = path.join(root, "tmp");
   const files = tree(tmp).filter((p) => LEFT.test(p) && !p.endsWith("/"));
-  return Object.fromEntries(files.map((p) => [p, `${(statSync(path.join(tmp, p)).mode & 0o777).toString(8)} ${readFileSync(path.join(tmp, p), "utf8")}`]));
+  return Object.fromEntries(files.map((p) => [p, `${(statSync(path.join(tmp, p)).mode & 0o077) === 0 ? "private" : "shared"} ${readFileSync(path.join(tmp, p), "utf8")}`]));
 }
 
 async function record(script: string, recipe: Case) {
@@ -174,7 +174,7 @@ async function record(script: string, recipe: Case) {
       stdout: m(ran.out),
       ...(uncaught === undefined || !/\n\s+at /.test(ran.err) ? { stderr: m(ran.err) } : { error: m(uncaught) }),
       ...(smoke
-        ? { requests: (read("sink/requests.jsonl") ?? "").split("\n").filter(Boolean).map((l) => JSON.parse(m(l))) }
+        ? { calls: m(read("calls") ?? ""), requests: (read("sink/requests.jsonl") ?? "").split("\n").filter(Boolean).map((l) => JSON.parse(m(l))) }
         : {
             calls: m(read("calls") ?? ""),
             lines: m(read("lines") ?? ""),

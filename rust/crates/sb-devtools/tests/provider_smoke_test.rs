@@ -160,7 +160,10 @@ fn world(case: &Value) -> String {
     for tool in ["claude", "codex", "security"] {
         use std::os::unix::fs::PermissionsExt;
         let file = format!("{root}/bin/{tool}");
-        put(&file, "#!/bin/sh\nexit 1\n");
+        put(
+            &file,
+            &format!("#!/bin/sh\necho \"{tool} $*\" >> '{root}/calls'\nexit 1\n"),
+        );
         fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
     }
     root
@@ -333,6 +336,13 @@ fn run(case: &Value) -> Vec<String> {
         .collect();
     let want: Vec<_> = list(case, "requests").iter().map(recorded_sent).collect();
     check("requests", format!("{got:#?}"), format!("{want:#?}"));
+    // What was started of `claude`, `codex` and `security`.
+    let calls = fs::read(format!("{root}/calls")).unwrap_or_default();
+    check(
+        "calls",
+        mask(&calls, &root, &port),
+        text(case, "calls").unwrap_or_default(),
+    );
     for (rel, want) in pairs(case, "after") {
         let found = fs::read(format!("{root}/{rel}")).ok();
         let found = found.map(|bytes| mask(&bytes, &root, &port));

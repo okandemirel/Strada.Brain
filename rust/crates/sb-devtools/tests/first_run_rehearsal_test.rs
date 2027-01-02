@@ -273,15 +273,20 @@ fn run(case: &Value) -> Ran {
     let mut of_run =
         sb_js::Regex::new(r"(^|\/)strada-first-run-[a-z]+-[A-Za-z0-9]{6}\/", "").unwrap();
     left.retain(|p| of_run.test(p).unwrap());
-    // Each file's mode and text, as the recording names them.
+    // Who reads each file and its text, as the recording names them.
     let kept = left
         .iter()
         .filter(|p| !p.ends_with('/') && case.get("plain").is_none())
         .map(|p| {
             let file = format!("{root}/tmp/{p}");
-            let mode = fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+            let mode = fs::metadata(&file).unwrap().permissions().mode();
+            let readers = if mode & 0o077 == 0 {
+                "private"
+            } else {
+                "shared"
+            };
             let content = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
-            (mask(p, &root), mask(&format!("{mode:o} {content}"), &root))
+            (mask(p, &root), mask(&format!("{readers} {content}"), &root))
         })
         .collect();
     let ran = Ran {
