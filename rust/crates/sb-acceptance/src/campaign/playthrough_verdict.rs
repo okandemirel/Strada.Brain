@@ -24,10 +24,17 @@ pub use super::playthrough_scenarios::{
 };
 
 /// `join("Recordings", "playthrough", "playthrough-verdict.json")`.
-pub const PLAYTHROUGH_VERDICT_REL: &str = "Recordings/playthrough/playthrough-verdict.json";
+pub const PLAYTHROUGH_VERDICT_REL: &str = if cfg!(windows) {
+    r"Recordings\playthrough\playthrough-verdict.json"
+} else {
+    "Recordings/playthrough/playthrough-verdict.json"
+};
 /// The same verdict shape, written after playing inside the built player.
-pub const PLAYER_PLAYTHROUGH_VERDICT_REL: &str =
-    "Recordings/player-playthrough/playthrough-verdict.json";
+pub const PLAYER_PLAYTHROUGH_VERDICT_REL: &str = if cfg!(windows) {
+    r"Recordings\player-playthrough\playthrough-verdict.json"
+} else {
+    "Recordings/player-playthrough/playthrough-verdict.json"
+};
 
 /// The runner may be another machine whose clock is minutes off the coordinator's.
 pub const VERDICT_CLOCK_SKEW_MS: f64 = 5.0 * 60_000.0;
