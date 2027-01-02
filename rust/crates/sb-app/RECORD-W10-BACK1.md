@@ -212,3 +212,30 @@ No product code of this unit has an `async fn`, so there are no await points to 
 
 W10-CMP1, which this unit needs, is merged, and its record says it is incomplete (five scripts, no
 recordings, no pinned clock, no home with pending items). The five scripts are what the kills run.
+
+## Proof
+
+Linux x64, git 2.43.0, Node 26.15.0, without debug info and incremental data, with `origin/feat/rust-next`
+at c7d198c4 merged.
+
+- `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`: clean.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 4 passed.
+- The workspace's tests in four parts (`ci/shard.py`). Parts 1, 2 and 3: 4953, 4849 and 4899 passed, none
+  failed. Part 0: 3274 passed, 7 programs failed:
+  - `w10_env1_reads`, `wall_clock_assertions_test` and the database comparison of the four golden runs were
+    this unit's. Repaired, and those programs run again.
+  - The four golden runs (`sb-testkit`, `golden_run*`) still fail on any day but 2027-01-01: the recordings
+    of W10-ITG2 hold the day they were made, in the prompt and in a note's path. With that day changed to
+    the day of the run, in a copy that was thrown away, all four pass.
+  - `xtask --test fix_guarded_rewrite_test`: known, git is older than 2.44 here.
+- The default run of `w10_back1`, on the final code, beside four busy processes: passed. The recorded cases:
+  2 passed.
+
+## What waits
+
+- The long soak, whoever started this unit runs it.
+- macOS: the whole of `w10_back1`, the kills first. There the Rust daemon's plain file writes are no kill
+  points, and open files are counted with `lsof`. Windows has no Rust engine.
+- The service, container and pm2 steps of the runbook were not executed.
+- Not run after the check's repairs: the statement points of `written`, `project` and `cancel`.
+- Not killed at: the delegation note file of each engine (`survey-the-project-….md`), whose name holds a hash.

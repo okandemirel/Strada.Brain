@@ -24,8 +24,8 @@ fn masked(text: &str) -> String {
 
 fn start(place: &Place, engine: Engine, web: u16) -> Process {
     let mut command = place.command(engine, "project", web, &["start", "--channel", "web"]);
-    // A start asks whether its ports are free before it asks for the lock: two starts at one moment
-    // that shared a dashboard port would each see the other's question.
+    // Each start has a dashboard port of its own, as it has a web port of its own: what these cases
+    // are about is the lock.
     command.env("DASHBOARD_PORT", free_port().to_string());
     Process::spawn(command)
 }
