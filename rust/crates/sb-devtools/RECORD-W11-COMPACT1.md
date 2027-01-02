@@ -6,8 +6,8 @@
 
 | Original (lines) | Rust (lines) | `strada-dev` command |
 |---|---|---|
-| `scripts/ci/first-run-rehearsal.mjs` (299) | `src/scripts/ci/first_run_rehearsal.rs` | `first-run-rehearsal` |
-| `scripts/provider-smoke.mjs` (219) | `src/scripts/provider_smoke.rs` | `provider-smoke` |
+| `scripts/ci/first-run-rehearsal.mjs` (299) | `src/scripts/ci/first_run_rehearsal.rs` (572) | `first-run-rehearsal` |
+| `scripts/provider-smoke.mjs` (219) | `src/scripts/provider_smoke.rs` (456) | `provider-smoke` |
 
 Tests: `tests/first_run_rehearsal_test.rs`, `tests/provider_smoke_test.rs` (its own `main`: each case
 runs in a copy of the test program, as the logger and the `.env` are read once a process).

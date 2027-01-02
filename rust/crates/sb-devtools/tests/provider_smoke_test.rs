@@ -115,7 +115,8 @@ fn put(file: &str, content: &str) {
     fs::write(file, content).unwrap();
 }
 
-const DIST: [&str; 3] = [
+const DIST: [&str; 4] = [
+    "utils/logger.js",
     "config/config.js",
     "core/provider-config.js",
     "agents/providers/provider-registry.js",

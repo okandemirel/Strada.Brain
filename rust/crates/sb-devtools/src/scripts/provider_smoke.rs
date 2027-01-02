@@ -374,6 +374,14 @@ fn run(
     // The import of the compiled configuration loads the `.env`.
     let module_dir = path::join(&[root, "dist", "config"]);
     load_dotenv_overlay(&mut env, Some(module_dir)).map_err(|e| e.to_string())?;
+    // The one import the check above does not cover: without it the script dies there.
+    let logger = path::join(&[root, "dist", "utils/logger.js"]);
+    if !exists(&logger) {
+        let script = path::join(&[root, "scripts", "provider-smoke.mjs"]);
+        return Err(format!(
+            "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '{logger}' imported from {script}"
+        ));
+    }
     let config = match load_config(Some(&env)) {
         Ok(config) => config,
         Err(e) => {

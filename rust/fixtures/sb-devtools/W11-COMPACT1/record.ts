@@ -289,6 +289,7 @@ const smokes: Case[] = [
   smoke("no-dist", {}, { nodist: ["config/config.js", "core/provider-config.js", "agents/providers/provider-registry.js"] }),
   smoke("no-provider-config", {}, { nodist: ["core/provider-config.js"] }),
   smoke("no-registry", {}, { nodist: ["agents/providers/provider-registry.js"] }),
+  smoke("no-logger", {}, { nodist: ["utils/logger.js"] }),
   smoke("no-project", { UNITY_PROJECT_PATH: null }),
   smoke("project-gone", { UNITY_PROJECT_PATH: "<ROOT>/nowhere", ...K }),
   smoke("bad-value", { LOG_LEVEL: "loud", ...K }),
