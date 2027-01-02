@@ -73,7 +73,7 @@
     "screen": "\r\n🦉 Strada Brain Setup\r\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\r\n\r\nSetup wizard running at http://127.0.0.1:<PORT>\r\n\r\n🌐 Opening setup at http://127.0.0.1:<PORT>/?strada-setup=1&t=<T>...\r\n   (Open this URL in your browser if it didn't open automatically)\r\n\r\n^C",
     "end": "signal 2",
     "dotenv": "",
-    "commands": "",
+    "commands": "xdg-open http://127.0.0.1:<PORT>/?strada-setup=1&t=<T>\n",
     "files": ""
    }
   }

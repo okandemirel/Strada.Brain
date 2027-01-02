@@ -515,16 +515,14 @@ mod unix {
         let dotenv = fs::read_to_string(strada.join(".env")).unwrap_or_default();
         let mut files = Vec::new();
         tree(&strada, "", &mut files);
+        let started = fs::read_to_string(&commands).unwrap_or_default();
         let _ = fs::remove_dir_all(&dir);
         let string = |text: String| Value::String(text.as_str().into());
         Ok(object([
             ("screen", string(mask(&printed()))),
             ("end", string(end)),
             ("dotenv", string(mask(&dotenv))),
-            (
-                "commands",
-                string(mask(&fs::read_to_string(&commands).unwrap_or_default())),
-            ),
+            ("commands", string(mask(&started))),
             ("files", string(files.join("\n"))),
         ]))
     }
