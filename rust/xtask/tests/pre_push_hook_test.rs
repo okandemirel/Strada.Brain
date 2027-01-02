@@ -3,7 +3,6 @@
 //! was built from and with which arguments it ran.
 
 #![allow(clippy::unwrap_used)]
-#![cfg(unix)]
 
 mod common;
 
@@ -35,7 +34,7 @@ fn checker(mark: &str) -> [(&'static str, Option<&str>); 2] {
 
 fn push(world: &World, local: &str, remote: &str) -> Said {
     let hook = common::repository().join("rust/xtask/git-hooks/pre-push");
-    let mut child = Command::new("sh")
+    let mut child = Command::new(common::shell())
         .arg(hook)
         .current_dir(&world.root)
         .env_clear()

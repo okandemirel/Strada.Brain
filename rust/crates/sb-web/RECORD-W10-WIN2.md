@@ -19,13 +19,16 @@ on Windows where this unit found the port not doing it.
 | `os.tmpdir()` (TEMP, TMP, SystemRoot) | sb-web/…/web/channel/mod.rs, sb-browser/…/fetch_body.rs | fixed | `*_temporary_*` tests |
 | `stat().mtimeMs` | sb-tools/…/fsx.rs | fixed | W6-TOOL1 recordings |
 | names ending in a dot, `EISDIR` on reading a folder, paths in error texts | sb-tools, sb-web, sb-extensions, sb-speech | fixed (checker) | W10-WIN2 recordings, `#[cfg(windows)]` tests |
-| core/local-stt-engine.ts:72 (`where`) | sb-speech/…/local_stt_engine.rs | same | none |
-| channels/npm-check-command.ts:35 | sb-channels/…/npm_check_command.rs | same | none |
+| core/local-stt-engine.ts:72 (`where`) | sb-speech/…/local_stt_engine.rs | same | **none**: no test asserts the program asked for on Windows (not done) |
+| channels/npm-check-command.ts:35 | sb-channels/…/npm_check_command.rs | same | the `win32` cases of sb-channels W3-CH1; channel_verify_spawn_test |
 | skills/skill-gating.ts:51, skill-trust.ts, skill-import-scan.ts | sb-extensions/src/skills/ | same, or fixed by W10-WIN1 | sb-extensions tests |
 
 Files opened by descriptor (point 3): the attachment store keeps its checks. Windows has no
 mode bits, so the 0600 assertion is Unix only (node reports 666 for any writable file there);
-reading through the descriptor uses `seek_read` in the test.
+reading through the descriptor uses `seek_read` in the test. The other places that open by
+descriptor: sb-extensions `project_files.rs` and the file writer go through sb-security's
+`open_no_follow` (link refused by `lstat` before and after, as the original does where there is no
+`O_NOFOLLOW`).
 
 ## Tests that mean something on Unix only
 
@@ -36,6 +39,12 @@ Each carries `#[cfg(unix)]` on itself.
 | web_attachment_store_test: the `0600` assertion | a mode bit | nothing to check: Windows has none |
 | sb-web `…web/channel/mod.rs`, sb-browser `fetch_body.rs`: the POSIX temporary folder test | reads `TMPDIR` | the `#[cfg(windows)]` test beside it |
 | w6t2_shell_heldout (whole file, as it was: `target_os = "linux"`) | gated before this unit | W10-WIN2 judged command lines |
+| xtask check_test: the empty `TMPDIR` case | its stand-in for `node` is a script | the Windows temporary folder test in `xtask/src/support.rs` |
+| xtask replay_test: `integrity-odd-names` (left out on Windows) | a file named with `"` | the other `test-integrity` cases |
+| xtask ratchet_replay_test: `read_publishable_text-211` (left out on Windows) | reads `nul.zst`, a device's name | cases 207 to 210 |
+
+The two `w10_win2_replay.rs` (sb-tools, sb-web) are gated as whole files on `not(macos)`: they
+are checks of Windows answers with no macOS recording.
 
 ## Recorded cases that depend on the system
 
@@ -53,6 +62,25 @@ fixture as `<name>.windows.json` and read through `sb_replay::load_here`:
 Inputs name the project's own drive `$V`, so that `$V:x` means the same on any machine; `Q:` is a
 drive the project is not on. Where the original starts a program by its bare name, the Windows
 stand-ins are compiled (`git`, `node`, `dotnet`).
+
+## xtask
+
+`xtask` is not in the list of the other session, so it is this unit's. Six of its test files were
+`#![cfg(unix)]` as a whole; none is now. Four tests that were gated one by one before this unit
+stay so: two start the program through a symbolic link, one stands in for `node` with a script
+(batch_policy_test), and check_test's empty `TMPDIR` case. Ported from what node does on Windows: the gates, the
+build and the audit run through `cmd.exe /d /s /c` as `shell: true` does (so a missing program is
+an exit status and a `--base` with no value is handed on as nothing); `os.tmpdir()`; `realpath`
+without `\\?\`; a program is looked for in the given `PATH` alone; `EISDIR`, `ENOTDIR` and `EPERM`
+where libuv says them; a folder's names in the file system's order; `stat` of a name with a
+trailing separator. Its recordings W11-GATE1 and W11-GATE3 are recorded from the original on
+Windows (`fixtures/xtask/windows.ts` gives the fake programs a `.cmd`). Not compared there: node's
+own `DEP0190` warning about `shell: true` (the recorder removes it), and in `batches-hangup` and
+`batches-user-signal` the trace of the vitest child, which goes to the terminal and not through the
+command. Its first Windows run, before the fakes could be found by Windows, started the machine's
+`npm audit`, which Node ended with an abort in that run's emptied environment. One later run, in a
+test change since reverted, started this repository's own vitest suite from a test until the time
+limit stopped it.
 
 ## The checker
 
