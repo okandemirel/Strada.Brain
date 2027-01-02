@@ -1,0 +1,17 @@
+# Temporary (W12-REAL1), removed before the unit ends.
+name: W12-REAL1 temporary
+on:
+  push:
+    branches: [claude/strada-brain-rust-items-7b90o5]
+    paths: [.github/workflows/w12-real1-tmp.yml]
+permissions:
+  contents: read
+concurrency:
+  group: w12-real1
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo probe
