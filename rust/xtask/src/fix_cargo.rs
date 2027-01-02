@@ -7,7 +7,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use crate::fix_guarded::{RunResult, VITEST_TIMEOUT, child_env, run_program, run_vitest};
-use crate::rust_tests::is_rust;
+use crate::rust_reader::is_rust;
 use crate::support::{self, Env};
 
 /// Longest one `cargo test` may take, its build included.

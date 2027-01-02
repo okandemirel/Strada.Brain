@@ -37,7 +37,7 @@ own parent. CI runs it over every push and pull request (the `verify` job). The
 pre-push hook (`scripts/git-hooks/pre-push`, installed by `npm install` through
 `scripts/install-git-hooks.mjs`) runs it before anything leaves the machine.
 
-`cargo xtask test-integrity` (`rust/xtask/src/test_integrity.rs`, `rust_tests.rs`) is the same
+`cargo xtask test-integrity` (`rust/xtask/src/test_integrity.rs`, `rust_reader.rs`) is the same
 judge and also reads Rust: `#[test]` cases, `assert*!` macros, `#[ignore]`, and `#[cfg]` on a
 case (the `skipIf` of Rust), in test files and in the test items of a source file. It pins the
 Rust baselines too. Of Rust it does not see: assertions inside a helper that is outside any test

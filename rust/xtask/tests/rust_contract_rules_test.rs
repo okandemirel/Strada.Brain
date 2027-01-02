@@ -9,7 +9,7 @@ use std::path::Path;
 
 use xtask::ratchets::contract_rules::{dist_paths, dist_reader, per_test_limit};
 use xtask::ratchets::files_under;
-use xtask::rust_tests::is_test_file;
+use xtask::rust_reader::is_test_file;
 use xtask::support::{CHECK_TESTS, CRATE_CHECK_TESTS};
 
 fn repo() -> std::path::PathBuf {

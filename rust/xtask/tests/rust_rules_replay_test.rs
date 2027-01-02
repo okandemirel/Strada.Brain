@@ -7,7 +7,7 @@ mod common;
 
 use sb_js::json::Value;
 use sb_replay::{Case, Outcome, assert_replay};
-use xtask::rust_tests::rewritten_assertions;
+use xtask::rust_reader::rewritten_assertions;
 use xtask::test_integrity::{
     Direction, FileChange, Pin, Shape, find_weakening, pin_loosening, read_pin,
 };

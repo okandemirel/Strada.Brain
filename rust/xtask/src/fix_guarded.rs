@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::fix_cargo::{passed, run_tests};
-use crate::rust_tests;
+use crate::rust_reader;
 use crate::support::{
     Ctx, Env, Failure, Result, arg_value, command, fs_failure, matches, mkdtemp, re, spawn_failure,
 };
@@ -62,7 +62,7 @@ impl Kind {
 #[must_use]
 pub fn classify_path(file: &str) -> Kind {
     let rust = matches(&mut re(RUST_PACKAGE_FILE, ""), file);
-    if is_test_path(file) || rust && rust_tests::is_test_file(file) {
+    if is_test_path(file) || rust && rust_reader::is_test_file(file) {
         Kind::Test
     } else if matches(&mut re(DOC, "i"), file) {
         Kind::Doc
@@ -236,7 +236,7 @@ pub fn plan_fix_commit(subject: &str, message: &str, changes: &[Change]) -> Plan
     }
     if tests.is_empty() {
         let paths: Vec<&str> = sources.iter().map(|s| s.path.as_str()).collect();
-        let cargo = if paths.iter().any(|p| rust_tests::is_rust(p)) {
+        let cargo = if paths.iter().any(|p| rust_reader::is_rust(p)) {
             " and no Rust test cargo runs"
         } else {
             ""
@@ -448,9 +448,9 @@ pub fn read_commit(root: &Path, repo: &Path, env: &Env, sha: &str) -> Result<Com
                 } else {
                     try_git(repo, env, &["show", &format!("{sha}:{}", change.path)])
                 };
-                if rust_tests::is_rust(&change.path) {
+                if rust_reader::is_rust(&change.path) {
                     let read = |text: &Option<String>| {
-                        rust_tests::read(text.as_deref().unwrap_or_default(), false)
+                        rust_reader::read(text.as_deref().unwrap_or_default(), false)
                     };
                     let (b, a) = (read(&before), read(&after));
                     change.code_changed = Some(b.product != a.product);
@@ -485,13 +485,13 @@ fn remove_file(path: &Path) -> Result<()> {
 /// Puts one source file back as the parent had it, in the worktree. A Rust file keeps the
 /// inline tests of the commit.
 fn revert_file(env: &Env, dir: &Path, parent: &str, source: &Source) -> Result<()> {
-    let head = if rust_tests::is_rust(&source.path) {
+    let head = if rust_reader::is_rust(&source.path) {
         std::fs::read_to_string(dir.join(&source.path)).ok()
     } else {
         None
     };
     let keep = |before: String| match &head {
-        Some(head) => rust_tests::keep_tests(&before, head),
+        Some(head) => rust_reader::keep_tests(&before, head),
         None => before,
     };
     // An added file is gone, unless it brought tests of its own.
@@ -521,10 +521,10 @@ fn revert_file(env: &Env, dir: &Path, parent: &str, source: &Source) -> Result<(
 
 /// The test cases of a Rust file in the worktree.
 fn cases(dir: &Path, file: &str) -> usize {
-    if !rust_tests::is_rust(file) {
+    if !rust_reader::is_rust(file) {
         return 0;
     }
-    std::fs::read_to_string(dir.join(file)).map_or(0, |text| rust_tests::read(&text, false).cases)
+    std::fs::read_to_string(dir.join(file)).map_or(0, |text| rust_reader::read(&text, false).cases)
 }
 
 fn restore_tree(env: &Env, dir: &Path) -> Result<()> {

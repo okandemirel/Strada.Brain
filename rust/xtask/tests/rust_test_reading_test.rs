@@ -8,7 +8,7 @@ mod checks_common;
 mod common;
 
 use common::World;
-use xtask::rust_tests::{self, measure};
+use xtask::rust_reader::{self, measure};
 use xtask::test_integrity::{
     Counts, FileChange, PINS, Pin, PinValue, find_weakening, governed_changes, pin_loosening,
     read_pin, rust_size_pin,
@@ -69,7 +69,7 @@ fn change(path: &str, before: &str, after: Option<&str>) -> FileChange {
         path: path.to_owned(),
         before: Some(before.to_owned()),
         after: after.map(str::to_owned),
-        removed_assertions: after.map_or(0, |a| rust_tests::rewritten_assertions(path, before, a)),
+        removed_assertions: after.map_or(0, |a| rust_reader::rewritten_assertions(path, before, a)),
     }
 }
 
@@ -109,15 +109,15 @@ fn a_revert_keeps_the_tests_of_the_head_over_the_code_of_the_parent() {
     let parent = "pub fn f() -> u8 { 1 }\n\n#[cfg(test)]\nmod tests {\n    fn old() {}\n}\n";
     let head = "pub fn f() -> u8 { 2 }\n\n#[cfg(test)]\nmod tests {\n    fn new() {}\n}\n";
     assert_eq!(
-        rust_tests::keep_tests(parent, head),
+        rust_reader::keep_tests(parent, head),
         "pub fn f() -> u8 { 1 }\n\n#[cfg(test)]\nmod tests {\n    fn new() {}\n}\n"
     );
-    assert_eq!(rust_tests::keep_tests(parent, "pub fn f() {}\n"), parent);
+    assert_eq!(rust_reader::keep_tests(parent, "pub fn f() {}\n"), parent);
 }
 
 #[test]
 fn comments_and_doc_comments_are_no_change_of_the_code() {
-    let product = |text: &str| rust_tests::read(text, false).product;
+    let product = |text: &str| rust_reader::read(text, false).product;
     let plain = "pub fn f() -> u8 { 1 }";
     assert_eq!(
         product(plain),

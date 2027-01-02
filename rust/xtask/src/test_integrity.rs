@@ -5,7 +5,7 @@ use std::path::Path;
 use sb_js::json::Value;
 use sb_js::jsre::RegExp;
 
-use crate::rust_tests;
+use crate::rust_reader;
 use crate::support::{
     Ctx, Env, Result, arg_value, count, git, matches, re, split, text, try_git, units,
 };
@@ -119,8 +119,8 @@ pub fn find_weakening(files: &[FileChange], source_changed: bool) -> Vec<String>
     let mut found = Vec::new();
     for f in files {
         let measure = |text: &str| {
-            if rust_tests::is_rust(&f.path) {
-                rust_tests::measure(&f.path, text)
+            if rust_reader::is_rust(&f.path) {
+                rust_reader::measure(&f.path, text)
             } else {
                 measure_test_text(text)
             }
@@ -357,7 +357,7 @@ fn number(digits: &[u16]) -> f64 {
 #[must_use]
 pub fn read_pin(file: Option<&str>, pin: &Pin) -> Option<PinValue> {
     if pin.shape == Shape::Rust {
-        return rust_tests::read_const(file?, pin.name);
+        return rust_reader::read_const(file?, pin.name);
     }
     let file = units(file?);
     let name = pin.name;
@@ -610,7 +610,7 @@ impl Repo<'_> {
             if new_path != old_path {
                 changed_paths.push(old_path.to_owned());
             }
-            let rust = rust_tests::is_rust(new_path) || rust_tests::is_rust(old_path);
+            let rust = rust_reader::is_rust(new_path) || rust_reader::is_rust(old_path);
             if !(rust || is_test_path(new_path) || is_test_path(old_path)) {
                 if !matches(&mut not_source, new_path) {
                     source_changed = true;
@@ -633,7 +633,7 @@ impl Repo<'_> {
                 source_changed |= product_changed;
                 if holds_tests {
                     let removed_assertions = match (&before, &after) {
-                        (Some(b), Some(a)) => rust_tests::rewritten_assertions(new_path, b, a),
+                        (Some(b), Some(a)) => rust_reader::rewritten_assertions(new_path, b, a),
                         _ => 0,
                     };
                     files.push(FileChange {
@@ -690,7 +690,7 @@ impl Repo<'_> {
 /// changed.
 fn rust_sides(before: (&str, Option<&str>), after: (&str, Option<&str>)) -> (bool, bool) {
     let read = |(path, text): (&str, Option<&str>)| {
-        rust_tests::read(text.unwrap_or_default(), rust_tests::is_test_file(path))
+        rust_reader::read(text.unwrap_or_default(), rust_reader::is_test_file(path))
     };
     let (b, a) = (read(before), read(after));
     (b.has_tests() || a.has_tests(), b.product != a.product)

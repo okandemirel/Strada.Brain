@@ -6,11 +6,11 @@
 mod common;
 
 use xtask::ratchets::contract_rules::dist_paths;
-use xtask::rust_tests::{self, read_const};
+use xtask::rust_reader::{self, read_const};
 use xtask::test_integrity::PinValue;
 
 fn product(text: &str) -> String {
-    rust_tests::read(text, false).product
+    rust_reader::read(text, false).product
 }
 
 #[test]
@@ -36,8 +36,8 @@ fn an_import_for_the_tests_is_no_change_of_the_code() {
     let plain = "pub fn f() {}\n";
     let with = format!("#[cfg(test)]\nuse crate::a::{{b, c}};\n{plain}");
     assert_eq!(product(plain), product(&with));
-    assert_eq!(rust_tests::keep_tests(&with, plain), with);
-    assert_eq!(rust_tests::read(&with, false).regions, [(1, 2)]);
+    assert_eq!(rust_reader::keep_tests(&with, plain), with);
+    assert_eq!(rust_reader::read(&with, false).regions, [(1, 2)]);
 }
 
 #[test]
@@ -86,6 +86,14 @@ fn a_path_into_dist_is_followed_from_a_root_of_a_module_and_from_a_function_belo
     }
     let other = "fn f() { let root = helpers::scratch(); open(root.join(\"dist/a.js\")); }";
     assert_eq!(dist_paths(at, other).unwrap(), []);
+}
+
+/// A file whose name says test is left out of the judging of fixes and of the ratchets.
+#[test]
+fn no_source_of_the_gates_is_named_like_a_test() {
+    let root = xtask::support::repository_root();
+    let named = xtask::ratchets::files_under(&root, "rust/xtask/src", &rust_reader::is_test_file);
+    assert_eq!(named, Vec::<String>::new());
 }
 
 /// rustup hands the toolchain of `cargo xtask`, started at the repository root, to every cargo
