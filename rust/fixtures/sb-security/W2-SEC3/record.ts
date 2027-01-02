@@ -32,7 +32,7 @@ let ticks = 0;
 // Only the reads of the two files tick: the logger reads the clock too.
 const tick = (): number => {
   const caller = new Error().stack?.split("\n")[3] ?? "";
-  return /\/src\/security\/(auth-hardened|communication)\.ts/.test(caller) ? base + ticks++ : T0;
+  return /[\\/]src[\\/]security[\\/](auth-hardened|communication)\.ts/.test(caller) ? base + ticks++ : T0;
 };
 const RealDate = Date;
 (globalThis as any).Date = class extends RealDate {
