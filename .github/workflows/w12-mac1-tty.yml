@@ -60,36 +60,13 @@ jobs:
           print("differ:", [c["name"] for c in different])
           print("B64", base64.b64encode(zlib.compress(json.dumps({"cases": different}, ensure_ascii=False, indent=1).encode(), 9)).decode())
           PY
-      - name: The run record that cannot be removed, as the original says it here
+      - name: The run record that cannot be removed
         if: "!cancelled()"
+        working-directory: rust
         run: |
           set -o pipefail
-          script=rust/fixtures/sb-acceptance/W6-ACC3/record-author.ts
-          node rust/crates/sb-replay/node/record.mjs $script "$RUNNER_TEMP/cases-author.json" 2>&1 | tail -3
-          SB_SEED=58213 node rust/crates/sb-replay/node/record.mjs $script "$RUNNER_TEMP/heldout-author.json" 2>&1 | tail -3
-          cat > "$RUNNER_TEMP/own.py" <<'PY'
-          import base64, json, os, subprocess, sys, zlib
-          def text(path):
-              if not path.endswith(".zst"):
-                  return open(path, "rb").read()
-              unpack = "process.stdout.write(require('zlib').zstdDecompressSync(require('fs').readFileSync(process.argv[1])))"
-              return subprocess.run(["node", "-e", unpack, path], capture_output=True, check=True).stdout
-          for name in ("cases-author", "heldout-author"):
-              path = "%s/%s.json" % (sys.argv[1], name)
-              # A large recording is written packed.
-              if not os.path.exists(path):
-                  path += ".zst"
-              here = json.loads(text(path))["cases"]
-              packed = "rust/fixtures/sb-acceptance/W6-ACC3/%s.json.zst" % name
-              linux = json.loads(text(packed))["cases"]
-              named = {c["name"]: c for c in linux}
-              different = [c for c in here if named.get(c["name"]) != c]
-              print(name, len(here), "cases,", len(different), "differ from Linux:", sorted({str(c["op"]) for c in different}))
-              system = [c for c in different if c["op"] == "measure" and c["in"].get("recordDisk") in ("dir", "parentFile")]
-              print(name, "of them the system's refusals:", len(system), "others:", [c["name"] for c in different if c not in system][:10])
-              print("B64-" + name, base64.b64encode(zlib.compress(json.dumps({"cases": system}, indent=1).encode(), 9)).decode())
-          PY
-          python3 "$RUNNER_TEMP/own.py" "$RUNNER_TEMP"
+          cargo test -q -p sb-acceptance --features test-hooks --test replay_author 2>&1 | grep -E "test result|running|FAILED|panicked|^error" 
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

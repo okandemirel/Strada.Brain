@@ -127,7 +127,7 @@ fn every_measurement_matches_the_original() {
     });
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[test]
 fn a_run_record_that_cannot_be_removed_matches_the_original() {
     replay("cases-author.json", system_text);
