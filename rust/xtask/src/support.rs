@@ -530,6 +530,18 @@ pub fn node_shell(program: &str, args: &[&str], env: &Env, cwd: &Path) -> Comman
     command
 }
 
+/// `process.execPath` of the `node` on `PATH`, where its spelling counts: on Windows.
+#[must_use]
+pub fn node_path(env: &Env, cwd: &Path) -> Option<String> {
+    #[cfg(windows)]
+    return crate::windows::node_path(env, cwd);
+    #[cfg(not(windows))]
+    {
+        let _ = (env, cwd);
+        None
+    }
+}
+
 /// The program `node_shell` starts, which a failure to start it names.
 #[must_use]
 pub fn node_shell_name(program: &str, env: &Env) -> String {

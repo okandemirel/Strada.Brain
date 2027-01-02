@@ -8,7 +8,8 @@ use std::time::Instant;
 use crate::dist_build::{self, Gate as DistGate, dist_build_gate, vitest_related};
 use crate::fix_guarded::rounded_seconds;
 use crate::support::{
-    Ctx, Env, Result, arg_value, command_in, matches, node_shell, npm_tool, re, without_git,
+    Ctx, Env, Result, arg_value, command_in, matches, node_path, node_shell, npm_tool, re,
+    without_git,
 };
 
 /// The contracts' detectors: docs/contracts/README.md lists what each one holds.
@@ -137,6 +138,27 @@ pub fn gates(base: &str, changed_src: &[String], dist: DistGate, xtask: &str) ->
     ]
 }
 
+/// The gates of Node's own programs, `node` being its full path, which the original hands the shell
+/// without quotes. Cut at a space it is no program, or another: then the two checks of commits are
+/// the original's lines too, and fail as they do. Else `xtask` holds them.
+fn with_node(list: &mut [Gate], node: &str) {
+    for gate in list {
+        let Action::Command(words) = &mut gate.action else {
+            continue;
+        };
+        let script = match gate.name {
+            "repo map" => None,
+            "test integrity" if node.contains(' ') => Some("scripts/ci/check-test-integrity.mjs"),
+            "fix guarded" if node.contains(' ') => Some("scripts/ci/check-fix-guarded.mjs"),
+            _ => continue,
+        };
+        node.clone_into(&mut words[0]);
+        if let Some(script) = script {
+            script.clone_into(&mut words[1]);
+        }
+    }
+}
+
 /// `git(args)` of the gates: the trimmed output, or "" when it fails.
 fn git(cwd: &Path, env: &Env, args: &[&str]) -> String {
     command_in("git", &without_git(env), cwd)
@@ -218,7 +240,11 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         Some(None) if cfg!(windows) => "",
         _ => base,
     };
-    for gate in gates(handed, &changed, dist, &xtask) {
+    let mut list = gates(handed, &changed, dist, &xtask);
+    if let Some(node) = node_path(&ctx.env, &cwd) {
+        with_node(&mut list, &node);
+    }
+    for gate in list {
         if matches!(gate.action, Action::Skip) {
             results.push((Status::Skip, gate.name, 0, gate.why));
             continue;
@@ -228,8 +254,8 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
         let ok = match &gate.action {
             Action::Build => dist_build::build(ctx, &cwd, &npm_tool("npm")),
             Action::Command(words) => words.split_first().is_some_and(|(program, rest)| {
-                // The gate's own program may lie in a folder with a space, which Node's never does.
-                let program = if cfg!(windows) && program.contains(' ') {
+                // This program works from a folder with a space; Node, as in the original, does not.
+                let program = if cfg!(windows) && *program == xtask && program.contains(' ') {
                     format!("\"{program}\"")
                 } else {
                     program.clone()

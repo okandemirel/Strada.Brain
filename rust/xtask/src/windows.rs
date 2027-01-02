@@ -26,6 +26,14 @@ pub fn command(program: &str, cwd: Option<&Path>, env: &Env) -> Command {
     }
 }
 
+/// The full path of the `node` on `PATH`, as the system spells it for the program itself.
+pub fn node_path(env: &Env, cwd: &Path) -> Option<String> {
+    let path = env_var(env, "PATH").map(|v| v.to_string_lossy().into_owned());
+    let cwd = cwd.to_string_lossy();
+    let found = search_path("node", &cwd, path.as_deref(), false, &is_file)?;
+    Some(sb_js::path::resolve(&[&found], || cwd.to_string()))
+}
+
 /// Whether a program named alone is looked for in the working folder first.
 #[allow(unsafe_code)]
 fn looks_in_the_folder() -> bool {
