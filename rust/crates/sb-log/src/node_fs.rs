@@ -15,6 +15,7 @@ pub use crate::node_fs_system::{
 pub fn reason(e: &io::Error) -> String {
     const NAMES: &[(i32, &str)] = &[
         (libc::EACCES, "EACCES: permission denied"),
+        (libc::EAFNOSUPPORT, "EAFNOSUPPORT: address family not supported"),
         (libc::EBADF, "EBADF: bad file descriptor"),
         (libc::EBUSY, "EBUSY: resource busy or locked"),
         (libc::EEXIST, "EEXIST: file already exists"),
