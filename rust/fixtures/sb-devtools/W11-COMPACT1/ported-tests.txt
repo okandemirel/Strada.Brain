@@ -1,0 +1,18 @@
+# Neither script of this unit has a test file of its own. The two files that may name them:
+#
+# src/tests/unit/runbook-contract.test.ts
+left	documents every check an operator is expected to be able to run	reads docs/RUNBOOK.md, which names `node scripts/ci/first-run-rehearsal.mjs`; it reads no source of the script, and the runbook names no Rust command
+left	names only npm scripts that exist and files that are on disk	reads docs/RUNBOOK.md and package.json against the checkout, not source of either script
+left	states the exit-code contract, and that an unrun step is never a pass	reads docs/RUNBOOK.md only
+left	says out loud that the ablation harness currently exits 1, and why	reads docs/RUNBOOK.md only; not about these scripts
+#
+# src/tests/integration/entry-guard-symlink.test.ts: no case runs either script (neither has an
+# entry guard), and "no entry guard compares process.argv[1] by its spelling" scans scripts/ and
+# src/ for that guard; it is about the TypeScript tree.
+#
+# No ported-tests.txt under rust/fixtures left a case for these files.
+#
+# The recorded runs of the original, replayed:
+#   cases.json "rehearsal"  first_run_rehearsal_test::the_rehearsal_does_what_the_original_recorded
+#                           ("npx-absent": a_missing_program_is_not_a_failing_doctor)
+#   cases.json "smoke"      provider_smoke_test (each case in a process of its own)

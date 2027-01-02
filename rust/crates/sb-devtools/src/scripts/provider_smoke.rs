@@ -17,12 +17,13 @@ use sb_contracts::agents::providers::provider_interface::ProviderCallOptions;
 use sb_js::number::number_to_string;
 use sb_js::{JsString, Regex, path};
 use sb_log::runtime_paths::{self, Env, RuntimePathOptions};
+use sb_net::net::{Fetch, RequestInit, Response, Thrown};
 use sb_providers::agents::providers::http::Http;
 use sb_providers::agents::providers::openai::ProviderDeps;
 use sb_providers::agents::providers::provider_registry::{
     ProviderConfig, ProviderCredential, create_provider,
 };
-use sb_rt::{AbortController, AbortReason};
+use sb_rt::{AbortController, AbortReason, Task};
 
 use crate::scripts::support::{exists, uncaught};
 
@@ -44,6 +45,16 @@ pub trait Console {
     fn error(&self, text: &str);
     /// `process.stdout.write`: no line end.
     fn write(&self, text: &str);
+}
+
+/// The `fetch` of a call whose logger throws: nothing leaves, and `sent` says it got there.
+struct NeverSends(Task<Option<Result<ProviderResponse, String>>>);
+
+impl Fetch for NeverSends {
+    fn fetch(&self, _: &str, _: RequestInit) -> Task<Result<Response, Thrown>> {
+        self.0.settle(None);
+        Task::pending()
+    }
 }
 
 /// What the script takes from its process.
@@ -122,6 +133,14 @@ async fn probe(
     console: &dyn Console,
     logger_throws: bool,
 ) -> Result<ProviderResponse, String> {
+    // Without a level the logger throws at every line, and a call logs before it sends: a call
+    // that gets as far as `fetch` is one that threw there.
+    let sent: Task<Option<Result<ProviderResponse, String>>> = Task::pending();
+    let unsent = logger_throws.then(|| ProviderDeps {
+        http: Rc::new(NeverSends(sent.clone())),
+        ..deps.clone()
+    });
+    let deps = unsent.as_ref().unwrap_or(deps);
     let model = config
         .provider_models
         .iter()
@@ -158,27 +177,32 @@ async fn probe(
         abort.abort(AbortReason::Aborted);
     });
     console.write(&format!("[smoke] {name} ({}): calling… ", provider.name()));
-    // Without a level the logger throws at every line, and each call logs before it sends.
-    let answered = if logger_throws {
-        Err("colors[Colorizer.allColors[lookup]] is not a function".to_owned())
-    } else {
-        let messages = vec![ConversationMessage::User(UserMessage {
-            content: UserContent::Text(JsString::from(PROMPT)),
-        })];
-        let options = ProviderCallOptions {
-            signal: Some(aborter),
-            ..ProviderCallOptions::default()
-        };
-        provider
+    let messages = vec![ConversationMessage::User(UserMessage {
+        content: UserContent::Text(JsString::from(PROMPT)),
+    })];
+    let options = ProviderCallOptions {
+        signal: Some(aborter),
+        ..ProviderCallOptions::default()
+    };
+    let chatting = Rc::clone(&provider);
+    let call = sb_rt::start(async move {
+        let answer = chatting
             .chat(
                 &JsString::from(SYSTEM_PROMPT),
                 messages,
                 Vec::new(),
                 Some(options),
             )
-            .await
-            .map_err(|e| e.to_string())
+            .await;
+        Some(answer.map_err(|e| e.to_string()))
+    });
+    let first = if logger_throws {
+        sb_rt::race(vec![call, sent]).await.value
+    } else {
+        call.await
     };
+    let answered = first
+        .unwrap_or_else(|| Err("colors[Colorizer.allColors[lookup]] is not a function".to_owned()));
     timer.clear();
     match answered {
         Ok(response) => {

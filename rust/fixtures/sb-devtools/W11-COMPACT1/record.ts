@@ -324,6 +324,13 @@ const smokes: Case[] = [
   smoke("log-level-empty-claude", { ANTHROPIC_API_KEY: "a-test", SMOKE_LOG_LEVEL: "" }, { argv: ["--provider", "claude"], replies: [{ body: claude("pong") }] }),
   smoke("log-level-unknown", { ...OLLAMA, SMOKE_LOG_LEVEL: "loud" }, { replies: [{ body: ollama("pong") }] }),
   smoke("log-level-debug", { ...OLLAMA, SMOKE_LOG_LEVEL: "debug" }, { replies: [{ body: ollama("pong") }] }),
+  smoke("log-level-empty-no-auth-file", { OPENAI_AUTH_MODE: "chatgpt-subscription", SMOKE_LOG_LEVEL: "" }, { argv: ["--provider", "openai"] }),
+  smoke("log-level-empty-build-fails", { ...K, SMOKE_LOG_LEVEL: "" }, { argv: ["--provider", "openai"], files: { "home/.env": "OPENAI_BASE_URL=x\n" }, replies: [{ body: openai("pong") }] }),
+  smoke("claude-empty-usage", { ANTHROPIC_API_KEY: "a-test", PROVIDER_CHAIN: "claude" }, { replies: [{ body: claude("pong", {}) }] }),
+  smoke("ollama-odd-counts", OLLAMA, { replies: [{ body: ollama("pong", { prompt_eval_count: "5", eval_count: null }) }] }),
+  smoke("openai-null-content", { ...K }, { argv: ["--provider", "openai"], replies: [{ body: JSON.stringify({ choices: [{ message: { role: "assistant", content: null }, finish_reason: "stop" }] }) }] }),
+  smoke("openai-no-choices", { ...K }, { argv: ["--provider", "openai"], replies: [{ body: "{}" }] }),
+  smoke("log-file-is-folder", { ...OLLAMA, LOG_FILE: "<ROOT>/home" }, { replies: [{ body: ollama("pong") }] }),
   smoke("timeout", OLLAMA, { replies: [{ hang: true }] }),
 ];
 
