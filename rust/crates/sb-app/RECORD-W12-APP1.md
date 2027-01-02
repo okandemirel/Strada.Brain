@@ -87,8 +87,8 @@ Found by the second reader, each repaired with a test that fails without it:
 - `sb-devtools` did not compile, `w10_boot2_host` failed, and clippy, the repo map and the
   wall-clock check refused files of this unit.
 
-`w10_back1` fails here with and without these repairs: one campaign id is drawn two places
-earlier on one side.
+`w10_back1` fails here with and without this unit: on the base `ba438516` too, one campaign id is
+drawn two places earlier on one side (20 rows differ at step 1).
 
 ## Not run here
 
