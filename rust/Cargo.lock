@@ -2317,6 +2317,7 @@ dependencies = [
  "libm",
  "rcgen",
  "rustls",
+ "sb-app",
  "sb-config",
  "sb-contracts",
  "sb-js",

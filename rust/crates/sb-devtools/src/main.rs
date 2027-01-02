@@ -5,13 +5,13 @@ use std::rc::Rc;
 
 use sb_devtools::scripts::bench::{make_corpus, retrieval_quality};
 use sb_devtools::scripts::ci::{
-    boot_smoke, live_verify_providers, live_verify_weights, release_acceptance,
+    boot_smoke, first_run_rehearsal, live_verify_providers, live_verify_weights, release_acceptance,
 };
 use sb_devtools::scripts::release::cli_release_smoke;
-use sb_devtools::scripts::{audit_env_coverage, memory_index};
+use sb_devtools::scripts::{audit_env_coverage, memory_index, provider_smoke};
 use sb_log::runtime_paths::{self, Env};
 
-const USAGE: &str = "usage: strada-dev <release-acceptance|cli-release-smoke|boot-smoke|audit-env|make-corpus|retrieval-quality|memory-index|live-verify-providers|live-verify-weights> [args]";
+const USAGE: &str = "usage: strada-dev <release-acceptance|cli-release-smoke|boot-smoke|audit-env|make-corpus|retrieval-quality|memory-index|live-verify-providers|live-verify-weights|first-run-rehearsal|provider-smoke> [args]";
 
 /// The checkout the tool belongs to: the one `STRADA_DEV_REPO_ROOT` names, or else the
 /// nearest folder above the program whose `package.json` names this package.
@@ -23,6 +23,22 @@ fn repo_root(env: &Env, program: &str) -> String {
 }
 
 struct Terminal;
+
+impl provider_smoke::Console for Terminal {
+    fn log(&self, text: &str) {
+        println!("{text}");
+    }
+
+    fn error(&self, text: &str) {
+        eprintln!("{text}");
+    }
+
+    fn write(&self, text: &str) {
+        print!("{text}");
+        // A closed stdout loses the text, as it does in Node.
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+    }
+}
 
 impl boot_smoke::Console for Terminal {
     fn log(&self, text: &str) {
@@ -83,6 +99,25 @@ fn main() -> ExitCode {
         "make-corpus" => make_corpus::main(rest, &env, &root, &cwd, &mut out, &mut err),
         "retrieval-quality" => retrieval_quality::main(rest, &env, &root, &cwd, &mut out, &mut err),
         "memory-index" => memory_index::main(rest, &root, &mut out, &mut err),
+        "first-run-rehearsal" => {
+            let tools = first_run_rehearsal::Tools {
+                env,
+                repo_root: root,
+                cwd,
+                doctor: vec![binary, "doctor".to_owned()],
+                persist: first_run_rehearsal::production_persist(),
+            };
+            first_run_rehearsal::main(rest, tools, &mut out, &mut err)
+        }
+        "provider-smoke" => {
+            let world = provider_smoke::World {
+                env,
+                root,
+                http: sb_providers::agents::providers::http::default_http(),
+                console: Rc::new(Terminal),
+            };
+            provider_smoke::main(rest, world)
+        }
         "live-verify-providers" => {
             live_verify_providers::main(rest, &env, &root, &mut out, &mut err)
         }
