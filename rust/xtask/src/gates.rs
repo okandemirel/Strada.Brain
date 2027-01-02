@@ -201,6 +201,8 @@ pub fn summary_line(status: Status, name: &str, seconds: u64, why: &str) -> Stri
 pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
     let base = match arg_value(args, "--base") {
         None => "origin/main",
+        // A `--base` with no value: the commands are handed `undefined`, which the line Windows'
+        // shell is given has nothing for.
         Some(v) => v.unwrap_or("undefined"),
     };
     let cwd = ctx.cwd.clone();
@@ -213,7 +215,11 @@ pub fn main(ctx: &mut Ctx<'_>, args: &[String]) -> Result<i32> {
     )?;
     let xtask = std::env::current_exe()?.to_string_lossy().into_owned();
     let mut results = Vec::new();
-    for gate in gates(base, &changed, dist, &xtask) {
+    let handed = match arg_value(args, "--base") {
+        Some(None) if cfg!(windows) => "",
+        _ => base,
+    };
+    for gate in gates(handed, &changed, dist, &xtask) {
         if matches!(gate.action, Action::Skip) {
             results.push((Status::Skip, gate.name, 0, gate.why));
             continue;

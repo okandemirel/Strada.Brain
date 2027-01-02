@@ -32,7 +32,10 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
         return;
     };
     let mut entries: Vec<_> = entries.flatten().collect();
-    entries.sort_by_key(std::fs::DirEntry::file_name);
+    // libuv sorts a folder's names on Unix; on Windows they come in the file system's order.
+    if !cfg!(windows) {
+        entries.sort_by_key(std::fs::DirEntry::file_name);
+    }
     for entry in entries {
         let name = entry.file_name();
         let name = name.to_string_lossy();

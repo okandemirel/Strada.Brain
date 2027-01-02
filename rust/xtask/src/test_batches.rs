@@ -22,6 +22,13 @@ fn relative(root: &Path, file: &str, cwd: &Path) -> String {
 /// The `.test.ts` files under `dir`, relative to the root. A symbolic link is neither file nor
 /// directory, as a `Dirent` says.
 pub fn collect_test_files(root: &Path, dir: &Path) -> Result<Vec<String>> {
+    // Windows says of a file that it is not there; libuv, that it is not a folder.
+    if cfg!(windows) && dir.is_file() {
+        return Err(Failure(format!(
+            "ENOTDIR: not a directory, scandir '{}'",
+            dir.display()
+        )));
+    }
     let entries = std::fs::read_dir(dir).map_err(|e| fs_failure(&e, "scandir", dir))?;
     let mut files = Vec::new();
     for entry in entries {

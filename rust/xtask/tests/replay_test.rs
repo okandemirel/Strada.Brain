@@ -316,9 +316,26 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
 
 /// The messages of the errors that ended a command and the programs it started.
 fn thrown(stderr: &str) -> String {
-    let messages = stderr.strip_suffix('\n').unwrap_or(stderr);
+    // Node's own trace, from a program the command started: of it the recorder keeps the message.
+    let stderr = stderr.replace("\r\n", "\n");
+    if let Some((before, _)) = stderr.split_once("\n    at ") {
+        let lines: Vec<&str> = before.split('\n').collect();
+        let at = lines.iter().rposition(|line| {
+            line.split_once(": ")
+                .is_some_and(|(class, _)| class.split(' ').next().is_some_and(is_error_class))
+        });
+        if let Some(at) = at {
+            let message = lines[at..].join("\n");
+            return message.split_once(": ").unwrap().1.to_owned();
+        }
+    }
+    let messages = stderr.strip_suffix('\n').unwrap_or(&stderr);
     assert!(messages.starts_with("Error: "), "{messages}");
     messages.replace("Error: ", "")
+}
+
+fn is_error_class(word: &str) -> bool {
+    word.ends_with("Error") && word.chars().all(|c| c.is_ascii_alphabetic())
 }
 
 trait PipeRead {

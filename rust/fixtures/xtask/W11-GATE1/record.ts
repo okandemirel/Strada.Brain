@@ -291,9 +291,10 @@ function play(steps: Step[]) {
       const file = rel.startsWith("bin/") ? join(base, rel) : join(root, rel);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
-      if (op === "exec") chmodSync(file, 0o755);
-      if (op === "exec" && rel.startsWith("bin/")) runnable(file, content);
-      else if (!rel.startsWith("bin/")) tracked.push(rel);
+      if (op === "exec") {
+        chmodSync(file, 0o755);
+        if (rel.startsWith("bin/")) runnable(file, content);
+      } else if (!rel.startsWith("bin/")) tracked.push(rel);
     } else if (op === "mtime") {
       utimesSync(join(root, rest[0] as string), rest[1] as number, rest[1] as number);
     } else if (op === "remove") {

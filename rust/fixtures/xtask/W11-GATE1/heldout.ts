@@ -56,9 +56,10 @@ function play(steps: Step[]) {
         mkdirSync(dirname(file), { recursive: true });
         if (step[0] === "link") symlinkSync(step[2], file);
         else writeFileSync(file, step[0] === "bytes" ? Buffer.from(step[2]) : step[2]);
-        if (step[0] === "exec") chmodSync(file, 0o755);
-        if (step[0] === "exec" && rel.startsWith("bin/")) runnable(file, step[2]);
-        else tracked.push(rel);
+        if (step[0] === "exec") {
+          chmodSync(file, 0o755);
+          if (rel.startsWith("bin/")) runnable(file, step[2]);
+        } else tracked.push(rel);
         break;
       case "dir": mkdirSync(file, { recursive: true }); break;
       case "mtime": utimesSync(file, step[2], step[2]); break;

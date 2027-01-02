@@ -394,6 +394,12 @@ pub fn entries(value: &Value) -> Vec<(String, Value)> {
 
 /// A file read as `readFileSync(file, "utf8")` reads it.
 pub fn read_text(file: &Path) -> Result<String> {
+    // Node opens a folder on Windows too, and fails at the read.
+    if cfg!(windows) && file.is_dir() {
+        return Err(Failure(
+            "EISDIR: illegal operation on a directory, read".to_owned(),
+        ));
+    }
     let mut open = std::fs::File::open(file).map_err(|e| fs_failure(&e, "open", file))?;
     let mut bytes = Vec::new();
     open.read_to_end(&mut bytes)
@@ -418,9 +424,36 @@ pub fn npm_tool(name: &str) -> String {
 /// A command with the given environment and no other.
 #[must_use]
 pub fn command(program: &str, env: &Env) -> Command {
+    #[cfg(windows)]
+    let mut command = Command::new(on_path(program, env));
+    #[cfg(not(windows))]
     let mut command = Command::new(program);
     command.env_clear().envs(env);
     command
+}
+
+/// A bare program name as libuv finds it on Windows: in the given environment's `PATH`, with
+/// `.com` or `.exe` unless it has an extension. Rust would go on to search the parent's `PATH`.
+#[cfg(windows)]
+fn on_path(program: &str, env: &Env) -> PathBuf {
+    if program.contains(['\\', '/']) {
+        return PathBuf::from(program);
+    }
+    let path = env
+        .iter()
+        .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("PATH"))
+        .map(|(_, v)| v.clone())
+        .unwrap_or_default();
+    let names: Vec<String> = if program.contains('.') {
+        vec![program.to_owned()]
+    } else {
+        vec![format!("{program}.com"), format!("{program}.exe")]
+    };
+    std::env::split_paths(&path)
+        .flat_map(|folder| names.iter().map(move |name| folder.join(name)))
+        .find(|file| file.is_file())
+        // A file that is not there, so that starting it says `ENOENT`.
+        .unwrap_or_else(|| PathBuf::from(format!(r".\not-on-path\{program}.exe")))
 }
 
 /// The environment without `GIT_*`, for reading history.
