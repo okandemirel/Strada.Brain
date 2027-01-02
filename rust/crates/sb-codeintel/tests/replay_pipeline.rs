@@ -103,6 +103,17 @@ fn run_world(input: &Value) -> Value {
     seen
 }
 
+/// A path of a case in the world's folder. Windows has two spellings, and the store tells
+/// sources apart by theirs: it is the one of `path.join`, which a clone's path has.
+fn placed(path: &str, root: &str) -> String {
+    let path = path.replace("$T", root);
+    if cfg!(windows) {
+        sb_js::path::join(&[&path])
+    } else {
+        path
+    }
+}
+
 fn run_steps(input: &Value) -> Value {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
@@ -113,7 +124,7 @@ fn run_steps(input: &Value) -> Value {
     unsafe {
         std::env::set_var("FAKE_GIT_REPOS", format!("{root}/repos"));
     }
-    let early = |v: &Value| optional(v).map(|p| p.replace("$T", &root));
+    let early = |v: &Value| optional(v).map(|p| placed(&p, &root));
     let deps_in = input.get("deps").unwrap();
     let dep = |k: &str| deps_in.get(k).and_then(&early);
     let deps = StradaDepsStatus {
@@ -135,7 +146,7 @@ fn run_steps(input: &Value) -> Value {
     let steps = array(input.get("steps").unwrap()).to_vec();
     let at = {
         let root = root.clone();
-        move |v: &Value| optional(v).map(|p| p.replace("$T", &root))
+        move |v: &Value| optional(v).map(|p| placed(&p, &root))
     };
 
     sb_rt::run(async move {

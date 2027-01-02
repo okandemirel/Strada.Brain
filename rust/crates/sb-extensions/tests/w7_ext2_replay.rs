@@ -104,6 +104,13 @@ fn as_on_windows(case: &mut Case) {
         case.expect = Outcome::Ok(sb_js::json::parse(exists).unwrap());
         return;
     }
+    // A file as the working folder is `ENOENT` there, which reaches the callback; `ENOTDIR` is
+    // thrown.
+    if case.name == "gh-1145" {
+        let missing = r#"{"result":{"content":"gh pr status failed (exit 127): spawn gh ENOENT","isError":true},"calls":[]}"#;
+        case.expect = Outcome::Ok(sb_js::json::parse(missing).unwrap());
+        return;
+    }
     let (from, to) = match case.name.as_str() {
         // The path in the message is the joined one, shown as `util.inspect` shows it: with
         // Windows' separator, doubled.

@@ -7,7 +7,11 @@ use std::path::PathBuf;
 
 fn main() {
     let fake = PathBuf::from(std::env::var_os("SB_FAKE").expect("SB_FAKE"));
-    let mut words = vec![std::env::current_dir().expect("cwd").into_os_string()];
+    // `pwd -P`: the folder behind a link, without the `\\?\` of the real path.
+    let here = std::env::current_dir().and_then(std::fs::canonicalize);
+    let here = here.expect("cwd").to_string_lossy().into_owned();
+    let here = here.strip_prefix(r"\\?\").unwrap_or(&here);
+    let mut words = vec![std::ffi::OsString::from(here)];
     words.extend(std::env::args_os().skip(1));
     let mut run = String::new();
     for word in words {
