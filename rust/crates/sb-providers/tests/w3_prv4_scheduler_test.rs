@@ -88,7 +88,7 @@ fn fake_provider(behaviour: Behaviour) -> Rc<Fake> {
     let call = ProviderResponse {
         tool_calls: vec![ToolCall {
             id: "1".into(),
-            name: "record_greenhouse_reading".to_owned(),
+            name: "record_greenhouse_reading".to_owned().into(),
             input: object.clone().into(),
             provider_metadata: None,
         }],

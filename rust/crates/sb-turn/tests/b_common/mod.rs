@@ -71,7 +71,7 @@ pub fn run_call(
 ) {
     let calls = [ToolCall {
         id: id.into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: input.into(),
         provider_metadata: None,
     }];

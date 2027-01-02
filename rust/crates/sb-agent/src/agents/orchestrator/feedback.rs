@@ -145,7 +145,7 @@ impl Orchestrator {
             .unwrap_or_default();
         emitter.emit(&LearningEvent::ToolResult(ToolResultEvent {
             session_id: chat_id.to_owned(),
-            tool_name: call.name.clone(),
+            tool_name: call.name.to_string(),
             input,
             output: head(&result.content, 500),
             success: !failed,
@@ -184,7 +184,7 @@ impl Orchestrator {
             MonitorAgentActivity {
                 task_id: None,
                 action: "tool_execute".to_owned(),
-                tool: Some(call.name.clone()),
+                tool: Some(call.name.to_string()),
                 detail: JsString::from(format!("Executing {}", call.name)),
                 timestamp: date_now(),
                 conversation_id: None,

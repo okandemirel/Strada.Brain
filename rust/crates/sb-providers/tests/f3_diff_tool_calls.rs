@@ -78,7 +78,7 @@ fn message(value: &Value) -> ConversationMessage {
             .iter()
             .map(|call| ToolCall {
                 id: field(call, "id"),
-                name: text(call, "name"),
+                name: ToolName::of(call.get("name")),
                 input: field(call, "input"),
                 provider_metadata: call
                     .get("providerMetadata")
@@ -273,7 +273,7 @@ fn calls_of(calls: &[ToolCall]) -> String {
         .map(|c| {
             let mut out = sb_js::json::Object::new();
             out.insert("id", c.id.clone());
-            out.insert("name", c.name.as_str());
+            out.insert("name", c.name.value());
             out.insert("input", c.input.clone());
             if let Some(metadata) = &c.provider_metadata {
                 out.insert("providerMetadata", metadata.clone());

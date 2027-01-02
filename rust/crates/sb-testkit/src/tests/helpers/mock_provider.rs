@@ -378,7 +378,7 @@ impl MockAiProvider {
         let names: Vec<String> = self
             .get_all_tool_calls()
             .into_iter()
-            .map(|call| call.name)
+            .map(|call| call.name.to_string())
             .collect();
         if names.iter().any(|name| name == tool_name) {
             return Ok(());
@@ -434,7 +434,10 @@ impl MockAiProvider {
                             .iter()
                             .rev()
                             .find(|call| call.id == *tool_use_id)
-                            .map_or_else(|| "<unrequested>".to_owned(), |call| call.name.clone()),
+                            .map_or_else(
+                                || "<unrequested>".to_owned(),
+                                |call| call.name.to_string(),
+                            ),
                         content: content.clone(),
                         is_error: *is_error == Some(true),
                     });
@@ -539,7 +542,7 @@ pub fn create_mock_provider(config: MockProviderConfig) -> Rc<MockAiProvider> {
 pub fn create_mock_tool_call(id: &str, name: &str, input: Object) -> ToolCall {
     ToolCall {
         id: Value::from(id),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: Value::Object(input),
         provider_metadata: None,
     }

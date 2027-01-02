@@ -244,7 +244,7 @@ impl IAIProvider for Provider {
                 js(""),
                 vec![ToolCall {
                     id: Value::String(js(&format!("tc-{made}"))),
-                    name: name.to_owned(),
+                    name: name.to_owned().into(),
                     input: parse(&input).unwrap(),
                     provider_metadata: None,
                 }],

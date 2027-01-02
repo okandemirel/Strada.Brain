@@ -161,7 +161,7 @@ fn parsed(text: &str) -> Value {
 fn call(id: &str, name: &str, input: &str, metadata: Option<&str>) -> ToolCall {
     ToolCall {
         id: id.into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: object(input).into(),
         provider_metadata: metadata.map(object),
     }

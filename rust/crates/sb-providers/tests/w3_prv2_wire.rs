@@ -92,7 +92,7 @@ fn message(value: &Value) -> ConversationMessage {
                 .iter()
                 .map(|call| ToolCall {
                     id: text(call, "id").unwrap().into(),
-                    name: text(call, "name").unwrap(),
+                    name: text(call, "name").unwrap().into(),
                     input: record(call, "input").into(),
                     provider_metadata: call
                         .get("providerMetadata")

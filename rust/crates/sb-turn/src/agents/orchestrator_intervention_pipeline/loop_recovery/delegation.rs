@@ -277,7 +277,7 @@ pub(crate) async fn execute_loop_recovery_delegation(
     input.insert("mode", "sync");
     let tool_call = ToolCall {
         id: format!("loop-recovery-{}", deps.random_uuid()).into(),
-        name: tool_name.to_owned(),
+        name: tool_name.to_owned().into(),
         input: input.into(),
         provider_metadata: None,
     };
@@ -316,7 +316,7 @@ pub(crate) async fn execute_loop_recovery_delegation(
         && let Some(collector) = &params.worker_collector
     {
         collector.borrow_mut().tool_trace.push(WorkerToolTrace {
-            tool_name: tool_call.name.clone(),
+            tool_name: tool_call.name.to_string(),
             tool_call_id: None,
             success: !result.is_error.unwrap_or(false),
             summary: result.content.slice(0, Some(200)),

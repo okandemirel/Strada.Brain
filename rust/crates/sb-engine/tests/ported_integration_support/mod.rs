@@ -615,7 +615,7 @@ impl ToolPort for Port {
         let mut trace = Vec::new();
         for c in &p.calls {
             state.step_results.push(StepResult {
-                tool_name: c.name.clone(),
+                tool_name: c.name.to_string(),
                 success,
                 summary: format!("{} a.cs", c.name).as_str().into(),
                 timestamp: 0.0,
@@ -626,7 +626,7 @@ impl ToolPort for Port {
             });
             trace.push(ToolTurnRow {
                 row: ToolTraceRow {
-                    tool_name: c.name.clone(),
+                    tool_name: c.name.to_string(),
                     tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
                     success,
                     args: None,

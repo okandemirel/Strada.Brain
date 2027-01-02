@@ -266,7 +266,7 @@ fn respond(reply: &Value) -> Result<ProviderResponse, AppError> {
         .iter()
         .map(|call| ToolCall {
             id: call.get("id").cloned().unwrap(),
-            name: text(call, "name").unwrap(),
+            name: text(call, "name").unwrap().into(),
             input: call.get("input").cloned().unwrap(),
             provider_metadata: None,
         })

@@ -96,7 +96,7 @@ async fn state_after(project: &str, calls: &[(&str, &str)]) -> AgentState {
         input.insert("path", Value::from(*path));
         let call = ToolCall {
             id: id.clone().into(),
-            name: (*name).to_owned(),
+            name: (*name).to_owned().into(),
             input: input.into(),
             provider_metadata: None,
         };

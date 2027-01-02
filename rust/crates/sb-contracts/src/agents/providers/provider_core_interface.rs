@@ -1,7 +1,7 @@
 //! `agents/providers/provider-core.interface.ts`.
 
-use sb_js::JsString;
 use sb_js::json::Value;
+use sb_js::{DepthGuard, JsString, template_string};
 
 use crate::AppError;
 use crate::str_union::str_union;
@@ -17,7 +17,7 @@ pub enum MessageContent {
     },
     ToolUse {
         id: Value,
-        name: String,
+        name: ToolName,
         input: Value,
     },
     ToolResult {
@@ -83,11 +83,80 @@ pub struct ToolCall {
     /// What the provider's answer had: a text as a rule, [`Value::Undefined`] where it had none
     /// (the field is then left out wherever the call is written), or any other JSON value.
     pub id: Value,
-    pub name: String,
+    pub name: ToolName,
     /// The arguments: an object as a rule, else whatever the answer had; [`Value::Undefined`]
     /// where it had none.
     pub input: Value,
     pub provider_metadata: Option<JsonObject>,
+}
+
+/// A call's `name` as the provider's answer had it. It reads as `String(name)` does; where a
+/// call is written out, [`ToolName::value`] is what goes there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ToolName {
+    text: String,
+    /// What the answer had where that was no text: [`Value::Undefined`] where it had none (the
+    /// field is then left out wherever the call is written), or any other JSON value.
+    sent: Option<Box<Value>>,
+}
+
+impl ToolName {
+    /// The name as an answer or a stored call had it.
+    #[must_use]
+    pub fn of(value: Option<&Value>) -> Self {
+        match value {
+            Some(Value::String(text)) => text.to_string_lossy().into(),
+            other => {
+                let value = other.cloned().unwrap_or(Value::Undefined);
+                let mut depth = DepthGuard::new(1000);
+                ToolName {
+                    text: template_string(&value, &mut depth).unwrap_or_default(),
+                    sent: Some(Box::new(value)),
+                }
+            }
+        }
+    }
+
+    /// The member as it is written: [`Value::Undefined`] is left out.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        self.sent
+            .as_deref()
+            .cloned()
+            .unwrap_or_else(|| self.text.as_str().into())
+    }
+}
+
+impl std::ops::Deref for ToolName {
+    type Target = String;
+
+    fn deref(&self) -> &String {
+        &self.text
+    }
+}
+
+impl std::fmt::Display for ToolName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl From<String> for ToolName {
+    fn from(text: String) -> Self {
+        ToolName { text, sent: None }
+    }
+}
+
+impl From<&str> for ToolName {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
+impl<T: AsRef<str> + ?Sized> PartialEq<T> for ToolName {
+    fn eq(&self, other: &T) -> bool {
+        self.text == other.as_ref()
+    }
 }
 
 /// The members `input.key` reads from a call's arguments: an object's own, none for another value.

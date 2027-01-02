@@ -1437,7 +1437,7 @@ fn split(input: &Value) -> Value {
         .iter()
         .map(|c| ToolCall {
             id: text(c, "id").into(),
-            name: text(c, "name"),
+            name: text(c, "name").into(),
             input: Default::default(),
             provider_metadata: None,
         })
@@ -1454,7 +1454,7 @@ fn split(input: &Value) -> Value {
     };
     let x = split_calls_by_phase(&calls, phase, &refuses);
     let all = all_calls_run(&calls);
-    let names: Vec<String> = calls.iter().map(|c| c.name.clone()).collect();
+    let names: Vec<String> = calls.iter().map(|c| c.name.to_string()).collect();
     let runnable: Vec<Value> = x
         .runnable
         .iter()

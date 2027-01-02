@@ -609,7 +609,7 @@ fn returns_a_tool_call_response_with_empty_text_without_failing_over() {
         let call = ProviderResponse {
             tool_calls: vec![ToolCall {
                 id: "t1".into(),
-                name: "do_thing".to_owned(),
+                name: "do_thing".to_owned().into(),
                 input: Default::default(),
                 provider_metadata: None,
             }],

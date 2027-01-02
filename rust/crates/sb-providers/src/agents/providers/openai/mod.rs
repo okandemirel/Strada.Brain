@@ -15,7 +15,7 @@ use sb_contracts::AppError;
 use sb_contracts::LocalFuture;
 use sb_contracts::agents::providers::provider_core_interface::{
     AssistantMessage, ConversationMessage, ProviderCapabilities, ProviderResponse, ReasoningEffort,
-    ServedModel, StopReason, StreamCallback, TokenUsage, ToolCall, ToolDefinition,
+    ServedModel, StopReason, StreamCallback, TokenUsage, ToolCall, ToolDefinition, ToolName,
 };
 use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, ProviderCallOptions,
@@ -406,9 +406,7 @@ pub(crate) fn tool_call_of(tc: &Value, metadata: Option<JsonObject>) -> Result<T
     let arguments = prop(function, "arguments")?;
     Ok(ToolCall {
         id: opt(Some(tc), "id").cloned().unwrap_or(Value::Undefined),
-        name: opt(function, "name")
-            .map(|name| jsv::text_of(name).to_string_lossy())
-            .unwrap_or_default(),
+        name: ToolName::of(opt(function, "name")),
         input: parse_tool_arguments(arguments),
         provider_metadata: metadata,
     })
@@ -416,13 +414,13 @@ pub(crate) fn tool_call_of(tc: &Value, metadata: Option<JsonObject>) -> Result<T
 
 /// A call a stream built up, as the reply states it.
 pub(crate) fn streamed_tool_call(call: StreamedToolCall, metadata: Option<JsonObject>) -> ToolCall {
-    let text = |v: Option<&Value>| {
-        v.map(|v| jsv::text_of(v).to_string_lossy())
-            .unwrap_or_default()
-    };
     ToolCall {
         id: call.id.unwrap_or_else(|| "".into()),
-        name: text(call.name.as_ref()),
+        // A stream starts from an empty name.
+        name: call
+            .name
+            .as_ref()
+            .map_or_else(|| "".into(), |name| ToolName::of(Some(name))),
         input: parse_tool_arguments(Some(&Value::String(call.arguments))),
         provider_metadata: metadata,
     }

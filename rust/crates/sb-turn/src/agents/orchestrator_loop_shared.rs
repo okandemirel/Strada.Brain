@@ -57,7 +57,7 @@ pub fn first_clause(prompt: &JsString) -> JsString {
 pub fn tool_call_value(call: &ToolCall) -> Value {
     let mut out = object([
         ("id", call.id.clone()),
-        ("name", call.name.as_str().into()),
+        ("name", call.name.value()),
         ("input", call.input.clone()),
     ]);
     if let Some(metadata) = &call.provider_metadata {
@@ -492,7 +492,7 @@ pub async fn run_consensus_if_available(ctx: ConsensusContext) -> Option<Consens
                     ctx.tool_calls
                         .iter()
                         .map(|call| OriginalToolCall {
-                            name: call.name.clone(),
+                            name: call.name.as_str().into(),
                             input: call.input.clone(),
                         })
                         .collect(),

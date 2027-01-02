@@ -9,7 +9,7 @@ use sb_kernel::agent_core::engine::phase_write_access::*;
 fn call(id: &str, name: &str) -> ToolCall {
     ToolCall {
         id: id.into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: Default::default(),
         provider_metadata: None,
     }

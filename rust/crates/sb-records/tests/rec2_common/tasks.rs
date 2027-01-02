@@ -42,7 +42,7 @@ fn block(value: &Value) -> MessageContent {
         }
         "tool_use" => MessageContent::ToolUse {
             id: word(o, "id").unwrap().into(),
-            name: word(o, "name").unwrap(),
+            name: word(o, "name").unwrap().into(),
             input: fields(o.get("input").unwrap()).clone().into(),
         },
         other => panic!("no block {other}"),

@@ -675,7 +675,7 @@ impl Orchestrator {
         tool_calls: &[ToolCall],
         language: ProgressLanguage,
     ) -> Result<TaskProgressSignal, AppError> {
-        let names: Vec<String> = tool_calls.iter().map(|c| c.name.clone()).collect();
+        let names: Vec<String> = tool_calls.iter().map(|c| c.name.to_string()).collect();
         let mut files: Vec<String> = Vec::new();
         for call in tool_calls {
             let file = js(extract_file_path(&fields_read(&call.input, "path")?))?;

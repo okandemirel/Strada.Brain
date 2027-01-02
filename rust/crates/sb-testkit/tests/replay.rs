@@ -134,7 +134,7 @@ fn usage_of(value: &Value) -> TokenUsage {
 fn tool_call_of(value: &Value) -> ToolCall {
     ToolCall {
         id: field(value, "id"),
-        name: s(value, "name"),
+        name: s(value, "name").into(),
         input: field(value, "input"),
         provider_metadata: None,
     }

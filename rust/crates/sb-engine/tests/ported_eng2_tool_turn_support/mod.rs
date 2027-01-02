@@ -101,7 +101,7 @@ pub fn input(members: &[(&str, &str)]) -> Value {
 pub fn call(id: &str, name: &str, members: &[(&str, &str)]) -> ToolCall {
     ToolCall {
         id: value(id),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: input(members),
         provider_metadata: None,
     }

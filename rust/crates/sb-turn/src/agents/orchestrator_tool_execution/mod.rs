@@ -174,7 +174,7 @@ fn log_call(chat_id: &str, call: &ToolCall, result: &ToolResult) -> Result<(), A
     let target = failure_target(&input_fields(&call.input));
     let base = || {
         let mut meta = Meta::new();
-        meta.insert("tool", call.name.as_str());
+        meta.insert("tool", call.name.value());
         meta.insert("chatId", chat_id);
         if let Some(target) = &target {
             meta.insert("target", target.clone());
@@ -283,7 +283,7 @@ pub fn track_and_record_tool_results(params: ToolTrackingParams<'_>) -> Result<(
 
         if let Some(collector) = worker_collector.as_deref_mut() {
             collector.tool_trace.push(WorkerToolTrace {
-                tool_name: call.name.clone(),
+                tool_name: call.name.to_string(),
                 tool_call_id: None,
                 success: !failed,
                 summary: result.content.slice(0, Some(200)),

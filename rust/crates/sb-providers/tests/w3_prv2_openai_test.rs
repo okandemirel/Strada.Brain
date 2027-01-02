@@ -372,7 +372,7 @@ fn assistant(content: &str, calls: Option<Vec<ToolCall>>) -> ConversationMessage
 fn call_of(id: &str, name: &str, input: &str, metadata: Option<&str>) -> ToolCall {
     ToolCall {
         id: id.into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: value(input).as_object().unwrap().clone().into(),
         provider_metadata: metadata.map(|m| value(m).as_object().unwrap().clone()),
     }

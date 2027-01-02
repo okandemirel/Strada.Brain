@@ -54,7 +54,7 @@ fn step(source: &Object) -> Step {
                             let call = call.as_object().unwrap();
                             ToolCall {
                                 id: call.get("id").unwrap().clone(),
-                                name: text(call, "name").unwrap(),
+                                name: text(call, "name").unwrap().into(),
                                 input: call.get("input").unwrap().clone(),
                                 provider_metadata: None,
                             }

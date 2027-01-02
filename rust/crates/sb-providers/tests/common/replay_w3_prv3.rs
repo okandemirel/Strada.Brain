@@ -302,7 +302,7 @@ impl Member {
                         tool_calls: (0..calls)
                             .map(|i| ToolCall {
                                 id: format!("t{i}").into(),
-                                name: "n".to_owned(),
+                                name: "n".to_owned().into(),
                                 input: Object::new().into(),
                                 provider_metadata: None,
                             })

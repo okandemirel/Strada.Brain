@@ -9,7 +9,7 @@ use sb_contracts::AppError;
 use sb_contracts::LocalFuture;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, ServedModel,
-    StopReason, StreamCallback, TokenUsage, ToolCall, ToolDefinition, UserContent,
+    StopReason, StreamCallback, TokenUsage, ToolCall, ToolDefinition, ToolName, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{
     IAIProvider, IStreamingProvider, ProviderCallOptions, ResponseSchema,
@@ -203,7 +203,7 @@ fn build_messages(messages: &[ConversationMessage]) -> Result<Vec<Value>, AppErr
                             content.push(jsv::value([
                                 ("type", "tool_use".into()),
                                 ("id", to_claude_tool_id(&call.id)?),
-                                ("name", call.name.into()),
+                                ("name", call.name.value()),
                                 ("input", call.input),
                             ]));
                         }
@@ -507,7 +507,7 @@ fn parse_response(response: &Value) -> Result<ProviderResponse, AppError> {
                 let input = block.get("input").cloned().unwrap_or(Value::Undefined);
                 tool_calls.push(ToolCall {
                     id: block.get("id").cloned().unwrap_or(Value::Undefined),
-                    name: string_of(block.get("name")).to_string_lossy(),
+                    name: ToolName::of(block.get("name")),
                     input,
                     provider_metadata: None,
                 });

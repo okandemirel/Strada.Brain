@@ -90,7 +90,7 @@ fn str_of(v: &Value) -> String {
 fn foreign() -> Vec<ConversationMessage> {
     let call = |id: &str, path: &str| ToolCall {
         id: id.into(),
-        name: "file_read".to_owned(),
+        name: "file_read".to_owned().into(),
         input: json::parse(&format!(r#"{{"path":"{path}"}}"#))
             .unwrap()
             .as_object()

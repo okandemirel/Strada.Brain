@@ -1024,7 +1024,7 @@ fn run(case: &Case) -> Outcome {
                         .iter()
                         .map(|call| ToolCall {
                             id: text(&get(call, "id")).into(),
-                            name: text(&get(call, "name")),
+                            name: text(&get(call, "name")).into(),
                             input: as_object(&get(call, "input")).into(),
                             provider_metadata: None,
                         })

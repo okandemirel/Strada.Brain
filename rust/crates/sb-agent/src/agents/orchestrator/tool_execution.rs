@@ -509,7 +509,7 @@ impl Orchestrator {
         {
             let mut meta = Meta::new();
             meta.insert("chatId", chat_id);
-            meta.insert("tool", call.name.as_str());
+            meta.insert("tool", call.name.value());
             meta.insert("phase", phase.as_str());
             meta.insert("at", "gate");
             js(log()?.info("Phase write refused", Some(meta)))?;
@@ -594,7 +594,7 @@ impl Orchestrator {
         let traits = self
             .tool_metadata_by_name
             .borrow()
-            .get(&active.name)
+            .get(active.name.as_str())
             .map(|m| ReadOnlyToolTraits {
                 read_only: m.read_only,
                 read_only_inferred: None,
@@ -607,7 +607,7 @@ impl Orchestrator {
         }
 
         // Gate: the tool exists.
-        let found = self.tools.borrow().get(&active.name).cloned();
+        let found = self.tools.borrow().get(active.name.as_str()).cloned();
         let Some(tool) = found else {
             // Only what this turn can call is suggested.
             let writes_allowed = phase.is_none_or(phase_allows_writes);
@@ -741,12 +741,12 @@ impl Orchestrator {
         let tool_meta = self
             .tool_metadata_by_name
             .borrow()
-            .get(&active.name)
+            .get(active.name.as_str())
             .cloned();
         let live_meta = self
             .live_tool_metadata
             .as_ref()
-            .and_then(|live| live.borrow().get(&active.name).cloned());
+            .and_then(|live| live.borrow().get(active.name.as_str()).cloned());
         let available = live_meta
             .as_ref()
             .and_then(|m| m.available)
@@ -846,7 +846,7 @@ impl Orchestrator {
                             chat_id,
                             RunWarning {
                                 instinct_id: matched.instinct_id.clone(),
-                                tool_name: active.name.clone(),
+                                tool_name: active.name.to_string(),
                                 name: source.name.clone(),
                                 seed: source.seed == Some(true),
                             },
@@ -903,7 +903,7 @@ impl Orchestrator {
             if matches!(policy.mode.as_str(), "self_managed" | "user_confirm") {
                 let review = start(self.clone().review_self_managed_write_operation(
                     chat_id.to_owned(),
-                    active.name.clone(),
+                    active.name.to_string(),
                     active.input.clone(),
                     mode,
                     options.clone(),
@@ -933,10 +933,10 @@ impl Orchestrator {
                 tool_category: self
                     .tools
                     .borrow()
-                    .get(&active.name)
+                    .get(active.name.as_str())
                     .and_then(|t| t.metadata())
                     .map(|m| m.category.as_str().to_owned()),
-                tool_name: active.name.clone(),
+                tool_name: active.name.to_string(),
                 input: active.input.clone(),
                 dispatched: self.dispatched_operations(&active.name, &active.input)?,
                 signal: options.signal.clone(),
@@ -983,7 +983,7 @@ impl Orchestrator {
             let input = active.input.clone();
             let invoke = {
                 let tool = tool.clone();
-                let name = active.name.clone();
+                let name = active.name.to_string();
                 let tool_context = tool_context.clone();
                 let chat_id = chat_id.to_owned();
                 move || -> Task<Result<ToolExecutionResult, AppError>> {
@@ -994,7 +994,7 @@ impl Orchestrator {
                 let requires_bridge = self
                     .tool_metadata_by_name
                     .borrow()
-                    .get(&active.name)
+                    .get(active.name.as_str())
                     .and_then(|m| m.requires_bridge);
                 let capability_id = capability_for_tool(Some(&ToolCapabilityMeta {
                     requires_bridge,
@@ -1056,7 +1056,7 @@ impl Orchestrator {
             if !is_error && self.vault_registry.is_some() {
                 start(
                     self.clone()
-                        .maybe_fire_vault_write_hook(active.name.clone(), active.input.clone()),
+                        .maybe_fire_vault_write_hook(active.name.to_string(), active.input.clone()),
                 )
                 .await?;
             }
@@ -1190,7 +1190,7 @@ impl Orchestrator {
     ) -> Result<Option<JsString>, AppError> {
         let archived = js(archive_tool_failure(
             &ArchivedToolFailure {
-                tool: call.name.clone(),
+                tool: call.name.to_string(),
                 chat_id: chat_id.to_owned(),
                 input: Some(call.input.clone()),
                 content,

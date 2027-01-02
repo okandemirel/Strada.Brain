@@ -6,7 +6,7 @@ use std::rc::Rc;
 use sb_contracts::AppError;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, ProviderResponse, StopReason, StreamCallback, TokenUsage,
-    ToolCall, ToolDefinition, UserContent,
+    ToolCall, ToolDefinition, ToolName, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::ResponseSchema;
 use sb_contracts::common::fetch_with_retry::BackoffInfo;
@@ -416,7 +416,7 @@ impl ResponsesStream {
             .filter(|call| jsv::truthy(Some(&call.id)) && jsv::truthy(Some(&call.name)))
             .map(|call| ToolCall {
                 id: call.id,
-                name: jsv::text_of(&call.name).to_string_lossy(),
+                name: ToolName::of(Some(&call.name)),
                 input: super::parse_tool_arguments(Some(&call.arguments)),
                 provider_metadata: None,
             })
@@ -508,7 +508,7 @@ fn input_items(messages: &[ConversationMessage]) -> Result<Vec<Value>, AppError>
                     items.push(jsv::value([
                         ("type", "function_call".into()),
                         ("call_id", call.id.clone()),
-                        ("name", call.name.clone().into()),
+                        ("name", call.name.value()),
                         ("arguments", arguments),
                     ]));
                 }

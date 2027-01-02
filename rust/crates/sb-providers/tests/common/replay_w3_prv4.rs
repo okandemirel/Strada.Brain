@@ -1000,7 +1000,7 @@ impl IAIProvider for Scripted {
                 .iter()
                 .map(|call| ToolCall {
                     id: text(call, "id").into(),
-                    name: text(call, "name"),
+                    name: text(call, "name").into(),
                     input: call
                         .get("input")
                         .and_then(Value::as_object)

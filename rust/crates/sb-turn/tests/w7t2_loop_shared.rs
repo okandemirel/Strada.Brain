@@ -49,7 +49,7 @@ fn run<F: std::future::Future<Output = ()> + 'static>(work: F) {
 fn call(id: &str, name: &str, path: Option<&str>) -> ToolCall {
     ToolCall {
         id: id.to_owned().into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: Value::Object(path.into_iter().map(|p| ("path", Value::from(p))).collect()),
         provider_metadata: None,
     }

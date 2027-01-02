@@ -608,7 +608,7 @@ fn log_refusals(run: &Loop, calls: &PhaseCallSplit) {
         .as_made
         .iter()
         .filter(|call| calls.refusal(&call.id).is_some())
-        .map(|call| Value::String(call.name.as_str().into()))
+        .map(|call| call.name.value())
         .collect();
     let mut meta = Meta::new();
     meta.insert("chatId", Value::String(run.request.chat_id.as_str().into()));
@@ -630,7 +630,7 @@ async fn tool_turn(
 ) -> Result<Option<AgentState>, AppError> {
     for call in &calls.runnable {
         run.emit(EmittableEvent::ToolStarted {
-            tool_name: call.name.clone(),
+            tool_name: call.name.to_string(),
             tool_call_id: event_call_id(&call.id)?,
         });
     }

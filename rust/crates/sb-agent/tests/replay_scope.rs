@@ -243,7 +243,7 @@ async fn clarify(spec: Value) -> Value {
             identity_key: "identity-1".to_owned(),
             tool_call: ToolCall {
                 id: Value::from("c1"),
-                name: "ask_user".to_owned(),
+                name: "ask_user".to_owned().into(),
                 input: spec.get("input").unwrap().clone(),
                 provider_metadata: None,
             },

@@ -399,7 +399,7 @@ fn message_in(v: &Value) -> ConversationMessage {
                     .iter()
                     .map(|c| ToolCall {
                         id: text_at(c, "id").unwrap().into(),
-                        name: text_at(c, "name").unwrap(),
+                        name: text_at(c, "name").unwrap().into(),
                         input: c.get("input").unwrap().as_object().unwrap().clone().into(),
                         provider_metadata: None,
                     })

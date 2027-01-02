@@ -317,7 +317,7 @@ fn is_resolved_in_a_session_the_runs_own_tool_turns_built() {
     run_world(async {
         let call = |id: &str, name: &str, input: &str| ToolCall {
             id: id.to_owned().into(),
-            name: name.to_owned(),
+            name: name.to_owned().into(),
             input: json::parse(input).unwrap(),
             provider_metadata: None,
         };

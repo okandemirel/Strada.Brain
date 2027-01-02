@@ -168,7 +168,7 @@ pub fn response_using(
 pub fn call(id: &str, name: &str, input: &str) -> ToolCall {
     ToolCall {
         id: Value::from(id),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: val(input),
         provider_metadata: None,
     }

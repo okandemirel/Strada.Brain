@@ -275,7 +275,7 @@ async fn execute(
 ) -> Result<String, AppError> {
     let call = ToolCall {
         id: s("tc"),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: Value::Object(input),
         provider_metadata: None,
     };

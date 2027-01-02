@@ -107,6 +107,14 @@ for (const [what, id] of ids) {
 for (const [what, input] of inputs) histories.push([`arguments are ${what}`, turn([call("call_1", input)], [result("call_1", "done")])]);
 histories.push(["reasoning kept on a call with no id", turn([call(undefined, [1], { providerMetadata: { reasoning_content: "why", thought_signature: "c2ln" } })], [])]);
 
+// A call without a name, or with one that is no string.
+const names: Array<[string, object]> = [["no name", {}], ["a null name", { name: null }], ["a number name", { name: 7 }], ["an empty name", { name: "" }]];
+for (const [what, name] of names) {
+  const unnamed = { id: "call_1", input: {}, ...name };
+  histories.push([`${what}, answered`, turn([unnamed], [result("call_1", "done")])]);
+  histories.push([`${what}, unanswered`, turn([unnamed], [])]);
+}
+
 // ── Replies ────────────────────────────────────────────────────────────────
 const json = (value: unknown): Reply => ({ headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
 const sse = (lines: string[]): Reply => ({ headers: { "content-type": "text/event-stream" }, body: lines.join("") });
@@ -119,20 +127,21 @@ const values: Array<[string, unknown]> = [["a list", [1, "é"]], ["a number", 5]
 
 const replies = (kind: string): Array<[string, Reply]> => {
   const out: Array<[string, Reply]> = [];
-  const variants: Array<[string, unknown, unknown]> = [
+  const variants: Array<[string, unknown, unknown, object?]> = [
+    ...names.map(([what, name]): [string, unknown, unknown, object] => [what, "call_9", undefined, name]),
     ...ids.map(([what, id]): [string, unknown, unknown] => [what, id, undefined]),
     ...(kind === "claude" || kind === "ollama" ? values : argumentTexts).map(([what, args]): [string, unknown, unknown] => [`arguments ${what}`, "call_9", args]),
   ];
-  for (const [what, id, args] of variants) {
+  for (const [what, id, args, named = { name: "read_file" }] of variants) {
     const byId = !what.startsWith("arguments ");
     if (kind === "claude") {
-      const block = { type: "tool_use", ...(id === undefined ? {} : { id }), name: "read_file", ...(byId ? { input: { a: 1 } } : args === undefined ? {} : { input: args }) };
+      const block = { type: "tool_use", ...(id === undefined ? {} : { id }), ...named, ...(byId ? { input: { a: 1 } } : args === undefined ? {} : { input: args }) };
       out.push([what, json({ id: "m", type: "message", role: "assistant", model: "m", content: [block], stop_reason: "tool_use", usage: { input_tokens: 1, output_tokens: 1 } })]);
     } else if (kind === "ollama") {
-      const fn = { name: "read_file", ...(byId ? { arguments: { a: 1 } } : args === undefined ? {} : { arguments: args }) };
+      const fn = { ...named, ...(byId ? { arguments: { a: 1 } } : args === undefined ? {} : { arguments: args }) };
       out.push([what, json({ model: "m", message: { role: "assistant", content: "", tool_calls: [{ ...(id === undefined ? {} : { id }), function: fn }] }, done: true })]);
     } else if (kind === "openai-subscription") {
-      const item = { type: "function_call", id: "fc_0", ...(id === undefined ? {} : { call_id: id }), name: "read_file", ...(byId ? { arguments: "{}" } : args === undefined ? {} : { arguments: args }) };
+      const item = { type: "function_call", id: "fc_0", ...(id === undefined ? {} : { call_id: id }), ...named, ...(byId ? { arguments: "{}" } : args === undefined ? {} : { arguments: args }) };
       const { id: _itemId, ...bare } = item;
       for (const [suffix, sent] of [["", item], [", no item id", bare]] as const) {
         out.push([`${what}${suffix}`, sse([
@@ -141,7 +150,7 @@ const replies = (kind: string): Array<[string, Reply]> => {
         ])]);
       }
     } else {
-      const fn = { name: "read_file", ...(byId ? { arguments: "{}" } : args === undefined ? {} : { arguments: args }) };
+      const fn = { ...named, ...(byId ? { arguments: "{}" } : args === undefined ? {} : { arguments: args }) };
       const toolCall = { ...(id === undefined ? {} : { id }), type: "function", function: fn };
       out.push([what, json({ choices: [{ index: 0, message: { role: "assistant", content: "", reasoning_content: "why", tool_calls: [toolCall, { ...toolCall, id: "call_2" }] }, finish_reason: "tool_calls" }] })]);
     }
@@ -152,9 +161,9 @@ const replies = (kind: string): Array<[string, Reply]> => {
 const streamed = (kind: string): Array<[string, Reply]> => {
   if (kind === "claude") {
     const event = (name: string, v: object): string => `event: ${name}\n${data({ type: name, ...v })}`;
-    return ([["no id", undefined, "{}"], ["arguments a list", "toolu_1", "[1]"], ["arguments a number", "toolu_1", "5"], ["arguments null", "toolu_1", "null"]] as const).map(([what, id, whole]) => [what, sse([
+    return ([["no id", undefined, "{}"], ["arguments a list", "toolu_1", "[1]"], ["arguments a number", "toolu_1", "5"], ["arguments null", "toolu_1", "null"], ...names.map(([what, name]) => [what, "toolu_1", "{}", name] as const)] as const).map(([what, id, whole, named = { name: "read_file" }]: any) => [what, sse([
       event("message_start", { message: { id: "m", type: "message", role: "assistant", model: "m", content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } } }),
-      event("content_block_start", { index: 0, content_block: { type: "tool_use", ...(id === undefined ? {} : { id }), name: "read_file", input: {} } }),
+      event("content_block_start", { index: 0, content_block: { type: "tool_use", ...(id === undefined ? {} : { id }), ...named, input: {} } }),
       event("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: whole } }),
       event("content_block_stop", { index: 0 }),
       event("message_delta", { delta: { stop_reason: "tool_use" }, usage: { output_tokens: 1 } }),
@@ -162,8 +171,8 @@ const streamed = (kind: string): Array<[string, Reply]> => {
     ])]);
   }
   if (kind === "openai-subscription" || kind === "ollama") return [];
-  return ([["no id", undefined, "{}"], ["a number id", 7, "{}"], ["arguments a list", "call_1", "[1]"], ["arguments a number", "call_1", "5"], ["arguments null", "call_1", "null"]] as const).map(([what, id, args]) => [what, sse([
-    data({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, ...(id === undefined ? {} : { id }), type: "function", function: { name: "read_file", arguments: args } }] } }] }),
+  return ([["no id", undefined, "{}"], ["a number id", 7, "{}"], ["arguments a list", "call_1", "[1]"], ["arguments a number", "call_1", "5"], ["arguments null", "call_1", "null"], ...names.map(([what, name]) => [what, "call_1", "{}", name] as const)] as const).map(([what, id, args, named = { name: "read_file" }]: any) => [what, sse([
+    data({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, ...(id === undefined ? {} : { id }), type: "function", function: { ...named, arguments: args } }] } }] }),
     data({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] }),
     "data: [DONE]\n\n",
   ])]);

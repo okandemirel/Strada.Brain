@@ -321,7 +321,7 @@ fn execution(round: &Value, seen: &Seen) -> ToolExecutionOptions {
 fn calls(round: &Value) -> Vec<ToolCall> {
     let calls = list(round, "calls").iter().map(|call| ToolCall {
         id: call.get("id").cloned().unwrap(),
-        name: text(call, "name").unwrap(),
+        name: text(call, "name").unwrap().into(),
         input: call.get("input").cloned().unwrap(),
         provider_metadata: None,
     });

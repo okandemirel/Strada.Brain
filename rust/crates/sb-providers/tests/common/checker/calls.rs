@@ -28,7 +28,7 @@ fn served_of(v: &Value) -> ProviderServedBy {
 fn response_of(v: &Value) -> ProviderResponse {
     let call = |c: &Value| ToolCall {
         id: text(c, "id").into(),
-        name: text(c, "name"),
+        name: text(c, "name").into(),
         input: Object::new().into(),
         provider_metadata: None,
     };

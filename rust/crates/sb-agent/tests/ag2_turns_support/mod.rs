@@ -103,7 +103,7 @@ pub fn text_reply(text: &str) -> ProviderResponse {
 pub fn call(id: &str, name: &str, input: Value) -> ToolCall {
     ToolCall {
         id: Value::from(id),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input,
         provider_metadata: None,
     }

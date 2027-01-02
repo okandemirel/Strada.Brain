@@ -6,8 +6,8 @@ pub use sb_js::json::truthy;
 use std::rc::Rc;
 
 use sb_contracts::agents::providers::provider_core_interface::{
-    AssistantMessage, ConversationMessage, MessageContent, StopReason, ToolCall, UserContent,
-    UserMessage,
+    AssistantMessage, ConversationMessage, MessageContent, StopReason, ToolCall, ToolName,
+    UserContent, UserMessage,
 };
 use sb_contracts::types::index::{ImageSource, JsonObject};
 use sb_js::json::{Object, Value};
@@ -206,7 +206,7 @@ fn contract_block(block: &Value) -> Option<MessageContent> {
         }
         "tool_use" => Some(MessageContent::ToolUse {
             id: property(block, "id").clone(),
-            name: lossy(property(block, "name")),
+            name: ToolName::of(Some(property(block, "name"))),
             input: property(block, "input").clone(),
         }),
         "tool_result" => Some(MessageContent::ToolResult {
@@ -227,7 +227,7 @@ pub fn to_contract(message: &Object) -> ConversationMessage {
                 .iter()
                 .map(|call| ToolCall {
                     id: property(call, "id").clone(),
-                    name: lossy(property(call, "name")),
+                    name: ToolName::of(Some(property(call, "name"))),
                     input: property(call, "input").clone(),
                     provider_metadata: property(call, "providerMetadata")
                         .as_object()

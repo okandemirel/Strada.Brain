@@ -160,7 +160,7 @@ fn writes_one_provider_call_line_with_who_answered_how_long_and_what_it_cost() {
         let mut reply = reply(StopReason::ToolUse, (11000.0, 300.0), None);
         reply.tool_calls = vec![ToolCall {
             id: "1".into(),
-            name: "file_read".to_owned(),
+            name: "file_read".to_owned().into(),
             input: Object::new().into(),
             provider_metadata: None,
         }];

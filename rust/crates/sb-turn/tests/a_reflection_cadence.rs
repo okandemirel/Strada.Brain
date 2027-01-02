@@ -33,7 +33,7 @@ fn run(
         .iter()
         .map(|name| ToolCall {
             id: (*name).into(),
-            name: (*name).to_owned(),
+            name: (*name).to_owned().into(),
             input: Default::default(),
             provider_metadata: None,
         })

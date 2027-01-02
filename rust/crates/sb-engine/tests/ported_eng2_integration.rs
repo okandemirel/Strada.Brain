@@ -839,7 +839,7 @@ impl ToolTurnDeps for Deps {
                 {
                     content = guarded(bridge, &seen, &c.name, content).await;
                 } else {
-                    seen.executed.borrow_mut().push(c.name.clone());
+                    seen.executed.borrow_mut().push(c.name.to_string());
                 }
                 let failed = failing.contains(&c.name.as_str());
                 if failed {
@@ -876,7 +876,7 @@ impl ToolTurnDeps for Deps {
         self.seen
             .attributed
             .borrow_mut()
-            .push((call.name.clone(), path, ids));
+            .push((call.name.to_string(), path, ids));
     }
     fn build_tool_batch_progress_signal(
         &self,

@@ -184,7 +184,7 @@ fn function_call(
         ("type", "function".into()),
         (
             "function",
-            jsv::value([("name", call.name.clone().into()), ("arguments", arguments)]),
+            jsv::value([("name", call.name.value()), ("arguments", arguments)]),
         ),
     ])
 }

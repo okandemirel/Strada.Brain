@@ -1246,7 +1246,7 @@ fn stream(env: Rc<Env>) -> SilentStreamPort {
                     .iter()
                     .map(|c| ToolCall {
                         id: c.get("id").cloned().unwrap_or(Value::Undefined),
-                        name: text(c, "name").unwrap(),
+                        name: text(c, "name").unwrap().into(),
                         input: c.get("input").cloned().unwrap_or(Value::Undefined),
                         provider_metadata: None,
                     })

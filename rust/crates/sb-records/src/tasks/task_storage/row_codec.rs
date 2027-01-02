@@ -1,6 +1,8 @@
 //! A row as a task and back: the columns, and the JSON kept in them.
 
-use sb_contracts::agents::providers::provider_core_interface::{MessageContent, UserContent};
+use sb_contracts::agents::providers::provider_core_interface::{
+    MessageContent, ToolName, UserContent,
+};
 use sb_contracts::channels::channel_messages_interface::{Attachment, AttachmentType};
 use sb_contracts::daemon::daemon_types::TaskOrigin;
 use sb_contracts::tasks::test_verdict::TaskTestVerdict;
@@ -143,7 +145,7 @@ fn block_value(block: &MessageContent) -> Value {
         MessageContent::ToolUse { id, name, input } => {
             out.insert("type", "tool_use");
             out.insert("id", id.clone());
-            out.insert("name", name.as_str());
+            out.insert("name", name.value());
             out.insert("input", input.clone());
         }
         MessageContent::ToolResult {
@@ -188,7 +190,7 @@ fn block(value: &Value) -> Option<MessageContent> {
         }
         "tool_use" => MessageContent::ToolUse {
             id: object.get("id").cloned().unwrap_or(Value::Undefined),
-            name: text("name")?,
+            name: ToolName::of(object.get("name")),
             input: object.get("input").cloned().unwrap_or(Value::Undefined),
         },
         "tool_result" => MessageContent::ToolResult {

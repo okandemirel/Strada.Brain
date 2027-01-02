@@ -1149,7 +1149,7 @@ impl ToolPort for Port {
                     let bad = failed.contains(&(i as f64));
                     ToolTurnRow {
                         row: ToolTraceRow {
-                            tool_name: c.name.clone(),
+                            tool_name: c.name.to_string(),
                             tool_call_id: c.id.as_str().unwrap().to_string_lossy(),
                             success: !bad,
                             args: text(&a, "args"),
@@ -1471,7 +1471,7 @@ fn response_of(v: &Value) -> ProviderResponse {
             .iter()
             .map(|c| ToolCall {
                 id: get(c, "id").cloned().unwrap(),
-                name: lossy(c, "name").unwrap(),
+                name: lossy(c, "name").unwrap().into(),
                 input: get(c, "input").cloned().unwrap(),
                 provider_metadata: None,
             })

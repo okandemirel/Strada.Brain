@@ -78,7 +78,7 @@ mod check_provider_failure_circuit_breaker {
         let res = ProviderResponse {
             tool_calls: vec![ToolCall {
                 id: "t1".into(),
-                name: "do".to_owned(),
+                name: "do".to_owned().into(),
                 input: Object::new().into(),
                 provider_metadata: None,
             }],

@@ -689,7 +689,7 @@ fn resolves_the_projects_vault_from_a_leased_delegate_for_its_tools_and_its_prom
                         SESSION,
                         vec![ToolCall {
                             id: "tc-1".into(),
-                            name: "vault_graph_explore".to_owned(),
+                            name: "vault_graph_explore".to_owned().into(),
                             input: Value::Object(input),
                             provider_metadata: None,
                         }],

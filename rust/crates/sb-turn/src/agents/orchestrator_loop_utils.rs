@@ -244,7 +244,7 @@ pub fn record_step_results_and_check_reflection(
             None
         };
         new_steps.push(StepResult {
-            tool_name: call.name.clone(),
+            tool_name: call.name.to_string(),
             success: !is_error,
             summary,
             timestamp,

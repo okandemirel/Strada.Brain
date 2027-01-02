@@ -185,7 +185,7 @@ pub fn step_result(tool: &str, success: bool) -> StepResult {
 pub fn tool_call(v: &Value) -> ToolCall {
     ToolCall {
         id: string(v, "id").into(),
-        name: string(v, "name"),
+        name: string(v, "name").into(),
         input: Object::new().into(),
         provider_metadata: None,
     }

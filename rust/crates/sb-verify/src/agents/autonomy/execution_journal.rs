@@ -170,7 +170,7 @@ impl ExecutionJournal {
                 };
                 js!(
                     status,
-                    call.name,
+                    *call.name,
                     ": ",
                     summarize_text(Some(&result.content), 120)
                 )

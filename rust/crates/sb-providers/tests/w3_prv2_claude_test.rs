@@ -140,7 +140,7 @@ fn assistant(content: &str, tool_calls: Option<Vec<ToolCall>>) -> ConversationMe
 fn call(id: &str, name: &str, input: &str) -> ToolCall {
     ToolCall {
         id: id.into(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input: json::parse(input)
             .unwrap()
             .as_object()

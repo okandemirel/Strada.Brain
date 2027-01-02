@@ -157,7 +157,7 @@ async fn pings_of_one_tool(ok: bool) -> u32 {
 
     let call = ToolCall {
         id: "call-1".into(),
-        name: "probe_tool".to_owned(),
+        name: "probe_tool".to_owned().into(),
         input: sb_js::json::Value::Object(Object::new()),
         provider_metadata: None,
     };

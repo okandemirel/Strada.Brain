@@ -34,7 +34,7 @@ pub fn input(members: &[(&str, &str)]) -> Value {
 pub fn tool_call(id: &str, name: &str, input: Value) -> ToolCall {
     ToolCall {
         id: Value::from(id),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         input,
         provider_metadata: None,
     }

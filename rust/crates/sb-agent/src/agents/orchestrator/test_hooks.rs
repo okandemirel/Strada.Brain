@@ -97,7 +97,7 @@ impl super::Orchestrator {
         self.is_parallel_safe_tool_call(
             &sb_contracts::agents::providers::provider_core_interface::ToolCall {
                 id: "t1".into(),
-                name: tool_name.to_owned(),
+                name: tool_name.to_owned().into(),
                 input: sb_js::json::Value::Object(sb_js::json::Object::new()),
                 provider_metadata: None,
             },

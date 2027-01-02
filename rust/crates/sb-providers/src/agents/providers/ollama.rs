@@ -6,7 +6,7 @@ use sb_contracts::AppError;
 use sb_contracts::LocalFuture;
 use sb_contracts::agents::providers::provider_core_interface::{
     ConversationMessage, MessageContent, ProviderCapabilities, ProviderResponse, ServedModel,
-    StopReason, TokenUsage, ToolCall, ToolDefinition, UserContent,
+    StopReason, TokenUsage, ToolCall, ToolDefinition, ToolName, UserContent,
 };
 use sb_contracts::agents::providers::provider_interface::{IAIProvider, ProviderCallOptions};
 use sb_js::json::Value;
@@ -173,7 +173,7 @@ fn build_messages(system_prompt: &JsString, messages: &[ConversationMessage]) ->
                         jsv::value([(
                             "function",
                             jsv::value([
-                                ("name", tc.name.clone().into()),
+                                ("name", tc.name.value()),
                                 ("arguments", tc.input.clone()),
                             ]),
                         )])
@@ -215,9 +215,7 @@ fn parse_response(data: &Value) -> Result<ProviderResponse, AppError> {
                 .unwrap_or(Value::Undefined);
             Ok(ToolCall {
                 id: id.into(),
-                name: name
-                    .map(|n| jsv::text_of(n).to_string_lossy())
-                    .unwrap_or_default(),
+                name: ToolName::of(name),
                 input,
                 provider_metadata: None,
             })

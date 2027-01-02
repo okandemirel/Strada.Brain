@@ -11,7 +11,7 @@ fn call(id: &str) -> ToolCall {
         .collect();
     ToolCall {
         id: id.into(),
-        name: "file_read".to_owned(),
+        name: "file_read".to_owned().into(),
         input: input.into(),
         provider_metadata: None,
     }

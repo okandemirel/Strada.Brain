@@ -30,13 +30,13 @@ fn tracked(case: &Case) -> Value {
     let calls = [
         ToolCall {
             id: "tc0".into(),
-            name: "file_read".to_owned(),
+            name: "file_read".to_owned().into(),
             input: sb_js::json::parse(r#"{"path":"a.cs"}"#).unwrap(),
             provider_metadata: None,
         },
         ToolCall {
             id: "tc1".into(),
-            name,
+            name: name.into(),
             input,
             provider_metadata: None,
         },

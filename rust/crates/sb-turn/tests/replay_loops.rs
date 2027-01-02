@@ -130,7 +130,7 @@ fn calls(v: &Value, key: &str) -> Vec<ToolCall> {
         .iter()
         .map(|c| ToolCall {
             id: lossy(c, "id").unwrap().into(),
-            name: lossy(c, "name").unwrap(),
+            name: lossy(c, "name").unwrap().into(),
             input: c.get("input").cloned().unwrap(),
             provider_metadata: c
                 .get("providerMetadata")

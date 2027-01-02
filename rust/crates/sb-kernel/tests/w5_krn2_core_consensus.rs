@@ -251,7 +251,7 @@ fn with_tools(text: &str, calls: &[(&str, &str, &str)]) -> ProviderResponse {
             .iter()
             .map(|(name, key, value)| ToolCall {
                 id: String::new().into(),
-                name: (*name).to_owned(),
+                name: (*name).to_owned().into(),
                 input: call_of(name, key, value).input,
                 provider_metadata: None,
             })

@@ -54,7 +54,7 @@ pub fn trace_rows(tool_calls: &[ToolCall], tool_results: &[ToolResult]) -> Vec<T
                 });
             ToolTurnRow {
                 row: ToolTraceRow {
-                    tool_name: call.name.clone(),
+                    tool_name: call.name.to_string(),
                     success: !failed,
                     args: record_tool_args(Some(&call.input)).map(|a| JsString::from(a.as_str())),
                     tool_call_id: call

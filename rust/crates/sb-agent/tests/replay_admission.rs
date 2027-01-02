@@ -144,7 +144,7 @@ fn parse_content(v: &Value) -> MessageContent {
         }
         "tool_use" => MessageContent::ToolUse {
             id: v.get("id").cloned().unwrap(),
-            name: text(v, "name").unwrap(),
+            name: text(v, "name").unwrap().into(),
             input: v.get("input").cloned().unwrap_or(Value::Undefined),
         },
         "tool_result" => MessageContent::ToolResult {

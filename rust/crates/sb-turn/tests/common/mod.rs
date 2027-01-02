@@ -174,7 +174,7 @@ pub fn execution_result_value(r: &ToolExecutionResult) -> Value {
 pub fn tool_call(v: &Value) -> ToolCall {
     ToolCall {
         id: string(v, "id").into(),
-        name: string(v, "name"),
+        name: string(v, "name").into(),
         input: object_of(v, "input").into(),
         provider_metadata: None,
     }

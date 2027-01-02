@@ -190,7 +190,7 @@ fn response(v: &Value) -> ProviderResponse {
             .iter()
             .map(|call| ToolCall {
                 id: text(call, "id").into(),
-                name: text(call, "name"),
+                name: text(call, "name").into(),
                 input: at(call, "input")
                     .as_object()
                     .cloned()
