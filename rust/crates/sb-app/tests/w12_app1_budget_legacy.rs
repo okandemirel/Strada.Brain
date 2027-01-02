@@ -2,6 +2,7 @@
 //! owner keeps its headroom under the wallet the composition builds
 //! (`unified-budget-manager.adversarial.test.ts`, "a registry row from before this column exists
 //! migrates, and still keeps its owner's headroom").
+#![cfg(unix)]
 #![allow(clippy::unwrap_used)]
 
 use std::rc::Rc;
@@ -19,8 +20,9 @@ use sb_sqlite::Db;
 fn a_registry_row_from_before_the_column_migrates_and_keeps_its_owners_headroom() {
     let dir = TempDir::new().unwrap();
     let path = format!("{}/legacy.db", dir.path());
-    // The owner is this process, which is running, so the pid probe proves nothing.
-    let pid = std::process::id();
+    // As in the original: a process that is really running and is not this one, so the pid probe
+    // proves nothing and the wallet's own heartbeat does not write over its row.
+    let pid = std::os::unix::process::parent_id();
     let db = Db::spawn().unwrap();
     let raw = db.open(&path).unwrap();
     let heartbeat = sb_rt::date_now() - 2.0 * OWNER_HEARTBEAT_TTL_MS;
