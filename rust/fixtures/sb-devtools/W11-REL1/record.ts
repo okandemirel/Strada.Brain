@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
 import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -79,8 +80,10 @@ function makeWorld(recipe: Recipe): string {
 }
 
 function mask(text: string, root: string): string {
-  return text
-    .replaceAll(root, "<ROOT>")
+  // Every spelling Windows gives the world's folder, and `/` below it, as `tests/common` has it.
+  const rooted = maskDir(text, root, "<ROOT>");
+  const below = process.platform === "win32" ? rooted.replace(/<ROOT>[A-Za-z0-9._\\-]*/g, (path) => path.replace(/\\+/g, "/")) : rooted;
+  return below
     .replace(/(strada-(?:acceptance|boot-smoke|release-smoke|previous-release)-)[A-Za-z0-9]{6}/g, "$1XXXXXX")
     .replace(/\d+\.\d s\b/g, "N s");
 }

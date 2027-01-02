@@ -226,7 +226,9 @@ impl World {
         let root = self.root.to_str().unwrap();
         // Inside JSON a Windows path has its separators doubled.
         let text = text.replace(&root.replace('\\', r"\\"), "<ROOT>");
-        let text = under_root(&text.replace(root, "<ROOT>"));
+        let text = text.replace(root, "<ROOT>");
+        // A stack names a module by its URL, whose separators are `/` on Windows too.
+        let text = under_root(&text.replace(&root.replace('\\', "/"), "<ROOT>"));
         mask_times(&mask_temp_names(&text))
     }
 

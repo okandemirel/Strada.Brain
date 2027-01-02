@@ -4,7 +4,7 @@
 // held out until after the port was written are in heldout.json, seed 7919)
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { parseFrontmatter } from "../../../../src/skills/frontmatter-parser.js";
 import { findSkillEntryPoint } from "../../../../src/skills/skill-entry-point.js";
@@ -102,7 +102,7 @@ await record.caseAsync("bundled", "bundled", null, async () => {
   // Raw names: the loader puts `skill_<name>_` in front of each.
   for (const skill of found) {
     const prefix = `skill_${skill.manifest.name}_`;
-    tools[skill.path.split("/").pop()!] = (await loadSkillTools(skill)).map((tool) => tool.name.slice(prefix.length));
+    tools[basename(skill.path)] = (await loadSkillTools(skill)).map((tool) => tool.name.slice(prefix.length));
   }
   return tools;
 });
