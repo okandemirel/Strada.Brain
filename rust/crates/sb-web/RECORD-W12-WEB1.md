@@ -10,7 +10,7 @@
 | F212.2 | repaired | `routes.json`, `tests/w12_web1_routes_replay.rs`; `vault-held-out.json`, `tests/w12_web1_vault_held_out.rs` and `sb-tools/tests/w12_web1_vault_held_out.rs` |
 | F324.4 | repaired | `web3.json`, `tests/w10_web3_held_out.rs::odd_values_are_handed_on_as_the_original_hands_them`; `preference.json`, `sb-providers/tests/w12_web1_preference_replay.rs` |
 | F324.5 | repaired | `web3.json`, the same test; `web3-held-out.json`, `tests/w12_web1_web3_held_out.rs`; one line of `W10-WEB3/held-out.json.zst` recorded again |
-| W10-WEB1.6 | repaired | `h connections` of `W10-WEB1/held-out.json.zst` recorded again with ws 8.23.4 |
+| W10-WEB1.6 | repaired | `h connections` of `W10-WEB1/held-out.json.zst` recorded again with ws 8.23.4; so are `W10-WEB4/cases.json.zst` and `held-out.json.zst`, whose non-GET upgrades now carry `Allow: GET` |
 | W7-UNI2.2 | repaired | 60 and 40 `overlap` cases of `sb-unity`'s `cases.json` and `heldout.json`, `tests/replay_w7_uni2.rs` |
 | F184.2 | test added, and repaired | `status.json`, `sb-app/tests/w12_web1_status_replay.rs`; `status-held-out.json`, `sb-app/tests/w12_web1_status_held_out.rs`; `listen.json`, `sb-app/tests/w12_web1_listen_replay.rs` |
 | F212.6 | test added | `routes.json`, `tests/w12_web1_routes_replay.rs`, `tests/w12_web1_proc_replay.rs` |

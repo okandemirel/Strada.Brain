@@ -19,6 +19,7 @@ use sb_security::channels::web::instance_access::{
     decide_instance_access,
 };
 
+use super::gdd_received;
 use super::gdd_repository::{held_document_name, keep_gdd_text, read_gdd_file, sha256_of};
 use super::intake_gate::Seed;
 use super::manager::{CommandCaller, info, warn};
@@ -300,27 +301,14 @@ impl CampaignManager {
                     let kept = held
                         .with(|c| c.gdd_path.clone())
                         .map_or_else(String::new, |p| format!(", kept as `{p}`"));
-                    let others = others.unwrap_or_default();
-                    let line = joined(&[
-                        "GDD received (".into(),
-                        source_name,
-                        format!("){kept} — but the message did not plainly ask to build it, so I am asking first.").into(),
-                        also_offered("attached", &others),
-                        format!(" {CONFIRM_GATE_REPLY}").into(),
-                    ]);
+                    let also = also_offered("attached", &others.unwrap_or_default());
+                    let line = gdd_received::asking_first(source_name, &kept, also);
                     self.tell(&held, line).await;
                     return Ok(true);
                 }
                 let campaign = self.start_from_gdd(&ctx, &gdd_text, gdd_path.as_deref())?;
-                self.tell(
-                    &campaign,
-                    joined(&[
-                        "GDD received (".into(),
-                        source_name,
-                        ") — planning the milestone ladder, then the build starts.".into(),
-                    ]),
-                )
-                .await;
+                self.tell(&campaign, gdd_received::planning(source_name))
+                    .await;
             }
             CampaignIntent::GddFromDocs { path } => {
                 let named = match &path {
@@ -400,19 +388,8 @@ impl CampaignManager {
                 source_name,
                 reason,
             } => {
-                self.tell_chat(
-                    chat_id,
-                    joined(&[
-                        "I received `".into(),
-                        source_name,
-                        format!(
-                            "`, but {reason}. I am not starting a build from it, \
-nor from another design in its place — paste the design into the message, or send it as a TXT file or a PDF with selectable text."
-                        )
-                        .into(),
-                    ]),
-                )
-                .await;
+                self.tell_chat(chat_id, gdd_received::not_readable(source_name, &reason))
+                    .await;
             }
         }
         Ok(true)

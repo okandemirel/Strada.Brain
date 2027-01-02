@@ -778,9 +778,7 @@ impl DaemonConsolidation for Engine {
     }
 
     fn undo(&self, log_id: sb_js::JsString) -> LocalFuture<'static, Result<(), AppError>> {
-        let engine = self.0.clone();
-        // The id is SQLite text, where half of a character is bound as U+FFFD.
-        let log_id = log_id.to_string_lossy();
+        let (engine, log_id) = (self.0.clone(), log_id.to_string_lossy());
         Box::pin(async move { engine.undo(log_id).await.map_err(thrown) })
     }
 }
