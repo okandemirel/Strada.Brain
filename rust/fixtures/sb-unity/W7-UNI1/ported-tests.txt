@@ -3,13 +3,13 @@ A row without `::` names why there is none.
 
 # src/agents/context/strada-core-api-fidelity.test.ts
 reads the Core checkout's API, not its test suites or build tools	needs a real Strada.Core checkout (the original skips here too) and checks no code of this unit
-the static framework block and the code conventions	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
-the learning seeds	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
-what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs	narrower: without a Strada.Core checkout it runs against a stand-in Core, where the original skips
-when the framework block says an EntityCommandBuffer plays back	checks prompt texts against a real Strada.Core checkout (the original skips without one); the reader of Core's surface it needs is test code that is not ported
-the way the deps context and the FILE TOO LONG gate divide work	needs a real Strada.Core checkout (the original skips here too); the text is sb-values' STRADA_WORK_DIVISION, not this unit's
-the STRADA_API reference	needs a real Strada.Core checkout (the original skips here too); STRADA_API belongs to sb-values, not this unit
-sync:check finds no drift between STRADA_API and the checkout	needs a real Strada.Core checkout (the original skips here too); the drift validator and extractor are sb-codeintel's
+the static framework block and the code conventions	covered: the original's case passes against Strada.Core 0e19ebf (W12-REAL1); the texts are byte-equal to the original's (sb-prompt W6-PRM case "static")
+the learning seeds	checks prompt texts against a real Strada.Core checkout; the original's case passes against Strada.Core 0e19ebf (W12-REAL1); the reader of Core's surface it needs is test code that is not ported
+what Brain says about when [Inject] runs	strada_core_api_fidelity::what_brain_says_about_when_inject_runs	by default against a stand-in Core; with STRADA_CORE_PATH also run against Strada.Core 0e19ebf (W12-REAL1)
+when the framework block says an EntityCommandBuffer plays back	covered: the original's case passes against Strada.Core 0e19ebf (W12-REAL1); the text is byte-equal to the original's (sb-prompt W6-PRM case "static")
+the way the deps context and the FILE TOO LONG gate divide work	covered: the original's case passes against Strada.Core 0e19ebf (W12-REAL1); the text is sb-values' STRADA_WORK_DIVISION, equal in its values replay
+the STRADA_API reference	covered: the original's case passes against Strada.Core 0e19ebf (W12-REAL1); STRADA_API is sb-values', equal in its values replay
+sync:check finds no drift between STRADA_API and the checkout	covered: the original's case passes against Strada.Core 0e19ebf (W12-REAL1); `strada sync` of port and original agree on that checkout (sb-app w12_real1_neighbours)
 holds a namespace with a wildcard to the namespaces Core declares	tests only the original test file's own reader of prompt blocks (test code); no product code
 accepts the namespace Core's module generator gives game code, and no other	tests only the original test file's own reader of prompt blocks (test code); no product code
 holds a module tree's folders to Core's module layout and its notes to Core's types	tests only the original test file's own reader of prompt blocks (test code); no product code
