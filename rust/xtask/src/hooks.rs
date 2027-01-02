@@ -23,7 +23,12 @@ fn hooks_directory(ctx: &Ctx<'_>) -> Option<String> {
     let out = String::from_utf8_lossy(&output.stdout);
     let out = sb_js::trim(&out);
     if is_absolute(out) {
-        return Some(out.to_owned());
+        // Windows' `/hooks` has no drive, and is on the one the command stands on.
+        return Some(if cfg!(windows) {
+            resolve(&[&ctx.cwd.to_string_lossy(), out], String::new)
+        } else {
+            out.to_owned()
+        });
     }
     Some(resolve(&[&ctx.root.to_string_lossy(), out], String::new))
 }

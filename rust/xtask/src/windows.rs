@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
-use sb_log::win_program::{is_file, search_path, std_command};
+use sb_log::win_program::{is_file, search_path};
 
 use crate::support::{Env, command_in, env_var, node_shell_name};
 
@@ -13,18 +13,26 @@ use crate::support::{Env, command_in, env_var, node_shell_name};
 /// folder the command stands in is not asked: `node` is the running one in the original.
 pub fn command(program: &str, cwd: Option<&Path>, env: &Env) -> Command {
     let path = env_var(env, "PATH").map(|v| v.to_string_lossy().into_owned());
-    let found = match cwd {
-        Some(cwd) => std_command(program, Some(&cwd.to_string_lossy()), path.as_deref()).ok(),
-        None => std::env::current_dir()
-            .ok()
-            .and_then(|here| {
-                let here = here.to_string_lossy();
-                search_path(program, &here, path.as_deref(), false, &is_file)
-            })
-            .map(Command::new),
-    };
-    // A file that is not there, so that starting it says `ENOENT`.
-    found.unwrap_or_else(|| Command::new(format!(r".\not-on-path\{program}.exe")))
+    let here = cwd
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_default();
+    let here = here.to_string_lossy();
+    let look_here = cwd.is_some() && looks_in_the_folder();
+    match search_path(program, &here, path.as_deref(), look_here, &is_file) {
+        Some(found) => Command::new(found),
+        // A file that is not there, so that starting it says `ENOENT`.
+        None => Command::new(format!(r".\not-on-path\{program}.exe")),
+    }
+}
+
+/// Whether a program named alone is looked for in the working folder first.
+#[allow(unsafe_code)]
+fn looks_in_the_folder() -> bool {
+    // SAFETY: the name is an empty null-terminated string.
+    unsafe {
+        windows_sys::Win32::System::Environment::NeedCurrentDirectoryForExePathW([0].as_ptr()) != 0
+    }
 }
 
 /// The line `program args` for the shell `ComSpec` names: `/d /s /c` for a `cmd`, `-c` for another.
@@ -59,10 +67,7 @@ pub fn junction(target: &Path, link: &Path) -> io::Result<()> {
     use windows_sys::Win32::System::Ioctl::FSCTL_SET_REPARSE_POINT;
 
     const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
-    let mut shown = target.to_string_lossy().replace('/', "\\");
-    if !shown.ends_with('\\') {
-        shown.push('\\');
-    }
+    let shown = target.to_string_lossy().replace('/', "\\");
     let named: Vec<u16> = format!(r"\??\{shown}").encode_utf16().collect();
     let shown: Vec<u16> = shown.encode_utf16().collect();
     // Lengths and offsets in bytes; each name has a zero behind it.
