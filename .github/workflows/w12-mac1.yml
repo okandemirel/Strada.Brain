@@ -56,13 +56,6 @@ jobs:
           { sw_vers; uname -m; node -v; git --version; sysctl -n hw.ncpu hw.memsize; } | tee "$RUNNER_TEMP/out/system.txt"
           cd rust && (rustup show active-toolchain || rustup toolchain install)
 
-      - name: xtask tests and checks
-        if: matrix.task == 'browser-package'
-        run: |
-          set -o pipefail
-          (cd rust && cargo test -q -p xtask 2>&1 | grep -E "test result|FAILED|panicked|error" )
-          cargo xtask checks 2>&1 | tail -40
-
       - name: Live browser comparison
         if: matrix.task == 'browser-package' && !cancelled()
         run: |
@@ -76,68 +69,28 @@ jobs:
           ln -s "$(command -v node)" "$driver/node"
           export PLAYWRIGHT_DRIVER_PATH="$driver" SB_BROWSER_EXECUTABLE="$shell"
           live() { (cd rust && cargo test -p sb-browser --features test-hooks --test live -- --ignored --nocapture --test-threads=1 2>&1 | grep -v "Browser automation error" | cut -c1-500 | grep -v "^ *Compiling" | tail -120); }
-          first=0; echo "== the port beside the Linux recording"; live || first=$?
-          # The original, on this system, beside the port.
-          node --import tsx rust/fixtures/sb-browser/W6-BRW/live.ts "$RUNNER_TEMP/out/live-macos.json"
-          python3 - "$RUNNER_TEMP/out/live-macos.json" rust/fixtures/sb-browser/W6-BRW/live.json <<'PY'
-          import json, sys
+          rec=rust/fixtures/sb-browser/W6-BRW
+          first=0; echo "== coloured: the port beside the recording"; FORCE_COLOR=1 live || first=$?
+          FORCE_COLOR=1 node --import tsx $rec/live.ts "$RUNNER_TEMP/out/live-coloured.json"
+          python3 - "$RUNNER_TEMP/out/live-coloured.json" $rec/live.json <<'PY'
+          import base64, json, sys
           mac, linux = (json.load(open(f))["cases"] for f in sys.argv[1:3])
-          different = [(i, a, b) for i, (a, b) in enumerate(zip(mac, linux)) if a != b]
-          print("the original: macOS and Linux differ in", len(different), "of", len(mac), "cases")
-          for i, a, b in different[:12]:
-              print(i, json.dumps(a)[:600])
-              print("  linux", json.dumps(b)[:600])
+          different = [a for a, b in zip(mac, linux) if a != b]
+          print("the original, coloured: macOS and Linux differ in", [c["name"] for c in different])
+          if len(different) <= 6:
+              print("B64-live", base64.b64encode(json.dumps(different, ensure_ascii=False).encode()).decode())
           PY
-          cp "$RUNNER_TEMP/out/live-macos.json" rust/fixtures/sb-browser/W6-BRW/live.json
-          second=0; echo "== the port beside the macOS recording"; live || second=$?
-          git checkout rust/fixtures/sb-browser/W6-BRW/live.json
+          # As this runner is (CI set, no FORCE_COLOR): the original beside the port.
+          node --import tsx $rec/live.ts "$RUNNER_TEMP/out/live-plain.json"
+          grep -c 'u001b\[2m' "$RUNNER_TEMP/out/live-plain.json" "$RUNNER_TEMP/out/live-coloured.json" || true
+          cp $rec/live.json "$RUNNER_TEMP/live.json.kept"
+          cp "$RUNNER_TEMP/out/live-plain.json" $rec/live.json
+          rm -f $rec/live.macos.json
+          second=0; echo "== plain: the port beside the original on this system"; live || second=$?
+          cp "$RUNNER_TEMP/live.json.kept" $rec/live.json
+          git checkout $rec
           echo "ended with $first and $second"
           exit $((first + second))
-
-      - name: Packed release installed with npm
-        if: matrix.task == 'browser-package' && !cancelled()
-        run: |
-          set -o pipefail
-          version=$(node -p "require('./package.json').version")
-          (cd rust && STRADA_BUILD_VERSION=$version cargo build --release -p sb-app --bin strada 2>&1 | tail -3)
-          served="$RUNNER_TEMP/release"
-          node rust/ci/package-native.mjs archive rust/target/release/strada darwin-arm64 "$served"
-          node rust/ci/package-native.mjs sums "$served"
-          npm ci --prefix web-portal 2>&1 | tail -3
-          npm pack --pack-destination "$RUNNER_TEMP" 2>&1 | tail -25
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$served" >"$RUNNER_TEMP/out/server.log" 2>&1 &
-          server=$!
-          export npm_config_prefix="$RUNNER_TEMP/global"
-          npm install -g "$RUNNER_TEMP/strada-brain-$version.tgz" 2>&1 | tail -5 || npm install -g "$RUNNER_TEMP"/*.tgz
-          package="$(dirname "$(find "$RUNNER_TEMP/global/lib/node_modules" -maxdepth 3 -name native-binary.mjs | head -1)")/.."
-          node "$package/scripts/native-binary.mjs" install --base-url http://127.0.0.1:8765
-          kill $server
-          program=$(find "$package/node_modules/.strada-native" -name strada -type f)
-          export PATH="$RUNNER_TEMP/global/bin:$PATH"
-          {
-            echo "program: $program"
-            echo "xattr:"; xattr -l "$program"; echo "(end of xattr)"
-            codesign -dv "$program" 2>&1
-            echo "rust: $(STRADA_ENGINE=rust strada --version 2>&1)"
-            echo "node: $(strada --version 2>&1)"
-          } | tee "$RUNNER_TEMP/out/package.txt"
-          STRADA_ENGINE=rust strada --version > rust.version
-          strada --version > node.version
-          diff node.version rust.version
-          grep -q GET "$RUNNER_TEMP/out/server.log"
-          # The native program answered, not a hand-back to Node.
-          mv "$package/dist/index.js" "$package/dist/index.js.away"
-          STRADA_ENGINE=rust strada --version
-
-      - name: Kill sample
-        if: matrix.task == 'kill-sample'
-        working-directory: rust
-        run: |
-          set -o pipefail
-          cargo test -p sb-app --features test-hooks --test w10_back1 --no-run 2>&1 | tail -3
-          date
-          SB_BACK1=kill-sample SB_BACK1_JOBS=3 SB_BACK1_EACH=1 cargo test -p sb-app --features test-hooks --test w10_back1 2>&1 | tee "$RUNNER_TEMP/out/kill-sample.log" | tail -80
-          date
 
       - uses: actions/upload-artifact@v4
         if: always()

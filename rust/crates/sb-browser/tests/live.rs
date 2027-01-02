@@ -3,6 +3,9 @@
 //!
 //!   SB_BROWSER_EXECUTABLE=<chrome-headless-shell> cargo test -p sb-browser \
 //!       --features test-hooks --test live -- --ignored
+//!
+//! The recorded call logs are coloured, so set `FORCE_COLOR=1`. `live.macos.json` holds the cases
+//! the system decides (the size of a screenshot).
 #![cfg(feature = "test-hooks")]
 
 use std::io::{BufRead, BufReader};
@@ -18,7 +21,7 @@ use sb_contracts::AppError;
 use sb_contracts::agents::tools::tool_core_interface::{ToolContext, ToolExecutionResult};
 use sb_js::json::{self, Object, Value};
 use sb_net::net::{Client, Fetch, RequestInit, SocketTransport};
-use sb_replay::{TempDir, load, object};
+use sb_replay::{TempDir, load_here, object};
 use sb_rt::{Task, sleep, start};
 use sb_security::security::browser_security::{
     DispatchAgent, FetchRequest, FetchResponse, PinnedLookup, PinnedTransport, ResolvedAddress,
@@ -93,7 +96,7 @@ fn mask(text: &str, root: &str) -> String {
 fn a_real_browser_answers_as_the_original_does() {
     let _alone = ONE_AT_A_TIME.lock();
     let executable = std::env::var("SB_BROWSER_EXECUTABLE").expect("SB_BROWSER_EXECUTABLE");
-    let cases = load(&fixture("live.json")).expect("the recording");
+    let cases = load_here(&fixture("live.json")).expect("the recording");
     let (server, port) = serve();
     let logs = TempDir::new().expect("a temporary folder");
     sb_log::logger::create_logger("error", &logs.join("live.log")).expect("a logger");
