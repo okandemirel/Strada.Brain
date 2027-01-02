@@ -10,7 +10,9 @@ use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
 use hashlink::LinkedHashMap;
-use sb_agent::agents::orchestrator::WorkerToolMetadata;
+use sb_agent::agents::orchestrator::{FrameworkKnowledge, WorkerToolMetadata};
+use sb_budget::budget::unified_budget_manager::UnifiedBudgetManager;
+use sb_engine::agent_core::runner::agent_runner::{AgentRunner, RunnerMode};
 use sb_config::config::config_types::types::providers::{AnthropicAuthMode, OpenAiAuthMode};
 use sb_config::config::model_selection_settings::{ModelSelectionConfig, ModelSelectionMode};
 use sb_config::config::strada_deps::StradaDepsStatus;
@@ -42,7 +44,8 @@ use sb_orchestrate::agents::multi::delegation::delegation_log::{
     DelegationCompletion, DelegationLog, DelegationStart,
 };
 use sb_orchestrate::agents::multi::delegation::delegation_manager::{
-    DelegationManager, DelegationManagerOptions, LeaseSource, orchestrator_factory,
+    DelegateOrchestrator, DelegationManager, DelegationManagerOptions, LeaseSource,
+    OrchestratorFactory, orchestrator_factory,
 };
 use sb_orchestrate::agents::multi::delegation::delegation_tool::{
     DelegationParent, DelegationTool,
@@ -689,7 +692,7 @@ pub async fn scenario(input: Value, scratch: String, stored: bool) -> Value {
         },
         provider_db: db.clone(),
         provider_health: health,
-        create_orchestrator: orchestrator_factory(),
+        create_orchestrator: seamed_factory(inject.clone()),
     });
 
     let controller = AbortController::new();
@@ -889,6 +892,38 @@ fn shift(value: &mut Value, base: Option<f64>) {
     }
 }
 
+/// The product's factory, with a seam at the orchestrator's dispose.
+fn seamed_factory(inject: Rc<Inject>) -> OrchestratorFactory {
+    let product = orchestrator_factory();
+    Rc::new(move |options| {
+        Ok(Rc::new(Seamed(product(options)?, inject.clone())) as Rc<dyn DelegateOrchestrator>)
+    })
+}
+
+struct Seamed(Rc<dyn DelegateOrchestrator>, Rc<Inject>);
+
+impl DelegateOrchestrator for Seamed {
+    fn set_unified_budget_manager(&self, manager: Rc<UnifiedBudgetManager>) {
+        self.0.set_unified_budget_manager(manager);
+    }
+    fn seed_user_authorized_paths(&self, chat_id: &str, paths: &[String]) {
+        self.0.seed_user_authorized_paths(chat_id, paths);
+    }
+    fn set_framework_prompt_generator(
+        &self,
+        generator: Rc<dyn FrameworkKnowledge>,
+    ) -> Result<(), AppError> {
+        self.0.set_framework_prompt_generator(generator)
+    }
+    fn select_runner(&self, mode: RunnerMode) -> Result<Rc<dyn AgentRunner>, AppError> {
+        self.0.select_runner(mode)
+    }
+    fn dispose(&self) -> Task<()> {
+        self.1.fire("dispose");
+        self.0.dispose()
+    }
+}
+
 /// The log's ring is the process's: one replay at a time.
 static LOGS: Mutex<()> = Mutex::new(());
 
@@ -927,4 +962,11 @@ fn delegations_over_drawn_deployments_answer_as_the_original_did() {
     if let Ok(more) = std::env::var("SB_HELD_OUT_DEL1") {
         replay(more);
     }
+}
+
+/// A cancel or a shutdown while the sub-agent's orchestrator is disposed, and in the grace wait
+/// for a run that does not hear its abort.
+#[test]
+fn cancels_at_dispose_and_in_the_grace_wait_end_as_the_original_s_did() {
+    replay("../W12-ENG1/delegation-cancel.json");
 }

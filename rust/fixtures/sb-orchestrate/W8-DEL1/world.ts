@@ -48,7 +48,7 @@ async function drive<T>(work: () => Promise<T>): Promise<T> {
 }
 
 // ─── the provider, answered here ─────────────────────────────────────────────
-type Answer = { text?: string; status?: number; hang?: boolean; delayMs?: number; input?: number; output?: number };
+type Answer = { text?: string; status?: number; hang?: boolean; deaf?: boolean; delayMs?: number; input?: number; output?: number };
 let answers: Answer[] = [];
 let asked: { url: string; model: string; tools: string[]; brief?: unknown }[] = [];
 let showBrief = false;
@@ -66,7 +66,7 @@ globalThis.fetch = (async (url: string, init: { body?: string; signal?: AbortSig
   const answer: Answer = answers.length > 1 ? answers.shift()! : (answers[0] ?? { text: "Done." });
   if (answer.hang) {
     return new Promise((_resolve, reject) => {
-      init.signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
+      if (!answer.deaf) init.signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
     });
   }
   if (answer.delayMs) await new Promise((resolve) => setTimeout(resolve, answer.delayMs));
@@ -122,6 +122,8 @@ const tool = (name: string) => ({
   execute: async () => ({ content: "ok" }),
 });
 let fire: (point: string) => void = () => {};
+/** For a recorder that reaches a seam this world does not call out through itself. */
+export const seam = (point: string) => fire(point);
 const PARENT_TOOLS = ["file_read", "file_write", "delegate_code_review", "swarm_dispatch", "grep_search"];
 
 type Commit = { written?: string[]; conflicts?: string[]; removed?: string[]; failed?: string[]; quarantined?: number; under?: string; throws?: string };

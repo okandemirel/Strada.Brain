@@ -82,7 +82,7 @@ impl Fetch for Sink {
         };
         let done: Task<Result<Response, Thrown>> = Task::pending();
         if answer.get("hang").is_some() {
-            if let Some(signal) = init.signal {
+            if let Some(signal) = init.signal.filter(|_| answer.get("deaf").is_none()) {
                 let done = done.clone();
                 signal.add_listener(move |reason| {
                     done.settle(Err(Thrown::from_reason(reason)));
