@@ -38,3 +38,27 @@
   (`node rust/crates/sb-replay/node/record.mjs` and `cargo test -p sb-app --test w12_app2_terminal_test`
   with a ConPTY driver).
 - Unix: the pseudo-terminal test was run on Linux only.
+
+## Independent check (a writer that did not port)
+
+Compared with the original on inputs of its own; each repair has a test that fails without it.
+
+| Item | Repaired | Test |
+|---|---|---|
+| F220.3 | widths of U+009B and OSC sequences and of musical notes NFC takes apart (`a881a4f1`) | `w12_app2c_line_editor` |
+| F220.3 | Ctrl+Z restores the terminal and, after `fg`, redraws and ends as the original; SIGWINCH with no new size is silent; ONLCR in raw mode; no extra newline from the launcher's Ctrl+D into a pipe (`4ad2880d`) | `w12_app2c_terminal_test` |
+| M12.1 | console lines of six more places wait for room (`2aa5282e`; its message says seven) | `w12_app2c_console_full` |
+| F445.1 | four checks that only the removed stage tests made: where `goals.db` is, the streaming decomposer, the root agent's delegation tools, the dashboard's own router (`31012c07`) | `w12_app2c_stage_parts` |
+| F445.1, F457.1 | `layer_for_tests` and `tool_registry_without_strada_mcp`, used by nothing any more, removed (`1f05c171`) | none (removal) |
+
+The original's line editor was compared again over 5,600 random cases after the repair: none differed.
+
+## Differences that remain
+
+- Code points newer than Unicode 17, U+2028, U+2029, U+1D127, U+1D128, U+1D25B and U+1D25C may get
+  another width than Node gives them: on such input the wizard's redrawn line can be off by columns.
+- A child's stderr is still passed on with a plain write in `acceptance_checkout.rs` and
+  `campaign_manager/git_run.rs` (not among the places M12.1 names): on a stream that does not block
+  and is full, part of it is lost.
+- Two checks of the removed stage tests are not restored: the shared autonomous hours reaching the
+  delegation manager, and the text of `agent_status`.
