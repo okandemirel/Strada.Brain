@@ -56,7 +56,7 @@ pub(crate) fn budget_tasks(tasks: &Tasks) -> Rc<dyn BudgetTasks> {
 
 impl CampaignManager {
     /// `toLocaleTimeString()` of an epoch time, in the host's zone.
-    pub(super) fn locale_time(&self, at: f64) -> String {
+    pub(in crate::campaign::campaign_manager) fn locale_time(&self, at: f64) -> String {
         let zone = sb_js::date::host_zone(self.env.get("TZ").map(String::as_str)).zone;
         sb_js::date::to_locale_time_string(at, &zone)
     }

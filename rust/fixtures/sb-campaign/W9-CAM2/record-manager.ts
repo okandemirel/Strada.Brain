@@ -7,11 +7,20 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { CampaignManager } from "../../../../src/campaign/campaign-manager.js";
+import { createLogger } from "../../../../src/utils/logger.js";
 import { CampaignStorage } from "../../../../src/campaign/campaign-storage.js";
 import { StyleAnalysis } from "../../../../src/agents/style/style-analysis.js";
 import { ProviderHealthRegistry } from "../../../../src/agents/providers/provider-health.js";
 import { random, recorder } from "../../../crates/sb-replay/node/recorder.mjs";
 import { readFixtureText } from "../../../crates/sb-replay/node/pack.mjs";
+
+// Every line the original logs at info and above, by step; kept beside the scenario.
+const logger = createLogger("info", "cam2.log") as unknown as Record<string, unknown>;
+let logged: unknown[] = [];
+for (const level of ["error", "warn", "info"]) {
+  logger[level] = (message: string, meta?: unknown) => void logged.push([level, message, JSON.parse(JSON.stringify(meta ?? {}))]);
+}
+logger.debug = () => {};
 
 const T0 = 1_800_000_000_000;
 let now = T0;
@@ -186,8 +195,10 @@ async function play(scenario: any): Promise<unknown[]> {
   const rows = () => side.prepare("SELECT * FROM campaigns ORDER BY rowid").all();
   const fill = (s: string) => s.replace(/\{id(\d+)\}/g, (_, n) => (rows() as any[])[Number(n) - 1]?.id ?? "none");
   const steps: unknown[] = [];
+  const lines: unknown[] = [];
   for (const step of scenario.steps) {
     log = [];
+    logged = [];
     const [op, a, b, c, d] = step;
     let result: unknown = null;
     try {
@@ -258,6 +269,7 @@ async function play(scenario: any): Promise<unknown[]> {
     }
     await drain();
     steps.push({ result, log, rows: rows() });
+    lines.push(logged);
   }
   side.close();
   const near = (n: number) => Math.abs(n - T0) < 1e10;
@@ -268,6 +280,7 @@ async function play(scenario: any): Promise<unknown[]> {
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, masked(x)]))
     : v;
   const out = masked(JSON.parse(JSON.stringify(steps)));
+  scenario.logs = masked(lines);
   rmSync(root, { recursive: true, force: true });
   return out;
 }
