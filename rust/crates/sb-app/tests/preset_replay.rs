@@ -13,6 +13,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
+use std::time::{Duration, SystemTime};
 
 use common::{Install, Screen, make_raw, pty, read_all, spawning};
 use sb_js::Regex;
@@ -149,6 +150,16 @@ fn run(shared: &Install, setup: &Value) -> Value {
             fs::write(&full, fill(&content, &home)).unwrap();
             fs::set_permissions(&full, fs::Permissions::from_mode(0o644)).unwrap();
         }
+    }
+
+    let ahead = setup.get("ahead").and_then(Value::as_array);
+    for path in ahead.into_iter().flatten() {
+        let later = SystemTime::now() + Duration::from_secs(600);
+        let file = fs::File::options()
+            .write(true)
+            .open(format!("{home}/{}", text(path)))
+            .unwrap();
+        file.set_modified(later).unwrap();
     }
 
     let argv: Vec<String> = setup

@@ -17,6 +17,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
@@ -35,6 +36,9 @@ interface Setup {
   env?: Record<string, string | null>;
   /** Path under the home -> content, `-> target` for a link, `dir` for a folder. */
   files?: Record<string, string>;
+  /** Files whose time is set some minutes ahead once written, so that a slow machine cannot
+   * make one of them older than the 30 s a lock goes stale at. */
+  ahead?: string[];
   columns?: number;
   errColumns?: number;
   /** The reader of standard output is gone before the command writes. */
@@ -81,6 +85,10 @@ async function run(setup: Setup): Promise<unknown> {
     if (content === "dir") mkdirSync(join(home, path), { recursive: true });
     else if (content.startsWith("-> ")) symlinkSync(content.slice(3), join(home, path));
     else writeFileSync(join(home, path), fill(content, home), { mode: 0o644 });
+  }
+  for (const path of setup.ahead ?? []) {
+    const later = new Date(Date.now() + 600_000);
+    utimesSync(join(home, path), later, later);
   }
   const env: Record<string, string> = {
     PATH: process.env["PATH"]!,
@@ -367,6 +375,7 @@ for (const value of ["true\0x", "false\0x", "true"]) {
 add("set with a lock held by a host with a lone surrogate", {
   argv: ["preset", "set", "budget"],
   files: { ".strada/.env": "K=1\n", ".strada/.env.lock": '{"pid":1,"host":"\\ud800x"}' },
+  ahead: [".strada/.env.lock"],
 });
 
 // Held out: with `SB_SEED` set, command lines drawn at random stand in for the list above.
