@@ -310,6 +310,12 @@ impl CampaignStorage {
         Ok(row.as_ref().map(row_to_campaign))
     }
 
+    /// The columns of a campaign as they are stored, whatever a hand edit wrote in them.
+    pub fn row(&self, id: &str) -> Result<Option<Object>, StorageError> {
+        let params = vec![Value::from(id)];
+        self.with(move |c| sb_sqlite::get(c, "SELECT * FROM campaigns WHERE id = ?", &params))
+    }
+
     /// Campaigns that a fresh boot must re-attach to.
     pub fn list_active(&self) -> Result<Vec<StoredCampaign>, StorageError> {
         let (placeholders, states) = active_states();

@@ -3,12 +3,12 @@
 use std::rc::Rc;
 
 use sb_acceptance::campaign::campaign_storage::{
-    CampaignStorage, CampaignStorageOptions, StoredCampaign,
+    CampaignStorage, CampaignStorageOptions, StorageError, StoredCampaign,
 };
 use sb_acceptance::campaign::model::Campaign;
-use sb_js::json::{self, Value};
+use sb_js::json::{self, Object, Value};
 use sb_js::number::{number_to_string, to_number};
-use sb_js::{DepthGuard, JsError, JsString, is_js_space, path, template_string};
+use sb_js::{DepthGuard, JsError, JsString, is_js_space, path, template_string, template_units};
 use sb_net::net::{Client, Fetch, RequestInit};
 use sb_providers::agents::context_ceilings::{CONTEXT_CEILINGS_FILE, read_context_ceilings};
 use sb_rt::{AbortController, AbortReason, date_now, set_timeout, start};
@@ -44,7 +44,7 @@ pub struct CampaignSnapshot {
     pub milestone_index: f64,
     pub milestone_count: usize,
     pub milestone_title: Option<JsString>,
-    pub milestone_status: Option<String>,
+    pub milestone_status: Option<JsString>,
     pub updated_at: f64,
     pub last_error: Option<JsString>,
     pub auto_revive_at: Option<f64>,
@@ -309,18 +309,88 @@ fn load_campaigns_from_db(db_path: &str) -> Result<CampaignLists, String> {
     let storage = CampaignStorage::new(db, db_path, CampaignStorageOptions { read_only: true })
         .map_err(|e| e.to_string())?;
     let lists = (|| {
-        let snapshots =
-            |found: Vec<StoredCampaign>| found.iter().map(|c| snapshot_of(c)).collect::<Vec<_>>();
+        let snapshots = |found: Vec<StoredCampaign>| {
+            found
+                .iter()
+                .map(|c| Ok::<_, StorageError>(as_stored(snapshot_of(c), storage.row(&c.id)?)))
+                .collect::<Result<Vec<_>, _>>()
+        };
         Ok(CampaignLists {
-            active: snapshots(storage.list_active()?),
-            awaiting_revive: snapshots(storage.list_awaiting_auto_revive()?),
-            last_terminal: snapshots(storage.list_recent_terminal(Some(1.0), false)?)
+            active: snapshots(storage.list_active()?)?,
+            awaiting_revive: snapshots(storage.list_awaiting_auto_revive()?)?,
+            last_terminal: snapshots(storage.list_recent_terminal(Some(1.0), false)?)?
                 .into_iter()
                 .next(),
         })
     })();
     storage.close().map_err(|e| e.to_string())?;
-    lists.map_err(|e: sb_acceptance::campaign::campaign_storage::StorageError| e.to_string())
+    lists.map_err(|e: StorageError| e.to_string())
+}
+
+/// The original reads the ladder, its index and the two texts of a row as they are stored,
+/// where the port's campaign holds them as their own types.
+fn as_stored(mut snapshot: CampaignSnapshot, row: Option<Object>) -> CampaignSnapshot {
+    let Some(row) = row else {
+        return snapshot;
+    };
+    let ladder = match row.get("milestones_json") {
+        Some(Value::String(raw)) => json::parse_js(raw).ok(),
+        _ => None,
+    };
+    let ladder = ladder
+        .as_ref()
+        .and_then(Value::as_array)
+        .unwrap_or_default();
+    // `milestones[current]`: a number that counts, or a key that spells one.
+    let (index, at) = match row.get("current_milestone") {
+        Some(Value::Number(n)) => (*n, (*n >= 0.0 && n.fract() == 0.0).then_some(*n as usize)),
+        Some(other) => {
+            let key = column_text(other).to_string_lossy();
+            let at = key.parse::<usize>().ok().filter(|at| at.to_string() == key);
+            // `current + 1` joins the two as text.
+            (to_number(&format!("{key}1")) - 1.0, at)
+        }
+        None => (0.0, None),
+    };
+    let milestone = at.and_then(|at| ladder.get(at));
+    let shown = |key: &str| {
+        let value = milestone?.get(key).filter(|v| json::truthy(v))?;
+        template_units(value, &mut DepthGuard::new(1000)).ok()
+    };
+    snapshot.milestone_index = index;
+    snapshot.milestone_count = ladder.len();
+    snapshot.milestone_title = shown("title");
+    snapshot.milestone_status = shown("status");
+    snapshot.updated_at = match row.get("updated_at") {
+        Some(Value::Number(n)) => *n,
+        Some(other) => to_number(&column_text(other).to_string_lossy()),
+        None => snapshot.updated_at,
+    };
+    snapshot.last_error = row
+        .get("last_error")
+        .filter(|v| !matches!(v, Value::Null))
+        .map(column_text);
+    snapshot
+}
+
+/// `String(column)`: a blob is the `Buffer`'s bytes read as UTF-8.
+fn column_text(value: &Value) -> JsString {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Number(n) => number_to_string(*n).as_str().into(),
+        other => {
+            let bytes = other
+                .get("data")
+                .and_then(Value::as_array)
+                .unwrap_or_default();
+            let bytes: Vec<u8> = bytes
+                .iter()
+                .filter_map(Value::as_number)
+                .map(|b| b as u8)
+                .collect();
+            String::from_utf8_lossy(&bytes).as_ref().into()
+        }
+    }
 }
 
 pub fn snapshot_of(c: &Campaign) -> CampaignSnapshot {
@@ -334,8 +404,10 @@ pub fn snapshot_of(c: &Campaign) -> CampaignSnapshot {
         project_root: c.project_root.clone(),
         milestone_index: at,
         milestone_count: c.milestones.len(),
-        milestone_title: milestone.map(|m| m.spec.title.clone()),
-        milestone_status: milestone.map(|m| m.status.as_str().to_owned()),
+        milestone_title: milestone
+            .map(|m| m.spec.title.clone())
+            .filter(|t| !t.is_empty()),
+        milestone_status: milestone.map(|m| m.status.as_str().into()),
         updated_at: c.updated_at,
         last_error: c.last_error.clone(),
         auto_revive_at: c.auto_revive_at,
@@ -524,16 +596,17 @@ pub fn render_status_report(r: &StatusReport) -> Result<Vec<JsString>, RenderErr
 fn describe_campaign(c: &CampaignSnapshot, now: f64) -> JsString {
     let place = if c.milestone_count > 0 {
         let count = c.milestone_count as f64;
-        let index = (c.milestone_index + 1.0).min(count);
-        let title = match c.milestone_title.as_ref().filter(|t| !t.is_empty()) {
+        // `Math.min` keeps a `NaN`.
+        let next = c.milestone_index + 1.0;
+        let index = if next.is_nan() { next } else { next.min(count) };
+        let title = match c.milestone_title.as_ref() {
             Some(title) => line(&[&text(" \""), title, &text("\"")]),
             None => text(""),
         };
         let status = c
             .milestone_status
             .as_ref()
-            .filter(|s| !s.is_empty())
-            .map_or_else(String::new, |s| format!(" ({s})"));
+            .map_or_else(|| text(""), |s| line(&[&text(" ("), s, &text(")")]));
         line(&[
             &text(format!(
                 "milestone {}/{}",
@@ -541,7 +614,7 @@ fn describe_campaign(c: &CampaignSnapshot, now: f64) -> JsString {
                 c.milestone_count
             )),
             &title,
-            &text(status),
+            &status,
         ])
     } else {
         text("no milestones yet")

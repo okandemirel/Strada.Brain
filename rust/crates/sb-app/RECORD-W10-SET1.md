@@ -104,7 +104,7 @@ All are at the edge of HTTP, and none is reached by the setup pages. hyper gives
   and 77 doctor cases and the shared functions. It repaired: keys and auth files that are not text,
   long log details, HTTP edges (`100 Continue`, 417, methods, header limits), health files shaped as
   arrays, values with no text; and removed an unused indirection of the preflight.
-- Not compared: odd campaign rows, the errors of `listen` other than a taken port.
+- Odd campaign rows and the other errors of `listen` were compared by unit W12-WEB1 (F184.2).
 
 ## Waiting for macOS and Windows
 

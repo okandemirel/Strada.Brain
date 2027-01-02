@@ -365,13 +365,12 @@ impl SetupWizard {
         let listener = tokio::net::TcpListener::bind((SETUP_HOST, port))
             .await
             .map_err(|error| {
-                let (code, reason) = match error.kind() {
-                    std::io::ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
-                    std::io::ErrorKind::AddrNotAvailable => {
-                        ("EADDRNOTAVAIL", "address not available")
-                    }
-                    _ => ("EADDRINUSE", "address already in use"),
+                let code = match error.kind() {
+                    std::io::ErrorKind::AddrInUse => "EADDRINUSE",
+                    std::io::ErrorKind::AddrNotAvailable => "EADDRNOTAVAIL",
+                    _ => sb_log::node_fs::code(&error),
                 };
+                let reason = sb_log::node_fs::uv_text(code);
                 ListenError(format!("listen {code}: {reason} {SETUP_HOST}:{port}"))
             })?;
         server.accepting.set(true);
