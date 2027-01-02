@@ -22,7 +22,7 @@ a check fault that survived its repair parks; an outage takes the outage path	sc
 unmeasurable: an unbound row's round is free and does not spend the resubmit; a machine reason resubmits once, then parks	scope_settle::unmeasurable_an_unbound_round_is_free_a_machine_reason_resubmits_once
 green advances	scope_settle::green_advances
 names each failing row, its test and what the check said, and how to dispute; one block per prompt	scope_settle::names_each_failing_row_its_test_and_what_the_check_said_and_how_to_dispute
-names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; left: the three UNMEASURABLE_PROOF_RE assertions run on a copy of the pattern until campaign-manager is ported
+names the failing rows, the check faults and a refused run, in words the delivery budget can classify	scope_settle::names_the_failing_rows_the_check_faults_and_a_refused_run; the three UNMEASURABLE_PROOF_RE assertions: sb-campaign tests_ported::the_check_fault_wording_revives_twice_and_then_asks_a_person, on the proofs scope_delivery_proofs writes
 a green final milestone holds nothing back but the check faults left elsewhere	scope_settle::a_green_final_milestone_holds_nothing_back_but_the_check_faults_left_elsewhere
 a restored system file and a worker's file outside the folder are two findings with two instructions	scope_settle::a_restored_system_file_and_a_workers_file_outside_are_two_findings_with_two_instructions
 only a worker's file: no sentence claims anything was restored	scope_settle::only_a_workers_file_no_sentence_claims_anything_was_restored
