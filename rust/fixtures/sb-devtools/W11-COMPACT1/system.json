@@ -1,0 +1,79 @@
+{
+ "cases": [
+  {
+   "name": "json-full-disk",
+   "op": "rehearsal",
+   "in": null,
+   "ok": {
+    "name": "json-full-disk",
+    "doctor": [
+     "printf '%s\\n' '[FAIL] Configuration: No .env file was found. Run: strada setup'; printf '%s\\n' 'There are blocking issues.'; exit 1",
+     "printf '%s\\n' '[PASS] Configuration'; printf '%s\\n' 'Supported project matrix'; printf '%s\\n' '  - Strada.Core: missing'; exit 1"
+    ],
+    "argv": [
+     "--json",
+     "/dev/full"
+    ],
+    "code": 1,
+    "stdout": "\nFIRST-RUN REHEARSAL (plan 6.8)\n==============================\nThe path a new developer walks, performed in a throwaway home and project.\n\n  [PASS   ] strada doctor on an install with no configuration (N ms)\n             failed with blocking issues, said no .env was found and named the setup command\n  [PASS   ] a configuration written through production's persistence and read back (N ms)\n             wrote <ROOT>/tmp/strada-first-run-home-XXXXXX/.env and read back the project path\n  [PASS   ] strada doctor again: configuration passes and the project matrix appears (N ms)\n             configuration passed and the matrix named what the project still lacks\n\nNOT MEASURED (never folded into the verdict)\n  [NOT MEASURED] 8–12 new developers, ≥70% finished inside an hour unaided (the plan's measure)\n                 needs people; nothing on this machine can stand in for them\n  [NOT MEASURED] the setup wizard's own screens (web and terminal)\n                 this rehearsal drives the persistence contract, not a browser\n  [NOT MEASURED] the first campaign's plan from a GDD\n                 needs a live provider; the rehearsal does not spend the user's credit\n\nVERDICT: PROVEN   exit 0\nexit contract: 0=every step ran and passed  1=ran and failed  3=a step did NOT run\n\n",
+    "error": "Error: ENOSPC: no space left on device, write",
+    "calls": "git init -q|<ROOT>/tmp/strada-first-run-project-XXXXXX|/Library/Developer/CommandLineTools\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\npersist|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false||<ROOT>/tmp/strada-first-run-home-XXXXXX/.env|[\"UNITY_PROJECT_PATH\",\"STRADA_LANGUAGE\",\"WEB_PORT\",\"PROVIDER_CHAIN\"]\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\n",
+    "lines": "[\"UNITY_PROJECT_PATH=<ROOT>/tmp/strada-first-run-project-XXXXXX\",\"STRADA_LANGUAGE=en\",\"WEB_PORT=3000\",\"PROVIDER_CHAIN=ollama\"]\n",
+    "left": "",
+    "kept": {},
+    "after": {}
+   }
+  },
+  {
+   "name": "home-not-removed",
+   "op": "rehearsal",
+   "in": null,
+   "ok": {
+    "name": "home-not-removed",
+    "doctor": [
+     "printf '%s\\n' '[FAIL] Configuration: No .env file was found. Run: strada setup'; printf '%s\\n' 'There are blocking issues.'; exit 1",
+     "chmod 500 \"$HOME\"; printf '%s\\n' '[PASS] Configuration'; printf '%s\\n' 'Supported project matrix'; printf '%s\\n' '  - Strada.Core: missing'; exit 1"
+    ],
+    "plain": true,
+    "argv": [
+     "--json",
+     "<ROOT>/report.json"
+    ],
+    "look": [
+     "report.json"
+    ],
+    "code": 1,
+    "stdout": "",
+    "error": "Error: EACCES, Permission denied: '<ROOT>/tmp/strada-first-run-home-XXXXXX'",
+    "calls": "git init -q|<ROOT>/tmp/strada-first-run-project-XXXXXX|/Library/Developer/CommandLineTools\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\npersist|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false||<ROOT>/tmp/strada-first-run-home-XXXXXX/.env|[\"UNITY_PROJECT_PATH\",\"STRADA_LANGUAGE\",\"WEB_PORT\",\"PROVIDER_CHAIN\"]\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\n",
+    "lines": "[\"UNITY_PROJECT_PATH=<ROOT>/tmp/strada-first-run-project-XXXXXX\",\"STRADA_LANGUAGE=en\",\"WEB_PORT=3000\",\"PROVIDER_CHAIN=ollama\"]\n",
+    "left": "strada-first-run-home-XXXXXX/\nstrada-first-run-home-XXXXXX/.env\nstrada-first-run-project-XXXXXX/\nstrada-first-run-project-XXXXXX/Assets/\nstrada-first-run-project-XXXXXX/Packages/\nstrada-first-run-project-XXXXXX/Packages/manifest.json\nstrada-first-run-project-XXXXXX/ProjectSettings/\nstrada-first-run-project-XXXXXX/ProjectSettings/ProjectVersion.txt",
+    "kept": {},
+    "after": {
+     "report.json": null
+    }
+   }
+  },
+  {
+   "name": "project-not-removed",
+   "op": "rehearsal",
+   "in": null,
+   "ok": {
+    "name": "project-not-removed",
+    "doctor": [
+     "printf '%s\\n' '[FAIL] Configuration: No .env file was found. Run: strada setup'; printf '%s\\n' 'There are blocking issues.'; exit 1",
+     ": > \"$UNITY_PROJECT_PATH/Assets/a\"; chmod 500 \"$UNITY_PROJECT_PATH/Assets\"; rm -r \"$UNITY_PROJECT_PATH/Packages\" \"$UNITY_PROJECT_PATH/ProjectSettings\"; printf '%s\\n' '[PASS] Configuration'; printf '%s\\n' 'Supported project matrix'; printf '%s\\n' '  - Strada.Core: missing'; exit 1"
+    ],
+    "plain": true,
+    "code": 1,
+    "stdout": "",
+    "error": "Error: EACCES, Permission denied: '<ROOT>/tmp/strada-first-run-project-XXXXXX'",
+    "calls": "git init -q|<ROOT>/tmp/strada-first-run-project-XXXXXX|/Library/Developer/CommandLineTools\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\npersist|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false||<ROOT>/tmp/strada-first-run-home-XXXXXX/.env|[\"UNITY_PROJECT_PATH\",\"STRADA_LANGUAGE\",\"WEB_PORT\",\"PROVIDER_CHAIN\"]\ndoctor|<ROOT>|<ROOT>/tmp/strada-first-run-home-XXXXXX|<ROOT>/tmp/strada-first-run-home-XXXXXX|false|<ROOT>/tmp/strada-first-run-project-XXXXXX||\n",
+    "lines": "[\"UNITY_PROJECT_PATH=<ROOT>/tmp/strada-first-run-project-XXXXXX\",\"STRADA_LANGUAGE=en\",\"WEB_PORT=3000\",\"PROVIDER_CHAIN=ollama\"]\n",
+    "left": "strada-first-run-project-XXXXXX/\nstrada-first-run-project-XXXXXX/Assets/\nstrada-first-run-project-XXXXXX/Assets/a",
+    "kept": {},
+    "after": {}
+   }
+  }
+ ]
+}
