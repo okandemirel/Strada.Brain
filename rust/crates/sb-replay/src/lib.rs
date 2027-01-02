@@ -311,6 +311,34 @@ pub fn recorded_here(path: &Path) -> Result<std::collections::HashSet<String>, L
     )
 }
 
+/// `value` with every `\\` of its strings, doubled ones too, read as `/`: a test's own world spells
+/// its folders with `/` on Windows, where the recording has the system's.
+pub fn slashed(value: &Value) -> Value {
+    match value {
+        // A text with no `\` is left as it is, a lone surrogate with it.
+        Value::String(text) if text.to_string_lossy().contains('\\') => {
+            let text = text.to_string_lossy();
+            text.replace("\\\\", "/").replace('\\', "/").as_str().into()
+        }
+        Value::Array(items) => Value::Array(items.iter().map(slashed).collect()),
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .map(|(k, v)| (k.clone(), slashed(v)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// [`slashed`] of what a case gave.
+pub fn slashed_outcome(outcome: &Outcome) -> Outcome {
+    match outcome {
+        Outcome::Ok(value) => Outcome::Ok(slashed(value)),
+        Outcome::Err { name, message } => Outcome::error(name.clone(), message.replace('\\', "/")),
+    }
+}
+
 /// For tests: replays a fixture file and panics with the first difference. An empty fixture
 /// fails too.
 pub fn assert_replay(path: &Path, run: impl FnMut(&Case) -> Outcome) -> Report {

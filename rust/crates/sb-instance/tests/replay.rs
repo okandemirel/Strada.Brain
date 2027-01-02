@@ -85,13 +85,19 @@ fn replay(name: &str) {
         }
     }
     if cfg!(windows) {
+        // Both sides in the one spelling: the world of the test joins with `/`.
+        for case in &mut cases {
+            if let Outcome::Ok(value) = &mut case.expect {
+                *value = common::with_recorded_separators(value);
+            }
+        }
         cases
             .iter_mut()
             .filter(|case| derived(case))
             .for_each(below_a_link_to_a_file_on_windows);
     }
     let compared = |case: &Case| match run(case) {
-        Outcome::Ok(value) if derived(case) => {
+        Outcome::Ok(value) if cfg!(windows) => {
             Outcome::Ok(common::with_recorded_separators(&value))
         }
         other => other,

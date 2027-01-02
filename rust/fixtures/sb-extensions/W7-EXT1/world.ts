@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { createLogger, getLoggerSafe, getLogRingBuffer } from "../../../../src/utils/logger.js";
@@ -57,10 +58,8 @@ export async function run(scenario: Scenario): Promise<unknown> {
   }
   const bin = at("bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "git"), FAKE_GIT);
-  chmodSync(join(bin, "git"), 0o755);
-  writeFileSync(join(bin, "which"), "#!/bin/sh\ncase \"$1\" in sh|git) exit 0;; *) exit 1;; esac\n");
-  chmodSync(join(bin, "which"), 0o755);
+  standIn(bin, "git", FAKE_GIT.slice("#!/bin/sh\n".length));
+  standIn(bin, "which", "case \"$1\" in sh|git) exit 0;; *) exit 1;; esac\n");
   const saved = { ...process.env };
   const savedFetch = globalThis.fetch;
   process.env.PATH = `${bin}${delimiter}${saved.PATH}`;

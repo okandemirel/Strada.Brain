@@ -238,7 +238,7 @@ impl Tree {
     fn out(&self, text: &str) -> String {
         // On Windows the root is found however its separators are written.
         let fold = |p: &str| {
-            if cfg!(windows) && !NATIVE.get() {
+            if cfg!(windows) {
                 p.replace("\\\\", "/").replace('\\', "/")
             } else {
                 p.to_owned()
@@ -266,7 +266,7 @@ impl Tree {
 }
 
 thread_local! {
-    /// The case being played was recorded on this system: its separators are compared as they are.
+    /// The case being played was recorded on this system.
     static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -276,7 +276,7 @@ fn shown(path: &str) -> String {
     let up = cwd.parent().expect("a checkout has a parent");
     let up2 = up.parent().expect("and that has one");
     let fold = |p: &str| {
-        if cfg!(windows) && !NATIVE.get() {
+        if cfg!(windows) {
             p.replace('\\', "/")
         } else {
             p.to_owned()
@@ -734,6 +734,7 @@ impl Replay {
                 let target = t(input, "target");
                 let known = [
                     // `/a/b` itself; on Windows resolved, as every path the guard keeps.
+                    // The derived answers know `/a/b` resolved; the recorder gives it as written.
                     if cfg!(windows) && !NATIVE.get() {
                         user_paths::resolve_user_named_path("/a/b")
                     } else {
@@ -1091,8 +1092,11 @@ fn replay(path: &Path) {
     // folded on both sides. Listed in sb-proc/RECORD-W10-WIN1.md.
     let mut cases = load_here(path).expect("the fixture");
     cases.retain(|case| !answered_by_the_system(case));
-    // A Windows recording is compared as it is; the folding below is for the Linux cases.
     let here = sb_replay::recorded_here(path).expect("this system's recording");
+    for case in cases.iter_mut().filter(|case| here.contains(&case.name)) {
+        case.expect = folded_outcome(&case.expect);
+    }
+    // What the Linux recording holds is turned into what Windows answers.
     for case in cases.iter_mut().filter(|case| !here.contains(&case.name)) {
         // Both are told by name, and a name is another case in the other recording.
         if path.ends_with("cases.json") {
@@ -1106,12 +1110,7 @@ fn replay(path: &Path) {
     let mut differ = Vec::new();
     let report = sb_replay::replay(&cases, |case| {
         NATIVE.set(here.contains(&case.name));
-        let got = replay.run(case);
-        let got = if NATIVE.get() {
-            got
-        } else {
-            folded_outcome(&got)
-        };
+        let got = folded_outcome(&replay.run(case));
         // Judged as the report judges it.
         let alone = sb_replay::replay(std::slice::from_ref(case), |_| got.clone());
         if alone.failed > 0 {

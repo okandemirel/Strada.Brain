@@ -1,6 +1,7 @@
 // Records the golden runs of the original: its own golden test files, run with every `runGolden`
 // dumped (see record-setup.ts). Each run's folders are masked, innermost first.
 import { spawnSync } from "node:child_process";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
@@ -11,8 +12,7 @@ mkdirSync(dumps);
 const fakes = join(home, "fakes");
 mkdirSync(fakes);
 for (const name of ["claude", "codex", "gh", "npm", "dotnet"]) {
-  writeFileSync(join(fakes, name), "#!/bin/sh\nexit 1\n");
-  chmodSync(join(fakes, name), 0o755);
+  standIn(fakes, name, "exit 1\n");
 }
 
 const repository = process.cwd();

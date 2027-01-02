@@ -6,6 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { recorder } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 import { parseFrontmatter } from "../../../../src/skills/frontmatter-parser.js";
 import { findSkillEntryPoint } from "../../../../src/skills/skill-entry-point.js";
 import { isValidRepoUrl, isValidSkillName } from "../../../../src/skills/skill-installer.js";
@@ -56,8 +57,7 @@ for (const registry of I.registries) {
 }
 
 const bin = realpathSync(mkdtempSync(join(tmpdir(), "sb-bin-")));
-writeFileSync(join(bin, "which"), "#!/bin/sh\ncase \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n");
-chmodSync(join(bin, "which"), 0o755);
+standIn(bin, "which", "case \"$1\" in sb-yes) exit 0;; *) exit 1;; esac\n");
 const oldPath = process.env.PATH;
 process.env.PATH = `${bin}${delimiter}${oldPath}`;
 process.env.SBT_SET = "1";

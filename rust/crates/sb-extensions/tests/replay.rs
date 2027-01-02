@@ -31,7 +31,9 @@ use sb_extensions::skills::{
 };
 use sb_js::JsString;
 use sb_js::json::{self, Object, Value};
-use sb_replay::{Case, Outcome, load_here, number, recorded_here, replay, to_number};
+use sb_replay::{
+    Case, Outcome, load_here, number, recorded_here, replay, slashed_outcome, to_number,
+};
 use sb_rt::Task;
 
 fn optional<'a>(input: &'a Value, key: &str) -> Option<&'a Value> {
@@ -686,7 +688,7 @@ impl Run {
                 let mut found = Vec::new();
                 while let Some(file) = files.next(&mut walk).await? {
                     // `path.relative` separates with `\` on Windows; the recording is Linux's.
-                    found.push(if cfg!(windows) && !NATIVE.get() {
+                    found.push(if cfg!(windows) {
                         assert!(!file.rel_path.contains('/'), "{}", file.rel_path);
                         file.rel_path.replace('\\', "/")
                     } else {
@@ -852,11 +854,6 @@ fn needs_a_shell_stand_in(case: &Case) -> bool {
     }
 }
 
-thread_local! {
-    /// The case being played was recorded on this system: its answers are not adjusted.
-    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 #[test]
 fn every_recorded_case_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -892,18 +889,25 @@ fn every_recorded_case_plays_the_same() {
             .into_iter()
             .filter(|c| !(cfg!(windows) && needs_a_shell_stand_in(c)))
             .collect();
-        let here = recorded_here(fixture).unwrap();
         if cfg!(windows) {
+            let here = recorded_here(fixture).unwrap();
             cases
                 .iter_mut()
                 .filter(|case| !here.contains(&case.name))
                 .for_each(as_ntfs_lists);
+            for case in &mut cases {
+                case.expect = slashed_outcome(&case.expect);
+            }
         }
         let run = |case: &Case| {
-            NATIVE.set(here.contains(&case.name));
-            match case.op.as_str() {
+            let got = match case.op.as_str() {
                 "scenario" => scenario(case),
                 _ => pure(case),
+            };
+            if cfg!(windows) {
+                slashed_outcome(&got)
+            } else {
+                got
             }
         };
         let report = replay(&cases, run);

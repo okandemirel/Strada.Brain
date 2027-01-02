@@ -1049,20 +1049,12 @@ fn closed_store_case(db: &Db, op: &str) -> Result<Value, DbError> {
     })
 }
 
-thread_local! {
-    /// The case being played was recorded on this system: its separators are compared as they are.
-    static NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 fn masked(value: &Value, folder: &str) -> Value {
     let text = json::stringify(value).expect("JSON");
     if !cfg!(windows) {
         return json::parse(&text.replace(folder, "$D")).expect("JSON");
     }
     // As JSON writes it, each `\` twice; the recording's separator is `/`.
-    if NATIVE.get() {
-        return json::parse(&text.replace(&folder.replace('\\', "\\\\"), "$D")).expect("JSON");
-    }
     let text = text.replace("\\\\", "/");
     json::parse(&text.replace(&folder.replace('\\', "/"), "$D")).expect("JSON")
 }
@@ -1472,13 +1464,9 @@ fn replay(path: &Path) {
         root: TempDir::new().expect("a temporary folder"),
         folders: 0,
     };
-    let here = sb_replay::recorded_here(path).expect("this system's recording");
-    let mut run = |case: &Case| {
-        NATIVE.set(here.contains(&case.name));
-        match world.run(case) {
-            Ok(value) => Outcome::Ok(value),
-            Err(thrown) => thrown,
-        }
+    let mut run = |case: &Case| match world.run(case) {
+        Ok(value) => Outcome::Ok(value),
+        Err(thrown) => thrown,
     };
     if !cfg!(windows) {
         sb_replay::assert_replay(path, run);
@@ -1487,6 +1475,15 @@ fn replay(path: &Path) {
     // Left out on Windows: the worlds that overwrite or delete the database while it is open,
     // which Windows allows neither. Listed in sb-proc/RECORD-W10-WIN1.md.
     let mut cases = sb_replay::load_here(path).expect("the fixture");
+    // The recording's folder and separators, read as the actual side is.
+    for case in &mut cases {
+        case.expect = match &case.expect {
+            Outcome::Ok(value) => Outcome::Ok(masked(value, "\u{1}")),
+            Outcome::Err { name, message } => {
+                Outcome::error(name.clone(), message.replace('\\', "/"))
+            }
+        };
+    }
     cases.retain(|case| {
         !matches!(
             case.input.get("world").map(text).as_deref(),

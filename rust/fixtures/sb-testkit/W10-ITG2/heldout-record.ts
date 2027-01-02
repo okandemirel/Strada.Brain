@@ -1,5 +1,6 @@
 // Records the held-out golden runs (heldout-scripts.json) as record.ts records the original's own.
 import { spawnSync } from "node:child_process";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
@@ -10,8 +11,7 @@ mkdirSync(dumps);
 const fakes = join(home, "fakes");
 mkdirSync(fakes);
 for (const name of ["claude", "codex", "gh", "npm", "dotnet"]) {
-  writeFileSync(join(fakes, name), "#!/bin/sh\nexit 1\n");
-  chmodSync(join(fakes, name), 0o755);
+  standIn(fakes, name, "exit 1\n");
 }
 
 const repository = process.cwd();

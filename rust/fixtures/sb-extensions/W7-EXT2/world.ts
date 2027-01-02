@@ -7,6 +7,7 @@ import os from "node:os";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { maskDir } from "../../../crates/sb-replay/node/recorder.mjs";
+import { standIn } from "../../../crates/sb-replay/node/standin.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -172,8 +173,7 @@ export const run: Record<string, (input: any) => Promise<unknown>> = {
     const bin = join(t, "bin");
     mkdirSync(bin);
     if (c.gh !== null) {
-      writeFileSync(join(bin, "gh"), GH);
-      chmodSync(join(bin, "gh"), 0o755);
+      standIn(bin, "gh", GH.slice("#!/bin/sh\n".length));
       writeFileSync(join(bin, "stdout"), c.gh.stdout);
       writeFileSync(join(bin, "stderr"), c.gh.stderr);
       writeFileSync(join(bin, "exit"), String(c.gh.exit));
@@ -190,8 +190,7 @@ export const run: Record<string, (input: any) => Promise<unknown>> = {
     const bin = join(t, "bin");
     mkdirSync(bin);
     if (c.df !== null) {
-      writeFileSync(join(bin, "df"), DF);
-      chmodSync(join(bin, "df"), 0o755);
+      standIn(bin, "df", DF.slice("#!/bin/sh\n".length));
       writeFileSync(join(bin, "stdout"), c.df.stdout);
       writeFileSync(join(bin, "exit"), String(c.df.exit));
     }
