@@ -141,6 +141,10 @@ fn make_orchestrator(tools: Vec<Rc<dyn ITool>>) -> Rc<Orchestrator> {
     );
     options.read_only = false;
     options.require_confirmation = false;
+    // The failing probe's record does not go into the home of whoever runs the test.
+    options.env = Some(Rc::new(sb_log::runtime_paths::Env::from(
+        sb_replay::tool_failure_env(),
+    )));
     Orchestrator::new(options).unwrap()
 }
 
