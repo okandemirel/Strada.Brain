@@ -285,8 +285,13 @@ fn play(steps: &Value, expected: &[Value]) -> Value {
                     .map(|(k, v)| (k.as_str(), v.as_str()))
                     .collect();
                 let dir = part(3);
-                // The gate runner starts other programs on its own streams, and itself.
-                let said = if args[0] == "gates" {
+                // The gate runner starts other programs on its own streams, and itself. A test
+                // batch whose child died of its own error says so on those streams too.
+                let traced = matches!(
+                    expected.get(seen.len()).map(|e| get(e, "stderr")),
+                    Some(Value::Object(_))
+                ) && args[0] == "test-batches";
+                let said = if args[0] == "gates" || traced {
                     world.binary_with(&args, &extra)
                 } else {
                     world.run_in(&dir, &args, &extra)
