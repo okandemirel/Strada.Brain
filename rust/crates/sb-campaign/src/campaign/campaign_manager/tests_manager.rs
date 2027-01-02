@@ -919,7 +919,7 @@ fn masked(value: &Value, base: f64, root: &str) -> Value {
         Value::Number(n) if near(*n) => {
             format!("@{}", sb_js::number::number_to_string(n - base)).into()
         }
-        Value::String(s) => mask_text(&s.to_string_lossy().replace(root, "<root>"), base).into(),
+        Value::String(s) => mask_text(&super::tests_support::unrooted(s, root), base).into(),
         Value::Array(all) => Value::Array(all.iter().map(|v| masked(v, base, root)).collect()),
         Value::Object(all) => Value::Object(
             all.iter()

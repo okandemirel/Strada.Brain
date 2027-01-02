@@ -357,3 +357,11 @@ pub(super) fn replace_paths(value: &Value, from: &str, to: &str) -> Value {
         other => other.clone(),
     }
 }
+
+/// A recorded text without the scratch folder, as the recorders mask it: as JSON text holds the
+/// folder, then as it is.
+pub(super) fn unrooted(text: &JsString, root: &str) -> String {
+    let text = text.to_string_lossy();
+    let text = text.replace(&root.replace('\\', r"\\"), "<root>");
+    text.replace(root, "<root>")
+}
