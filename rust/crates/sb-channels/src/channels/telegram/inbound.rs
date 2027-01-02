@@ -439,7 +439,7 @@ impl TelegramChannel {
         let thumbs_up = matches!(feedback, ReactionType::ThumbsUp);
         let target = ReactionTarget {
             chat_id,
-            message_ref,
+            message_ref: message_ref.map(Into::into),
         };
         if !port.react(feedback, target, Some(&user_id), ReactionSource::Button) {
             return self

@@ -575,14 +575,9 @@ impl IChannelRichMessaging for HubChannel {
             ),
             (None, None) => format!(" (not deliverable on {name})"),
         };
-        let line = JsString::from(
-            format!(
-                "📎 {}: {}{place}",
-                attachment.r#type.as_str(),
-                attachment.name
-            )
-            .as_str(),
-        );
+        let mut line = JsString::from(format!("📎 {}: ", attachment.r#type.as_str()).as_str());
+        line.push(&attachment.name);
+        line.push_str(&place);
         awaited(owner.send_markdown(chat_id, &line, None)).await
     }
 }

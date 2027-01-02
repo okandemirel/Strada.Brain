@@ -769,7 +769,7 @@ async fn run_image_task(interrupted: bool) {
     );
     message.attachments = Some(vec![Attachment {
         r#type: AttachmentType::Image,
-        name: "timetable.png".to_owned(),
+        name: "timetable.png".to_owned().into(),
         url: None,
         data: Some(b"not-really-a-png".to_vec()),
         mime_type: Some("image/png".to_owned()),

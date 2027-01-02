@@ -91,7 +91,7 @@ impl WebChannel {
         let ownership = start(self.clone().check_task_ownership(
             task_id.clone(),
             chat_id.clone(),
-            "verify".to_owned(),
+            "verify".into(),
         ))
         .await;
         if !ownership.allowed {
@@ -99,7 +99,7 @@ impl WebChannel {
                 &task_id,
                 &chat_id,
                 ownership.owner.as_deref(),
-                "verify:check_criterion",
+                &"verify:check_criterion".into(),
             );
             refuse(format!("Refused: {reason}"));
             return Ok(());
@@ -176,7 +176,7 @@ impl WebChannel {
         let ownership = start(self.clone().check_task_ownership(
             task_id.clone(),
             chat_id.clone(),
-            "verify".to_owned(),
+            "verify".into(),
         ))
         .await;
         if !ownership.allowed {
@@ -184,7 +184,7 @@ impl WebChannel {
                 &task_id,
                 &chat_id,
                 ownership.owner.as_deref(),
-                "verify:gate_decision",
+                &"verify:gate_decision".into(),
             );
             self.send_to_client(
                 &chat_id,

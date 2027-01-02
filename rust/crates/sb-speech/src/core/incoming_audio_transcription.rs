@@ -91,7 +91,7 @@ fn mime_of(attachment: &Attachment) -> String {
 
 fn named_meta(attachment: &Attachment, key: &str, value: impl Into<JsString>) -> Meta {
     let mut meta = Meta::new();
-    meta.insert("name", attachment.name.as_str());
+    meta.insert("name", attachment.name.clone());
     meta.insert(key, value.into());
     meta
 }

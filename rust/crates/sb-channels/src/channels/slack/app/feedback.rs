@@ -120,7 +120,7 @@ impl SlackChannel {
         // Attributed through the reacted-to message, not the channel.
         let target = ReactionTarget {
             chat_id: to_text(channel),
-            message_ref: Some(to_text(ts)),
+            message_ref: Some(to_text(ts).into()),
         };
         port.react(feedback, target, user.as_deref(), ReactionSource::Reaction);
         Ok(())

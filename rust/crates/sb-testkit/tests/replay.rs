@@ -626,7 +626,7 @@ async fn provider_script(input: Value) -> Value {
 fn attachment_of(value: &Value) -> Attachment {
     Attachment {
         r#type: AttachmentType::parse(&s(value, "type")).unwrap(),
-        name: s(value, "name"),
+        name: s(value, "name").into(),
         url: None,
         data: None,
         mime_type: None,
@@ -637,7 +637,7 @@ fn attachment_of(value: &Value) -> Attachment {
 fn attachment_value(a: &Attachment) -> Value {
     present(vec![
         ("type", Some(a.r#type.as_str().into())),
-        ("name", Some(a.name.as_str().into())),
+        ("name", Some(a.name.clone().into())),
         ("size", a.size.map(Value::from)),
     ])
 }

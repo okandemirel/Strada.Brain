@@ -615,7 +615,7 @@ fn passed_on(i: &AgentRunSetupInput) -> Value {
         list(all.iter().map(|a| {
             obj([
                 ("type", s(a.r#type.as_str())),
-                ("name", s(&a.name)),
+                ("name", Value::from(a.name.clone())),
                 ("url", undef(a.url.as_deref())),
                 ("mimeType", undef(a.mime_type.as_deref())),
                 ("size", a.size.map_or(Value::Undefined, num)),
@@ -1608,7 +1608,7 @@ fn request_of(w: &Rc<World>) -> AgentRunRequest {
         attachments: array(r, "attachments").map(|all| {
             let all = all.iter().map(|a| Attachment {
                 r#type: AttachmentType::parse(&lossy(a, "type").unwrap()).unwrap(),
-                name: lossy(a, "name").unwrap(),
+                name: lossy(a, "name").unwrap().into(),
                 url: lossy(a, "url"),
                 data: None,
                 mime_type: lossy(a, "mimeType"),

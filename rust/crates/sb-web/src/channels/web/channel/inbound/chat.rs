@@ -33,9 +33,8 @@ fn has_no_attachments(raw: Option<&Value>) -> bool {
     }
 }
 
-/// `String.prototype.replace(/[/\\:*?"<>|]/g, "_").slice(0, 255)`. A surrogate that the cut
-/// leaves alone becomes U+FFFD: an attachment's name is UTF-8.
-fn safe_name(name: &JsString) -> String {
+/// `String.prototype.replace(/[/\\:*?"<>|]/g, "_").slice(0, 255)`.
+fn safe_name(name: &JsString) -> JsString {
     let units = name
         .units()
         .iter()
@@ -45,7 +44,7 @@ fn safe_name(name: &JsString) -> String {
         })
         .take(255)
         .collect();
-    JsString::from_units(units).to_string_lossy()
+    JsString::from_units(units)
 }
 
 impl WebChannel {
@@ -119,7 +118,7 @@ impl WebChannel {
                 r#type: attachment_type,
                 name: name
                     .as_str()
-                    .map_or_else(|| "unnamed".to_owned(), safe_name),
+                    .map_or_else(|| JsString::from("unnamed"), safe_name),
                 url: None,
                 data: Some(data),
                 mime_type: Some(mime_type),

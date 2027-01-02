@@ -269,12 +269,12 @@ impl ResponseFeedbackPort for Port {
         user: Option<&str>,
         _: ReactionSource,
     ) -> bool {
-        let reference = target.message_ref.as_deref();
+        let reference = target.message_ref.map(|r| r.to_string_lossy());
         log(format!(
             "react {} {} {} {}",
             kind.as_str(),
             quoted(&target.chat_id),
-            reference.map_or("undefined".to_owned(), quoted),
+            reference.map_or("undefined".to_owned(), |r| quoted(&r)),
             user.unwrap_or("undefined")
         ));
         true

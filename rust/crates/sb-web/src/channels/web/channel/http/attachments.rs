@@ -7,7 +7,7 @@ use sb_js::json::Value;
 use sb_js::number::to_fixed;
 use sb_js::path::extname;
 use sb_js::uri::{SearchParams, encode_uri_component};
-use sb_js::{JsString, to_lower_case};
+use sb_js::{JsString, js_concat, to_lower_case};
 use sb_security::channels::web::instance_access::{
     AccessDecision, InstanceResource, InstanceSurface,
 };
@@ -75,7 +75,7 @@ impl WebChannel {
         self.0
             .attachment_store
             .register(&AttachmentToStore {
-                name: attachment.name.clone(),
+                name: attachment.name.to_string_lossy(),
                 mime_type: attachment.mime_type.clone().filter(|m| !m.is_empty()),
                 path,
                 data: attachment.data.clone(),
@@ -142,13 +142,12 @@ impl WebChannel {
     ) -> Result<(), DbError> {
         let name = &attachment.name;
         let Some(token) = self.register_attachment(&attachment, chat_id)? else {
-            let text = format!(
-                "[Attachment: {name} — not deliverable: it names neither a local file nor bytes]"
-            );
-            self.send_to_client(
-                chat_id,
-                super::super::delivery::text_frame("text", text.into()),
-            );
+            let text = js_concat(&[
+                &"[Attachment: ".into(),
+                name,
+                &" — not deliverable: it names neither a local file nor bytes]".into(),
+            ]);
+            self.send_to_client(chat_id, super::super::delivery::text_frame("text", text));
             return Ok(());
         };
         let href = format!(
@@ -165,14 +164,20 @@ impl WebChannel {
         };
         // The fallback rendering of the structured fields.
         let text = if kind == "image" {
-            format!("![{name}]({href})\n[{name}]({href}){size}")
+            js_concat(&[
+                &"![".into(),
+                name,
+                &format!("]({href})\n[").into(),
+                name,
+                &format!("]({href}){size}").into(),
+            ])
         } else {
-            format!("📎 [{name}]({href}){size}")
+            js_concat(&[&"📎 [".into(), name, &format!("]({href}){size}").into()])
         };
         let mut frame = Object::new();
         frame.insert("type", "attachment");
         frame.insert("messageId", random_uuid());
-        frame.insert("name", name.as_str());
+        frame.insert("name", name.clone());
         frame.insert("href", href);
         frame.insert("kind", kind);
         if let Some(mime) = attachment.mime_type.as_deref().filter(|m| !m.is_empty()) {
@@ -217,7 +222,7 @@ impl WebChannel {
             InstanceSurface::AttachmentRead,
             &actor,
             resource.as_ref(),
-            Some(token),
+            Some(&token.into()),
             &facts,
         ))
     }

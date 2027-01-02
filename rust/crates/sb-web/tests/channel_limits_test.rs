@@ -311,7 +311,7 @@ async fn download(name: &str, mime_type: &str) -> (u16, String) {
     let data = b"\x89PNG\r\n\x1a\n".to_vec();
     let attachment = Attachment {
         r#type: AttachmentType::File,
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         url: None,
         size: Some(data.len() as f64),
         data: Some(data),

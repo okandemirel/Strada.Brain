@@ -7,7 +7,7 @@ use sb_contracts::tasks::command_handler::ChatCaller;
 use sb_contracts::tasks::types::ClassificationResult;
 use sb_goals::tasks::command_detector::{Detection, detect_command};
 use sb_js::json::Value;
-use sb_js::{JsString, trim};
+use sb_js::{JsString, is_js_space, js_join, trim_units};
 use sb_rt::start;
 use sb_security::channels::web::instance_access::{
     AccessDecision, AccessRequest, CommandAuthorization, InstanceActor, InstanceResource,
@@ -25,9 +25,45 @@ pub(super) struct Ownership {
     pub reason: Option<String>,
 }
 
+/// `reason`, which the model built from `what`'s lossy form, quoting it as it was written.
+fn as_written(reason: &str, what: Option<&JsString>) -> JsString {
+    let lone = what.filter(|what| what.to_utf8().is_none());
+    let Some((what, (before, after))) = lone.and_then(|what| {
+        let quoted = format!("\"{}\"", what.to_string_lossy());
+        Some((what, reason.split_once(&quoted)?))
+    }) else {
+        return reason.into();
+    };
+    js_join(&[before.into(), what.clone(), after.into()], "\"")
+}
+
+/// `/${command} ${args.join(" ")}`.trim(). The detector's `args` are lossy, so they are read
+/// from the text again; a keyword command's are a task id and stay.
+fn command_line(text: &JsString, command: &str, args: &[String]) -> JsString {
+    let words: Vec<JsString> = trim_units(text.units())
+        .split(|&unit| char::from_u32(u32::from(unit)).is_some_and(is_js_space))
+        .filter(|word| !word.is_empty())
+        .skip(1)
+        .map(|word| JsString::from_units(word.to_vec()))
+        .collect();
+    let same = words.len() == args.len()
+        && words
+            .iter()
+            .zip(args)
+            .all(|(word, arg)| word.to_string_lossy() == *arg);
+    let args = if same {
+        words
+    } else {
+        args.iter().map(|arg| arg.as_str().into()).collect()
+    };
+    let mut line = JsString::from(format!("/{command} ").as_str());
+    line.push(&js_join(&args, " "));
+    JsString::from_units(trim_units(line.units()).to_vec())
+}
+
 impl WebChannel {
-    fn send_refusal(&self, chat_id: &str, text: String) {
-        self.send_to_client(chat_id, text_frame("text", text.into()));
+    fn send_refusal(&self, chat_id: &str, text: JsString) {
+        self.send_to_client(chat_id, text_frame("text", text));
     }
 
     /// What this instance is: its owner, and whether more than one identity lives here.
@@ -103,15 +139,16 @@ impl WebChannel {
         surface: InstanceSurface,
         actor: &InstanceActor,
         resource: Option<&InstanceResource>,
-        what: Option<&str>,
+        what: Option<&JsString>,
         facts: &InstanceFacts,
     ) -> AccessDecision {
+        let lossy = what.map(JsString::to_string_lossy);
         let decision = decide_instance_access(&AccessRequest {
             surface,
             actor,
             resource,
             instance: facts,
-            what: what.filter(|what| !what.is_empty()),
+            what: lossy.as_deref().filter(|what| !what.is_empty()),
         });
         if !decision.allowed {
             let text = |value: &Option<String>| value.as_deref().map_or(Value::Null, Value::from);
@@ -122,7 +159,7 @@ impl WebChannel {
                     ("code", decision.code.as_str().into()),
                     ("profileId", text(&actor.profile_id).into()),
                     ("chatId", text(&actor.chat_id).into()),
-                    ("reason", decision.reason.clone().into()),
+                    ("reason", as_written(&decision.reason, what).into()),
                 ],
             );
         }
@@ -161,7 +198,11 @@ impl WebChannel {
 
     /// Whether a frame that acts may be acted on: the socket has completed `session_init` or
     /// `reconnect`. The caller is told when not.
-    pub(super) fn has_initialized_session(&self, chat_id: &str, frame_type: &str) -> bool {
+    pub(super) fn has_initialized_session(
+        &self,
+        chat_id: &str,
+        frame_type: impl Into<JsString>,
+    ) -> bool {
         let initialized = self
             .0
             .clients
@@ -171,9 +212,16 @@ impl WebChannel {
         if initialized {
             return true;
         }
-        let reason = format!(
-            "unidentified caller (chat {chat_id}) may not \"{frame_type}\": this socket has not \
-             completed session_init, so it presents no identity this instance issued"
+        let frame_type = frame_type.into();
+        let reason = js_join(
+            &[
+                format!("unidentified caller (chat {chat_id}) may not \"").into(),
+                frame_type.clone(),
+                "\": this socket has not completed session_init, so it presents no identity \
+                 this instance issued"
+                    .into(),
+            ],
+            "",
         );
         log_warn(
             "[WebChannel] instance access refused",
@@ -185,7 +233,7 @@ impl WebChannel {
                 ("reason", reason.clone().into()),
             ],
         );
-        self.send_refusal(chat_id, format!("Refused: {reason}"));
+        self.send_refusal(chat_id, js_join(&["Refused: ".into(), reason], ""));
         false
     }
 
@@ -200,8 +248,7 @@ impl WebChannel {
         if matches!(privilege, CommandAuthorization::Open) {
             return true;
         }
-        let what = format!("/{} {}", parsed.command.as_str(), parsed.args.join(" "));
-        let what = trim(&what).to_owned();
+        let what = command_line(&text, parsed.command.as_str(), &parsed.args);
         // The same requirement the control frames have.
         if !self.has_initialized_session(&chat_id, &what) {
             return false;
@@ -217,12 +264,8 @@ impl WebChannel {
                 if !safe {
                     return true;
                 }
-                start(self.check_monitor_task_ownership(
-                    task_id,
-                    chat_id,
-                    format!("command {what}"),
-                ))
-                .await
+                let context = js_join(&["command".into(), what], " ");
+                start(self.check_monitor_task_ownership(task_id, chat_id, context)).await
             }
             CommandAuthorization::OwnerOnly { surface } => {
                 self.allow_ws_action(surface, &chat_id, None, Some(&what))
@@ -236,7 +279,7 @@ impl WebChannel {
         surface: InstanceSurface,
         chat_id: &str,
         resource: Option<&InstanceResource>,
-        what: Option<&str>,
+        what: Option<&JsString>,
     ) -> bool {
         let facts = self.instance_facts();
         let actor = self.actor_for_chat(chat_id, &facts);
@@ -244,7 +287,8 @@ impl WebChannel {
         if decision.allowed {
             return true;
         }
-        self.send_refusal(chat_id, format!("Refused: {}", decision.reason));
+        let reason = as_written(&decision.reason, what);
+        self.send_refusal(chat_id, js_join(&["Refused: ".into(), reason], ""));
         false
     }
 
@@ -253,7 +297,7 @@ impl WebChannel {
         self,
         task_id: String,
         chat_id: String,
-        context: String,
+        context: JsString,
     ) -> Ownership {
         let resolver = self.0.task_owner_resolver.borrow().clone();
         let Some(resolver) = resolver else {
@@ -269,7 +313,7 @@ impl WebChannel {
                 log_warn(
                     "task ownership resolver threw — asking the model instead",
                     &[
-                        ("context", context.as_str().into()),
+                        ("context", context.clone().into()),
                         ("taskId", task_id.as_str().into()),
                         ("error", error.message.into()),
                     ],
@@ -300,7 +344,7 @@ impl WebChannel {
     }
 
     /// A task nobody can be shown to own is instance traffic.
-    fn decide_unowned_task(&self, task_id: &str, chat_id: &str, context: &str) -> Ownership {
+    fn decide_unowned_task(&self, task_id: &str, chat_id: &str, context: &JsString) -> Ownership {
         let facts = self.instance_facts();
         let actor = self.actor_for_chat(chat_id, &facts);
         let resource = InstanceResource {
@@ -311,7 +355,7 @@ impl WebChannel {
             InstanceSurface::TaskControl,
             &actor,
             Some(&resource),
-            Some(task_id),
+            Some(&task_id.into()),
             &facts,
         );
         if decision.allowed {
@@ -324,7 +368,7 @@ impl WebChannel {
         log_warn(
             "task ownership unknown — refused by the shared-instance model",
             &[
-                ("context", context.into()),
+                ("context", context.clone().into()),
                 ("taskId", task_id.into()),
                 ("chatId", chat_id.into()),
                 ("code", decision.code.as_str().into()),
@@ -341,7 +385,7 @@ impl WebChannel {
         self,
         task_id: String,
         chat_id: String,
-        context: String,
+        context: JsString,
     ) -> bool {
         let ownership = start(self.clone().check_task_ownership(
             task_id.clone(),
@@ -355,7 +399,7 @@ impl WebChannel {
         let reason = ownership.reason.unwrap_or_else(|| {
             self.task_refusal_reason(&task_id, &chat_id, ownership.owner.as_deref(), &context)
         });
-        self.send_refusal(&chat_id, format!("Refused: {reason}."));
+        self.send_refusal(&chat_id, format!("Refused: {reason}.").into());
         false
     }
 
@@ -365,7 +409,7 @@ impl WebChannel {
         task_id: &str,
         chat_id: &str,
         owner: Option<&str>,
-        context: &str,
+        context: &JsString,
     ) -> String {
         let facts = self.instance_facts();
         let actor = self.actor_for_chat(chat_id, &facts);
@@ -389,7 +433,7 @@ impl WebChannel {
             &[
                 ("surface", InstanceSurface::TaskControl.as_str().into()),
                 ("code", "deny:other-identity".into()),
-                ("context", context.into()),
+                ("context", context.clone().into()),
                 (
                     "profileId",
                     actor

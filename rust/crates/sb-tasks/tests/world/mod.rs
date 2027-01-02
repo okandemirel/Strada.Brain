@@ -120,7 +120,7 @@ pub fn summary(task: &Task) -> Value {
         put!("progress", strings(&lines));
     }
     if let Some(attachments) = &task.attachments {
-        let all: Vec<Value> = attachments.iter().map(|a| a.name.as_str().into()).collect();
+        let all: Vec<Value> = attachments.iter().map(|a| a.name.clone().into()).collect();
         put!("attachments", all);
     }
     if let Some(tree) = &task.goal_tree {
@@ -278,7 +278,7 @@ fn attachments(value: &Value) -> Option<Vec<Attachment>> {
             .into_iter()
             .map(|name| Attachment {
                 r#type: AttachmentType::File,
-                name,
+                name: name.into(),
                 url: None,
                 data: None,
                 mime_type: None,

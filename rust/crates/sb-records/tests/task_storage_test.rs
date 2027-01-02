@@ -439,7 +439,7 @@ fn migrates_legacy_task_tables_before_saving_new_metadata_fields() {
         user_content: Some(content),
         attachments: Some(vec![Attachment {
             r#type: AttachmentType::parse("image").unwrap(),
-            name: "diagram.png".to_owned(),
+            name: "diagram.png".to_owned().into(),
             url: None,
             data: Some(b"abc".to_vec()),
             mime_type: Some("image/png".to_owned()),

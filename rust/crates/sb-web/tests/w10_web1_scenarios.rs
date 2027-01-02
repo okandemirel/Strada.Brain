@@ -1044,7 +1044,10 @@ async fn call(
                     "image" => AttachmentType::Image,
                     _ => AttachmentType::File,
                 },
-                name: string(spec, "name").unwrap(),
+                name: match get(spec, "name") {
+                    Some(Value::String(name)) => name.clone(),
+                    other => panic!("attachment name: {other:?}"),
+                },
                 url: string(spec, "url"),
                 data: string(spec, "dataText").map(String::into_bytes),
                 mime_type: string(spec, "mimeType"),
@@ -1167,12 +1170,16 @@ fn the_scenarios_of_the_original_run_the_same_on_the_port() {
     // `SB_FIXTURE`: another recording of the same shape, such as the portal probe.
     let fixtures = match std::env::var("SB_FIXTURE") {
         Ok(fixture) => vec![fixture],
-        Err(_) => ["transcripts.json", "held-out.json"]
-            .map(|name| {
-                let root = env!("CARGO_MANIFEST_DIR");
-                format!("{root}/../../fixtures/sb-web/W10-WEB1/{name}")
-            })
-            .to_vec(),
+        Err(_) => [
+            "W10-WEB1/transcripts.json",
+            "W10-WEB1/held-out.json",
+            "W12-WEB1/channel.json",
+        ]
+        .map(|name| {
+            let root = env!("CARGO_MANIFEST_DIR");
+            format!("{root}/../../fixtures/sb-web/{name}")
+        })
+        .to_vec(),
     };
     let cases = fixtures
         .iter()

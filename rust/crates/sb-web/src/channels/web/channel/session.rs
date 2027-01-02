@@ -92,7 +92,7 @@ impl WebChannel {
             InstanceSurface::ChatFrames,
             &actor,
             Some(&resource),
-            Some(&format!("chat {chat_id}")),
+            Some(&format!("chat {chat_id}").into()),
             &facts,
         )
         .allowed

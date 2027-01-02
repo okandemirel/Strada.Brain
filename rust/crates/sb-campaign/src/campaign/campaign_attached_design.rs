@@ -43,13 +43,13 @@ fn is_extractable_document(attachment: &Attachment) -> Result<bool, JsError> {
     if !is_document(attachment) {
         return Ok(false);
     }
-    EXTRACTABLE_RE.test(&units(&attachment.name))
+    EXTRACTABLE_RE.test(attachment.name.units())
 }
 
 /// An attachment with bytes, and the text read from it when there is enough of it to be a
 /// design.
 struct Attached {
-    name: String,
+    name: JsString,
     gdd_text: Option<String>,
 }
 
@@ -102,14 +102,14 @@ fn word_starts(text: &[u16], word: &[u16]) -> Result<Vec<usize>, JsError> {
 }
 
 /// Whether the caption turns this attachment away, at any mention of it.
-fn turned_away_by_name(text: &[u16], name: &str) -> Result<bool, JsError> {
+fn turned_away_by_name(text: &[u16], name: &JsString) -> Result<bool, JsError> {
     let caption = lower(text);
-    let file = lower(&units(name));
+    let file = lower(name.units());
     let stem = EXTENSION_RE.sub(&file, "")?;
-    let words = if name_says_design(&units(name))? {
+    let words = if name_says_design(name.units())? {
         Vec::new()
     } else {
-        document_words(&units(name))?
+        document_words(name.units())?
     };
     let joined = JOINED_RE.test(&stem)?;
     let mut itself = vec![file];
@@ -153,7 +153,7 @@ struct Chosen<'a> {
     design: &'a Attached,
     text: &'a str,
     sure: bool,
-    others: Vec<String>,
+    others: Vec<JsString>,
 }
 
 /// The attachment that is the design, and the others that could be.
@@ -162,13 +162,13 @@ fn design_among_attached<'a>(
 ) -> Result<Option<Chosen<'a>>, JsError> {
     let mut holding = Vec::new();
     for &doc in docs {
-        if !is_never_the_design(&units(&doc.0.name))? {
+        if !is_never_the_design(&doc.0.name.units())? {
             holding.push(doc);
         }
     }
     let mut plain = Vec::new();
     for &doc in &holding {
-        if !is_support_document(&units(&doc.0.name))? {
+        if !is_support_document(&doc.0.name.units())? {
             plain.push(doc);
         }
     }
@@ -181,14 +181,14 @@ fn design_among_attached<'a>(
     };
     let mut gdds = Vec::new();
     for &doc in pool {
-        if speaks_of_the_gdd(&units(&doc.0.name))? {
+        if speaks_of_the_gdd(&doc.0.name.units())? {
             gdds.push(doc);
         }
     }
     let named = if gdds.is_empty() {
         let mut named = Vec::new();
         for &doc in pool {
-            if name_says_design(&units(&doc.0.name))? {
+            if name_says_design(&doc.0.name.units())? {
                 named.push(doc);
             }
         }
@@ -220,7 +220,7 @@ pub(crate) fn attached_design_intent(
             continue;
         }
         let extracted = if is_extractable_document(attachment)? {
-            extract_document_text(&attachment.name, data)?
+            extract_document_text(&attachment.name.to_string_lossy(), data)?
         } else {
             None
         };
@@ -241,10 +241,10 @@ pub(crate) fn attached_design_intent(
     };
     // A design that arrived and could not be read is not replaced by the document beside it.
     let mut unread = None;
-    if !name_says_design(&units(&chosen.design.name))? {
+    if !name_says_design(&chosen.design.name.units())? {
         for doc in &attached {
-            if doc.gdd_text.is_none() && name_says_design(&units(&doc.name))? {
-                unread = Some(doc.name.as_str());
+            if doc.gdd_text.is_none() && name_says_design(&doc.name.units())? {
+                unread = Some(&doc.name);
                 break;
             }
         }
@@ -254,7 +254,7 @@ pub(crate) fn attached_design_intent(
         only.attachments = msg
             .attachments
             .as_ref()
-            .map(|all| all.iter().filter(|a| a.name == unread).cloned().collect());
+            .map(|all| all.iter().filter(|a| a.name == *unread).cloned().collect());
         return Ok(Some(unread_document_in(&only)?));
     }
     Ok(Some(Some(match intent {
@@ -275,7 +275,7 @@ pub(crate) fn attached_design_intent(
 /// What the caption asks of the design it carried: a build, a confirmation, or (`None`)
 /// something else.
 fn caption_intent(
-    name: &str,
+    name: &JsString,
     gdd_text: &str,
     text: &[u16],
 ) -> Result<Option<CampaignIntent>, JsError> {
@@ -283,10 +283,10 @@ fn caption_intent(
     // Only a clear request builds at once.
     let request = whole_game_request_in(&mut Reading::default(), &document_text_of(&prose))?;
     let form = caption_form(&js(text.to_vec()), name)?;
-    let is_design = name_says_design(&units(name))? || speaks_of_the_gdd(&prose)?;
+    let is_design = name_says_design(name.units())? || speaks_of_the_gdd(&prose)?;
     let built = |confirm: bool| CampaignIntent::GddAttachment {
         gdd_text: JsString::from_units(units(gdd_text)),
-        source_name: name.to_owned(),
+        source_name: name.clone(),
         confirm,
         others: None,
     };
@@ -339,7 +339,7 @@ pub fn unread_document_in(msg: &IncomingMessage) -> Result<Option<CampaignIntent
                 reason: "it is not a format a design is read from (PDF, TXT, Markdown, Word, ODT or RTF)".to_owned(),
             }));
         }
-        let readable = extract_document_text(&attachment.name, data)?
+        let readable = extract_document_text(&attachment.name.to_string_lossy(), data)?
             .map_or(0, |e| trim_units(&units(&e)).len());
         return Ok(Some(CampaignIntent::GddUnreadable {
             source_name,

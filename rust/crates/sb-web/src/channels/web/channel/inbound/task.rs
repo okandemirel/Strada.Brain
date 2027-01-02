@@ -25,7 +25,7 @@ impl WebChannel {
             && !start(self.clone().check_monitor_task_ownership(
                 task_id.clone(),
                 chat_id.clone(),
-                "cancel_task".to_owned(),
+                "cancel_task".into(),
             ))
             .await
         {

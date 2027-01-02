@@ -76,11 +76,10 @@ impl WebChannel {
             Self::reject_task_id(EVENT, raw_task);
             return Ok(());
         }
-        if !start(self.clone().check_monitor_task_ownership(
-            task_id.clone(),
-            chat_id,
-            EVENT.to_owned(),
-        ))
+        if !start(
+            self.clone()
+                .check_monitor_task_ownership(task_id.clone(), chat_id, EVENT.into()),
+        )
         .await
         {
             return Ok(());
@@ -120,7 +119,7 @@ impl WebChannel {
         if !start(self.clone().check_monitor_task_ownership(
             task_id.clone(),
             chat_id,
-            event.clone(),
+            event.as_str().into(),
         ))
         .await
         {
@@ -144,7 +143,12 @@ impl WebChannel {
         if too_large(data) {
             return;
         }
-        if !self.allow_ws_action(InstanceSurface::InstanceControl, chat_id, None, Some(event)) {
+        if !self.allow_ws_action(
+            InstanceSurface::InstanceControl,
+            chat_id,
+            None,
+            Some(&event.into()),
+        ) {
             return;
         }
         self.emit(event, data.clone());
@@ -164,7 +168,7 @@ impl WebChannel {
         if !start(self.clone().check_monitor_task_ownership(
             task_id.clone(),
             chat_id,
-            event.clone(),
+            event.as_str().into(),
         ))
         .await
         {

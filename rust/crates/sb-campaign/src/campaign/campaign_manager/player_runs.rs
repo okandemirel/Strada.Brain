@@ -296,7 +296,7 @@ impl CampaignManager {
                 chat_id,
                 Attachment {
                     r#type: AttachmentType::Image,
-                    name: sb_js::path::basename(&path).to_owned(),
+                    name: sb_js::path::basename(&path).into(),
                     url: Some(path),
                     data: None,
                     mime_type: Some(mime_type.to_owned()),

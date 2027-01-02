@@ -356,7 +356,7 @@ impl WebChannel {
         let verified = self.verified_header_profile(req)?;
         let actor = self.actor_for(verified.as_deref(), None, &facts);
         let what = format!("{method} {path}");
-        let decision = self.decide(surface, &actor, None, Some(&what), &facts);
+        let decision = self.decide(surface, &actor, None, Some(&what.as_str().into()), &facts);
         Ok((!decision.allowed).then(|| {
             object([
                 ("error", "Forbidden".into()),

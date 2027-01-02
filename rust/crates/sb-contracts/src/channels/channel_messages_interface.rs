@@ -100,7 +100,7 @@ str_union!(AttachmentType {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Attachment {
     pub r#type: AttachmentType,
-    pub name: String,
+    pub name: JsString,
     pub url: Option<String>,
     pub data: Option<Vec<u8>>,
     pub mime_type: Option<String>,

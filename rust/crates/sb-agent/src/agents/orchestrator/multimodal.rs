@@ -3,7 +3,7 @@
 use sb_contracts::agents::providers::provider_core_interface::{MessageContent, UserContent};
 use sb_contracts::channels::channel_messages_interface::Attachment;
 use sb_contracts::types::index::ImageSource;
-use sb_js::JsString;
+use sb_js::{JsString, js_join};
 use sb_net::utils::media_processor::{is_vision_compatible, to_base64_image_source};
 
 /// The prompt when a user sends an image with no text.
@@ -17,27 +17,29 @@ pub(crate) fn is_vision_image(a: &Attachment) -> bool {
         && (a.data.is_some() || a.url.as_deref().is_some_and(|u| !u.is_empty()))
 }
 
-fn notes<'a>(attachments: impl Iterator<Item = &'a Attachment>) -> String {
-    attachments
+fn notes<'a>(attachments: impl Iterator<Item = &'a Attachment>) -> JsString {
+    let notes: Vec<JsString> = attachments
         .map(|a| {
-            format!(
-                "[Attached: {} ({})]",
-                a.name,
+            let mut note = JsString::from("[Attached: ");
+            note.push(&a.name);
+            note.push_str(&format!(
+                " ({})]",
                 a.mime_type.as_deref().unwrap_or("unknown")
-            )
+            ));
+            note
         })
-        .collect::<Vec<_>>()
-        .join("\n")
+        .collect();
+    js_join(&notes, "\n")
 }
 
 /// `text ? `${text}\n\n${notes}` : notes`.
-fn with_notes(text: &JsString, notes: &str) -> JsString {
+fn with_notes(text: &JsString, notes: &JsString) -> JsString {
     if text.is_empty() {
-        return JsString::from(notes);
+        return notes.clone();
     }
     let mut out = text.clone();
     out.push_str("\n\n");
-    out.push_str(notes);
+    out.push(notes);
     out
 }
 

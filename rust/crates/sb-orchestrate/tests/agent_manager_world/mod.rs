@@ -896,7 +896,7 @@ pub async fn scenario(input: Value, scratch: String) -> Value {
                     (0..count as usize)
                         .map(|i| Attachment {
                             r#type: AttachmentType::File,
-                            name: format!("f{i}"),
+                            name: format!("f{i}").into(),
                             url: None,
                             data: None,
                             mime_type: None,

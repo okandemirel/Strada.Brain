@@ -55,7 +55,7 @@ fn is_label(words: &[Vec<u16>]) -> bool {
 /// # Errors
 ///
 /// A pattern that runs out of V8's stack.
-pub fn caption_form(text: &JsString, file_name: &str) -> Result<CaptionForm, JsError> {
+pub fn caption_form(text: &JsString, file_name: &JsString) -> Result<CaptionForm, JsError> {
     let mut caption = trim_units(&lower_plain_i(text.units())?).to_vec();
     if FILE_ATTACHMENT_PLACEHOLDERS
         .iter()
@@ -63,7 +63,7 @@ pub fn caption_form(text: &JsString, file_name: &str) -> Result<CaptionForm, JsE
     {
         return Ok(CaptionForm::Empty);
     }
-    let file = lower_plain_i(&units(file_name))?;
+    let file = lower_plain_i(file_name.units())?;
     let stem = EXTENSION_RE.sub(&file, "")?;
     caption = split_join_space(&caption, &file);
     if includes(&stem, "_") || includes(&stem, "-") {

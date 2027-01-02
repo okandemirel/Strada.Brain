@@ -155,7 +155,7 @@ impl TelegramChannel {
                 MediaKind::Video => AttachmentType::Video,
                 MediaKind::Audio => AttachmentType::Audio,
             },
-            name: name.clone(),
+            name: name.as_str().into(),
             url: None,
             data: Some(downloaded.data),
             mime_type: Some(mime_type),

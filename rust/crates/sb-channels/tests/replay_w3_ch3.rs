@@ -276,7 +276,7 @@ impl ResponseFeedbackPort for Feedback {
         let mut shown = sb_js::json::Object::new();
         shown.insert("chatId", target.chat_id.as_str());
         if let Some(reference) = &target.message_ref {
-            shown.insert("messageRef", reference.as_str());
+            shown.insert("messageRef", reference.clone());
         }
         log(format!(
             "react {} {} {} {}",
@@ -309,7 +309,7 @@ fn handler(channel: SlackChannel, gates: Gates, clock: Clock) -> MessageHandler 
             array(files.iter().map(|f| {
                 array([
                     text(f.r#type.as_str()),
-                    text(&f.name),
+                    text(&f.name.to_string_lossy()),
                     f.url.as_deref().map_or(Value::Null, text),
                     f.mime_type.as_deref().map_or(Value::Null, text),
                     f.size.map_or(Value::Null, sb_replay::number),

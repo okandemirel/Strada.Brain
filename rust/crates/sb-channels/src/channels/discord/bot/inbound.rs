@@ -129,7 +129,7 @@ impl DiscordChannel {
 
             attachments.push(Attachment {
                 r#type: AttachmentType::parse(&kind).unwrap_or(AttachmentType::Document),
-                name,
+                name: name.into(),
                 url: Some(attachment.url.clone()),
                 mime_type: attachment.content_type.clone(),
                 size: Some(attachment.size),
@@ -254,7 +254,7 @@ impl DiscordChannel {
             kind,
             ReactionTarget {
                 chat_id: reaction.channel_id(),
-                message_ref: Some(reaction.message_id()),
+                message_ref: Some(reaction.message_id().into()),
             },
             Some(&user_id),
             ReactionSource::Reaction,

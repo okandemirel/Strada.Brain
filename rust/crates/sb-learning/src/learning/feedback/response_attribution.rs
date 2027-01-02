@@ -311,11 +311,12 @@ impl ResponseFeedbackPort for Port {
         user_id: Option<&str>,
         source: ReactionSource,
     ) -> bool {
-        let Some(attribution) = self.ledger.resolve(
-            &self.channel,
-            &target.chat_id,
-            target.message_ref.as_deref(),
-        ) else {
+        // SQLite text is UTF-8: a lone surrogate is bound as U+FFFD.
+        let message_ref = target.message_ref.as_ref().map(JsString::to_string_lossy);
+        let Some(attribution) =
+            self.ledger
+                .resolve(&self.channel, &target.chat_id, message_ref.as_deref())
+        else {
             return false;
         };
         if attribution.instinct_ids.is_empty() && attribution.warned_rules.is_empty() {

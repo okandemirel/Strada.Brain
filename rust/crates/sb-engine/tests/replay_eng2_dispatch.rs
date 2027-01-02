@@ -678,7 +678,7 @@ async fn drive(spec: Value, project: String) -> Value {
     let attachments = spec.get("attachments").map(|_| {
         vec![Attachment {
             r#type: sb_contracts::channels::channel_messages_interface::AttachmentType::File,
-            name: "a.txt".to_owned(),
+            name: "a.txt".to_owned().into(),
             url: None,
             data: None,
             mime_type: None,

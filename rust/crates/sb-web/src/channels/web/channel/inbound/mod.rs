@@ -12,7 +12,7 @@ mod verify;
 
 use sb_contracts::channels::channel_messages_interface::{ChannelType, IncomingMessage};
 use sb_js::json::{self, Value};
-use sb_js::{DepthGuard, ErrorKind, JsString, template_string, trim_units};
+use sb_js::{DepthGuard, ErrorKind, JsError, JsString, js_join, template_string, trim_units};
 use sb_rt::{date_now, start};
 
 use super::super::ws_protocol::WS_CLOSE_POLICY_VIOLATION;
@@ -49,11 +49,21 @@ type Handled = Result<(), String>;
 
 /// `String(value)`.
 fn to_text(value: &Value) -> Result<JsString, String> {
+    units_of(value, &mut DepthGuard::new(1000)).map_err(|error| error.message)
+}
+
+/// `template_string` keeping the units: an array joins its strings as they are.
+fn units_of(value: &Value, depth: &mut DepthGuard) -> Result<JsString, JsError> {
     match value {
         Value::String(text) => Ok(text.clone()),
-        other => template_string(other, &mut DepthGuard::new(1000))
-            .map(JsString::from)
-            .map_err(|error| error.message),
+        Value::Array(items) => depth.enter(|depth| {
+            let parts = items.iter().map(|item| match item {
+                Value::Undefined | Value::Null => Ok(JsString::new()),
+                other => units_of(other, depth),
+            });
+            Ok(js_join(&parts.collect::<Result<Vec<_>, _>>()?, ","))
+        })?,
+        other => template_string(other, depth).map(JsString::from),
     }
 }
 
@@ -216,7 +226,7 @@ impl WebChannel {
         if let Some(required) = SESSION_REQUIRED_WS_TYPES
             .iter()
             .find(|required| kind_text == **required)
-            && !self.has_initialized_session(&chat_id, required)
+            && !self.has_initialized_session(&chat_id, *required)
         {
             return Ok(());
         }

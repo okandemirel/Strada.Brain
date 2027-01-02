@@ -97,7 +97,7 @@ fn attachments(value: &Value) -> Option<Vec<Attachment>> {
             .iter()
             .map(|a| Attachment {
                 r#type: AttachmentType::parse(&text(a, "type").to_string()).unwrap(),
-                name: text(a, "name").to_string(),
+                name: text(a, "name").to_string().into(),
                 url: said(a, "url"),
                 data: said(a, "data").map(String::into_bytes),
                 mime_type: said(a, "mimeType"),
@@ -112,7 +112,7 @@ pub fn attachments_value(attachments: &[Attachment]) -> Value {
     let one = |a: &Attachment| {
         let mut out = Object::new();
         out.insert("type", a.r#type.as_str());
-        out.insert("name", a.name.as_str());
+        out.insert("name", a.name.clone());
         if let Some(url) = &a.url {
             out.insert("url", url.as_str());
         }

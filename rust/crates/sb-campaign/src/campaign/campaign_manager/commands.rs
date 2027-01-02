@@ -291,7 +291,7 @@ impl CampaignManager {
                 if confirm {
                     let trimmed = trim_units(msg.text.units());
                     let request = if trimmed.is_empty() {
-                        JsString::from(source_name.as_str())
+                        source_name.clone()
                     } else {
                         js(trimmed.to_vec())
                     };
@@ -300,16 +300,11 @@ impl CampaignManager {
                     let kept = held
                         .with(|c| c.gdd_path.clone())
                         .map_or_else(String::new, |p| format!(", kept as `{p}`"));
-                    let others: Vec<JsString> = others
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(JsString::from)
-                        .collect();
+                    let others = others.unwrap_or_default();
                     let line = joined(&[
-                        format!(
-                            "GDD received ({source_name}){kept} — but the message did not plainly ask to build it, so I am asking first."
-                        )
-                        .into(),
+                        "GDD received (".into(),
+                        source_name,
+                        format!("){kept} — but the message did not plainly ask to build it, so I am asking first.").into(),
                         also_offered("attached", &others),
                         format!(" {CONFIRM_GATE_REPLY}").into(),
                     ]);
@@ -319,7 +314,11 @@ impl CampaignManager {
                 let campaign = self.start_from_gdd(&ctx, &gdd_text, gdd_path.as_deref())?;
                 self.tell(
                     &campaign,
-                    format!("GDD received ({source_name}) — planning the milestone ladder, then the build starts.").into(),
+                    joined(&[
+                        "GDD received (".into(),
+                        source_name,
+                        ") — planning the milestone ladder, then the build starts.".into(),
+                    ]),
                 )
                 .await;
             }
@@ -403,11 +402,15 @@ impl CampaignManager {
             } => {
                 self.tell_chat(
                     chat_id,
-                    format!(
-                        "I received `{source_name}`, but {reason}. I am not starting a build from it, \
+                    joined(&[
+                        "I received `".into(),
+                        source_name,
+                        format!(
+                            "`, but {reason}. I am not starting a build from it, \
 nor from another design in its place — paste the design into the message, or send it as a TXT file or a PDF with selectable text."
-                    )
-                    .into(),
+                        )
+                        .into(),
+                    ]),
                 )
                 .await;
             }

@@ -64,7 +64,7 @@ pub trait OtherParts {
     fn persist_supplied_gdd(
         &self,
         gdd_text: &JsString,
-        source_name: &str,
+        source_name: &JsString,
         held: Option<bool>,
     ) -> Result<Option<String>, Error>;
     fn record_campaign_history(&self, campaign: &CampaignCell) -> Result<(), Error>;
@@ -250,7 +250,7 @@ impl CampaignManager {
     pub(crate) fn call_persist_supplied_gdd(
         &self,
         gdd_text: &JsString,
-        source_name: &str,
+        source_name: &JsString,
         held: Option<bool>,
     ) -> Result<Option<String>, Error> {
         stand_in!(self, persist_supplied_gdd(gdd_text, source_name, held));

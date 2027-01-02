@@ -1120,7 +1120,7 @@ fn attributes_a_feedback_button_through_the_message_it_names_ignoring_client_ins
             let (kind, target, user, source) = &reactions[0];
             assert_eq!(*kind, ReactionType::ThumbsDown);
             assert_eq!(target.chat_id, chat_id);
-            assert_eq!(target.message_ref.as_deref(), Some("msg-7"));
+            assert_eq!(target.message_ref, Some("msg-7".into()));
             assert_eq!(user.as_deref(), Some(chat_id.as_str()));
             assert_eq!(*source, ReactionSource::Button);
         }

@@ -78,11 +78,23 @@ impl Mask {
 
     fn walk(&mut self, value: &Value, key: Option<&str>) -> Value {
         match value {
-            // Nothing that is masked stands beside a lone surrogate.
-            Value::String(s) if s.units() != s.to_string_lossy().encode_utf16().collect::<Vec<_>>() => {
-                value.clone()
+            // A lone surrogate stands in the private use area while the text is masked.
+            Value::String(s) => {
+                let held: String = char::decode_utf16(s.units().iter().copied())
+                    .map(|c| {
+                        c.unwrap_or_else(|lone| {
+                            let at = 0xE000 + u32::from(lone.unpaired_surrogate() - 0xD800);
+                            char::from_u32(at).unwrap()
+                        })
+                    })
+                    .collect();
+                let masked = self.text(&held);
+                let units = masked.encode_utf16().map(|unit| match unit {
+                    0xE000..=0xE7FF => unit - 0xE000 + 0xD800,
+                    other => other,
+                });
+                Value::from(sb_js::JsString::from_units(units.collect()))
             }
-            Value::String(s) => Value::from(self.text(&s.to_string_lossy()).as_str()),
             Value::Number(n)
                 if key == Some("dashboardPort")
                     && sb_js::number::number_to_string(*n) == self.dashboard_port =>

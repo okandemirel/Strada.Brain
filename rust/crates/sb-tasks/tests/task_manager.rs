@@ -700,7 +700,7 @@ fn a_replay_keeps_the_rich_input_fields_the_task_was_submitted_with_attachments_
         let (manager, executor) = stores.manager();
         let attachments = vec![Attachment {
             r#type: AttachmentType::Image,
-            name: "layout.png".to_owned(),
+            name: "layout.png".to_owned().into(),
             url: None,
             data: Some(b"png-bytes".to_vec()),
             mime_type: Some("image/png".to_owned()),

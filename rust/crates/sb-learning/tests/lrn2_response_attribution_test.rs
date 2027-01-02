@@ -285,7 +285,7 @@ mod the_feedback_port_resolves_a_reaction_through_the_reacted_to_message {
             r#type,
             ReactionTarget {
                 chat_id: chat.to_owned(),
-                message_ref: message.map(str::to_owned),
+                message_ref: message.map(Into::into),
             },
             Some("u1"),
             ReactionSource::Reaction,

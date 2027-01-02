@@ -31,7 +31,8 @@ impl WebChannel {
             return Ok(());
         }
         // One daemon, one selection: a guest's switch would change everyone's.
-        let what = format!("provider switch to {}", provider.to_string_lossy());
+        let mut what = JsString::from("provider switch to ");
+        what.push(&provider);
         if !self.allow_ws_action(InstanceSurface::InstanceControl, chat_id, None, Some(&what)) {
             return Ok(());
         }
@@ -75,7 +76,7 @@ impl WebChannel {
             return;
         }
         let state = if enabled { "on" } else { "off" };
-        let what = format!("autonomous {state}");
+        let what = JsString::from(format!("autonomous {state}").as_str());
         if !self.allow_ws_action(InstanceSurface::InstanceControl, chat_id, None, Some(&what)) {
             return;
         }

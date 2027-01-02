@@ -419,7 +419,7 @@ fn routes_a_chat_it_never_saw_to_the_member_that_claims_the_ids_shape_else_to_th
 fn image(url: Option<&str>) -> Attachment {
     Attachment {
         r#type: AttachmentType::Image,
-        name: "shot.png".to_owned(),
+        name: "shot.png".to_owned().into(),
         url: url.map(str::to_owned),
         data: None,
         mime_type: None,

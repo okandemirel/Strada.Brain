@@ -3,7 +3,6 @@
 use sb_contracts::learning::feedback::response_attribution::{
     ReactionSource, ReactionTarget, ReactionType,
 };
-use sb_js::JsString;
 use sb_js::json::Value;
 
 use super::super::confirmations::confirmation_ack;
@@ -79,7 +78,7 @@ impl WebChannel {
             reaction,
             ReactionTarget {
                 chat_id: chat_id.to_owned(),
-                message_ref: Some(JsString::to_string_lossy(&message_id)),
+                message_ref: Some(message_id),
             },
             Some(&user_id),
             ReactionSource::Button,

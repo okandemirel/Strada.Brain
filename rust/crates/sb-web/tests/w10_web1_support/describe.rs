@@ -53,7 +53,7 @@ pub fn target(value: &ReactionTarget) -> Value {
     let mut out = Object::new();
     out.insert("chatId", text(&value.chat_id));
     if let Some(message) = &value.message_ref {
-        out.insert("messageRef", text(message));
+        out.insert("messageRef", Value::from(message.clone()));
     }
     Value::Object(out)
 }
@@ -100,7 +100,7 @@ pub fn message(msg: &IncomingMessage, shown: JsString) -> Value {
                             AttachmentType::File => "file",
                         }),
                     );
-                    out.insert("name", text(&a.name));
+                    out.insert("name", Value::from(a.name.clone()));
                     if let Some(mime) = &a.mime_type {
                         out.insert("mimeType", text(mime));
                     }

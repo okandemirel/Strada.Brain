@@ -399,7 +399,7 @@ async fn attach(channel: &WebChannel, attachment: Attachment) -> Value {
 fn file(kind: AttachmentType, name: &str, url: &str, size: Option<f64>) -> Attachment {
     Attachment {
         r#type: kind,
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         url: Some(url.to_owned()),
         data: None,
         mime_type: None,
@@ -435,7 +435,7 @@ fn registers_bytes_under_a_token_tells_the_chat_with_a_markdown_image_and_serves
             &portal.channel,
             Attachment {
                 r#type: AttachmentType::Image,
-                name: "frame_00012.png".to_owned(),
+                name: "frame_00012.png".to_owned().into(),
                 url: None,
                 data: Some(png.clone()),
                 mime_type: Some("image/png".to_owned()),

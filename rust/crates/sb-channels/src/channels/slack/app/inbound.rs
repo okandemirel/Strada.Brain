@@ -340,7 +340,7 @@ impl SlackChannel {
                 "audio" => AttachmentType::Audio,
                 _ => AttachmentType::Document,
             },
-            name: named.to_string_lossy(),
+            name: named.clone(),
             url: member(file, "url_private")
                 .as_str()
                 .map(JsString::to_string_lossy),

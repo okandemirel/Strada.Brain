@@ -1,5 +1,7 @@
 //! The attribution declarations of `learning/feedback/response-attribution.ts`.
 
+use sb_js::JsString;
+
 use crate::str_union::str_union;
 
 str_union!(ReactionType {
@@ -34,7 +36,7 @@ pub struct RunResponse {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReactionTarget {
     pub chat_id: String,
-    pub message_ref: Option<String>,
+    pub message_ref: Option<JsString>,
 }
 
 pub trait ResponseFeedbackPort {

@@ -263,7 +263,7 @@ impl ResponseFeedbackPort for Feedback {
         let mut fields = Object::new();
         fields.insert("chatId", text(&target.chat_id));
         if let Some(message_ref) = &target.message_ref {
-            fields.insert("messageRef", text(message_ref));
+            fields.insert("messageRef", text(&message_ref.to_string_lossy()));
         }
         log(format!(
             "react {} {} {} {}",
@@ -629,7 +629,7 @@ impl ResponseFeedbackPort for KeptFeedback {
         self.reactions.borrow_mut().push((
             r#type.as_str(),
             target.chat_id,
-            target.message_ref,
+            target.message_ref.map(|r| r.to_string_lossy()),
             user_id.unwrap_or_default().to_owned(),
             source.as_str(),
         ));

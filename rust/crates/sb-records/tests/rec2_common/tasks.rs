@@ -53,7 +53,7 @@ fn attachment(value: &Value) -> Attachment {
     let o = fields(value);
     Attachment {
         r#type: AttachmentType::parse(&word(o, "type").unwrap()).unwrap(),
-        name: word(o, "name").unwrap(),
+        name: word(o, "name").unwrap().into(),
         url: word(o, "url"),
         data: o
             .get("data")
@@ -154,7 +154,7 @@ fn block_value(block: &MessageContent) -> Value {
 fn attachment_value(a: &Attachment) -> Value {
     object(vec![
         ("type", a.r#type.as_str().into()),
-        ("name", a.name.as_str().into()),
+        ("name", a.name.clone().into()),
         ("url", maybe(a.url.as_deref())),
         (
             "data",
