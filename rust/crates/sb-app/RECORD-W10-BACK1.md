@@ -252,3 +252,5 @@ at c7d198c4 merged.
 - The statement points of `written`, `project` and `cancel` were not run again after the check's repairs,
   but for four of `project` (10 kills, all the same).
 - Not killed at: the delegation note file of each engine (`survey-the-project-….md`), whose name holds a hash.
+
+- End: Sat Jan  2 02:30:33 UTC 2027 (base origin/feat/rust-next at c7d198c4)
