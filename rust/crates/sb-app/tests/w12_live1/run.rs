@@ -114,21 +114,47 @@ const BESIDE: &[&str] = &[
     "Registered plugin",
 ];
 
+/// The framework's sync runs beside the boot too. Where it ends after the prompt was first
+/// written, the line about the trimmed section is said once and not twice, so of these two
+/// only that they are said is compared.
+const SYNC: &[&str] = &[
+    "Framework Knowledge Layer synced",
+    "Framework knowledge section trimmed",
+];
+
 fn apart(sections: Sections) -> Sections {
+    // `mkdtemp`'s six letters, which FFmpeg's command line states.
+    let mut folder = sb_js::Regex::new(r"strada-stt-[A-Za-z0-9]{6}", "g").unwrap();
+    let mut masked = |line: &String| {
+        folder.set_last_index(0);
+        folder
+            .replace(line, "strada-stt-<made>")
+            .expect("a pattern that ends")
+    };
     let mut out = Vec::new();
     for (name, lines) in sections {
+        let lines: Vec<String> = lines.iter().map(&mut masked).collect();
         if name != "log" && name != "home/.strada/strada-brain.log" {
             out.push((name, lines));
             continue;
         }
+        let holds = |line: &String, parts: &[&str]| parts.iter().any(|p| line.contains(p));
         let (mut beside, kept): (Vec<String>, Vec<String>) = lines
             .into_iter()
-            .partition(|line| BESIDE.iter().any(|part| line.contains(part)));
+            .partition(|line| holds(line, BESIDE) || holds(line, SYNC));
+        // A line of the log file states its time inside, which is already masked.
         beside.sort();
+        let mut said = std::collections::HashSet::new();
+        beside.retain(|line| !holds(line, SYNC) || said.insert(without_time(line)));
         out.push((format!("{name}, beside the boot"), beside));
         out.push((name, kept));
     }
     out
+}
+
+/// A console line without the time it starts with.
+fn without_time(line: &str) -> String {
+    line.trim_start_matches("<log-time> ").to_owned()
 }
 
 /// What stays different where a vector store holds something: the graph file of hnswlib against

@@ -92,6 +92,14 @@ jobs:
             part "$o" > o.txt; part "${o%.original}.port" > p.txt
             diff -U6 o.txt p.txt | head -150 || true
           done
+      - name: What the daemons heard
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/report"
+          for f in run.voice-local.*; do
+            echo "=== $f"
+            grep -io '[^"]\{0,60\}\(spawner\|score\)[^"]\{0,40\}' "$f" | sort | uniq -c | head -30
+          done
       - uses: actions/cache/save@v4
         if: always()
         continue-on-error: true
