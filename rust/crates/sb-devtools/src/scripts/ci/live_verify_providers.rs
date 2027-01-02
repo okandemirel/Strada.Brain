@@ -902,7 +902,7 @@ fn run(
         let code = random_code()?;
         sb_rt::run(async move {
             let deps = ProviderDeps {
-                env,
+                env: env.into(),
                 ..ProviderDeps::default()
             };
             verify_provider(Verify {

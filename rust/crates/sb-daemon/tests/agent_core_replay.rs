@@ -246,7 +246,7 @@ impl SpawnSync for NoCodex {
 fn provider(wire: Rc<Wire>) -> Rc<dyn IAIProvider> {
     let deps = ProviderDeps {
         http: wire,
-        env: Env::default(),
+        env: Env::default().into(),
         spawn_sync: Rc::new(NoCodex),
     };
     Rc::new(

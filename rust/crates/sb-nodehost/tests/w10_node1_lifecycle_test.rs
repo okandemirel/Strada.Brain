@@ -178,7 +178,7 @@ fn the_environment_is_there_again_in_the_next_helper() {
     let temp = TempDir::new("node1-env");
     let entry = temp.write("skill/index.js", READING);
     sb_rt::run(async move {
-        let env = ProcessEnv::from_process();
+        let env = ProcessEnv::process();
         env.set("DEMO_KEY", "first");
         let host = EnvHost::system(env.clone());
         let importer = NodeToolModuleImporter::new(helper(), &temp.dir("bundled"), host);
