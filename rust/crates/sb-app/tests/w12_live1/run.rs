@@ -131,9 +131,28 @@ fn apart(sections: Sections) -> Sections {
             .replace(line, "strada-stt-<made>")
             .expect("a pattern that ends")
     };
+    // The address of a decoder, which FFmpeg's messages state.
+    let mut address = sb_js::Regex::new(r"(?<= @ )0x[0-9a-f]+", "g").unwrap();
+    // A row's id, numbered in the order the rows stand.
+    let mut row = sb_js::Regex::new(r"<uuid \d+>", "g").unwrap();
     let mut out = Vec::new();
     for (name, lines) in sections {
-        let lines: Vec<String> = lines.iter().map(&mut masked).collect();
+        let mut lines: Vec<String> = lines.iter().map(&mut masked).collect();
+        for line in &mut lines {
+            address.set_last_index(0);
+            *line = address
+                .replace(line, "<address>")
+                .expect("a pattern that ends");
+        }
+        // The rows of the retrievals are sorted by the measured time before it is masked, so
+        // their order is the clock's.
+        if name.ends_with("rows retrieval_metrics") {
+            for line in &mut lines {
+                row.set_last_index(0);
+                *line = row.replace(line, "<uuid>").expect("a pattern that ends");
+            }
+            lines.sort();
+        }
         if name != "log" && name != "home/.strada/strada-brain.log" {
             out.push((name, lines));
             continue;
