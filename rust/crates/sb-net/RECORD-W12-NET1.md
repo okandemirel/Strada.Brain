@@ -69,5 +69,20 @@ its head how it is run.
   with `cargo test -p sb-speech --test w12_net1_speech --no-run` and run the program it names
   with `setpriv --reuid=65534 --regid=65534 --clear-groups env TMPDIR=/tmp <program> --nocapture`
   (done for this unit: passes, and fails when the error's text is changed).
-- `xtask --test fix_guarded_rewrite_test` (3) and `src/tests/fix-guarded.test.ts` (3 of 20) fail
-  on this machine, whose git is older than 2.44.
+
+## Checks
+
+Base `feat/rust-next` at `ba438516`, merged. Linux, Node 26.15.0.
+
+- `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`: pass.
+- `python3 ci/shard.py 0 4`: 3532 tests pass at first; three programs of `sb-app` failed twice.
+  `w10_env1_reads` was this unit's (the start-up read of the roots had moved) and passes since.
+  `w10_back1` and `w10_cmp2_shadow` fail on this machine and fail the same way at `ba438516`
+  without this unit; also with another host name and with a bare environment. Cause not found.
+- `ci/shard.py 1 4`: 4622 pass; `file_size_ratchet_test` was this unit's and passes since;
+  `fix_guarded_rewrite_test` (3) fails, as it does with a git older than 2.44 (here 2.43).
+- `ci/shard.py 2 4`: 4545 pass; `sb-devtools` `original_cases_test` was this unit's and passes since.
+- `ci/shard.py 3 4`: 5405 pass, none fails.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 4 pass.
+- The recordings of this unit played again under load: the same, but for the recorder's process id
+  in `bolt-lines*.json`, which is masked since.
