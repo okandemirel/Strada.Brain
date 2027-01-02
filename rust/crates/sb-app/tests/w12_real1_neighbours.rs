@@ -11,15 +11,20 @@
 use std::path::Path;
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use sb_codeintel::intelligence::framework::framework_prompt_generator::FrameworkPromptGenerator;
 use sb_codeintel::intelligence::framework::framework_store::FrameworkKnowledgeStore;
 use sb_js::json::{Value, parse, stringify};
 use sb_sqlite::Db;
 
+/// Both tests start a daemon of this checkout, and one install runs one at a time.
+static ONE_INSTALL: Mutex<()> = Mutex::new(());
+
 #[test]
 #[ignore = "needs real checkouts: STRADA_NEIGHBOURS=<dir> (see the module's head)"]
 fn the_port_reads_the_real_neighbours_as_the_original_does() {
+    let _one = ONE_INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
     let neighbours = std::env::var("STRADA_NEIGHBOURS").expect("STRADA_NEIGHBOURS");
     let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
@@ -83,6 +88,7 @@ fn the_port_reads_the_real_neighbours_as_the_original_does() {
 #[test]
 #[ignore = "needs real checkouts: STRADA_NEIGHBOURS=<dir> (see the module's head)"]
 fn the_port_serves_the_real_strada_mcp_as_the_original_does() {
+    let _one = ONE_INSTALL.lock().unwrap_or_else(PoisonError::into_inner);
     let neighbours = std::env::var("STRADA_NEIGHBOURS").expect("STRADA_NEIGHBOURS");
     let repository = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
