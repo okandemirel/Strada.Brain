@@ -47,8 +47,11 @@ async function world(files: Record<string, string>, steps: unknown[][]): Promise
   for (const [path, content] of Object.entries(files)) {
     put(join(root, path), content);
   }
+  // On Windows a root inside a text that is JSON has its `\` doubled.
+  const spellings = [real, root].flatMap((r) => [r.replaceAll("\\", "\\\\"), r]);
+  const masked = (v: string) => spellings.reduce((text, r) => text.replaceAll(r, "$T"), v);
   const mask = (v: unknown): unknown =>
-    typeof v === "string" ? v.replaceAll(real, "$T").replaceAll(root, "$T").replace(/"extractedAt":1[5-9]\d{11}/g, '"extractedAt":"$NOW"')
+    typeof v === "string" ? masked(v).replace(/"extractedAt":1[5-9]\d{11}/g, '"extractedAt":"$NOW"')
       : typeof v === "number" ? (v > 1.5e12 ? "$NOW" : v)
         : Array.isArray(v) ? v.map(mask)
           : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [mask(k) as string, mask(x)]))

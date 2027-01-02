@@ -1,4 +1,4 @@
-//! Makes a `sh` fake git in a folder answer on Windows too.
+//! Makes a `sh` fake git in a folder answer on Windows too, and dates folders there.
 
 #![allow(clippy::unwrap_used)]
 
@@ -44,4 +44,18 @@ fn shim() -> &'static str {
         (folder, built)
     });
     built
+}
+
+/// Gives a file or a folder this modification time.
+pub fn set_time(path: &str, then: std::time::SystemTime) {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(not(windows))]
+    options.read(true);
+    // A folder is opened for writing only with the flag that names it as one.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        options.write(true).custom_flags(0x0200_0000);
+    }
+    options.open(path).unwrap().set_modified(then).unwrap();
 }

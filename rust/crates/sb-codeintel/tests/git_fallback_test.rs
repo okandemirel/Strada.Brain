@@ -125,7 +125,8 @@ fn a_failed_re_clone_keeps_the_stale_cache_and_serves_it() {
         pipeline.boot_sync().await.unwrap();
 
         assert_eq!(setup.marker(), "stale");
-        let core = setup.path("cache/core");
+        // As `path.join` spells it, which the store is keyed by.
+        let core = sb_js::path::join(&[&setup.path("cache"), "core"]);
         let stored = store
             .get_latest_snapshot("core", Some(&core))
             .unwrap()

@@ -16,6 +16,9 @@ use sb_codeintel::intelligence::strada_api_sync::{Console, git_fallback_clone};
 use sb_js::json::Value;
 use sb_replay::TempDir;
 
+#[allow(dead_code)]
+mod win_git;
+
 #[derive(Default)]
 struct Lines(RefCell<Vec<String>>);
 
@@ -105,21 +108,6 @@ fn fall_back(cache: &str, package: &str) -> (Option<String>, Vec<String>) {
     (found.take(), lines.0.take())
 }
 
-/// Moves a folder's own time two days back.
-fn age(dir: &str) {
-    let then = SystemTime::now() - Duration::from_secs(48 * 3600);
-    let mut options = std::fs::OpenOptions::new();
-    #[cfg(not(windows))]
-    options.read(true);
-    // A folder is opened for writing only with the flag that names it as one.
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt as _;
-        options.write(true).custom_flags(0x0200_0000);
-    }
-    options.open(dir).unwrap().set_modified(then).unwrap();
-}
-
 #[test]
 fn a_real_clone_is_reused_while_fresh_and_kept_when_the_refresh_fails() {
     let temp = TempDir::new().unwrap();
@@ -131,7 +119,7 @@ fn a_real_clone_is_reused_while_fresh_and_kept_when_the_refresh_fails() {
     assert_eq!(found.as_deref(), Some(core.as_str()));
     assert_eq!(lines, [format!("  Using cached clone: {core}")]);
 
-    age(&core);
+    win_git::set_time(&core, SystemTime::now() - Duration::from_secs(48 * 3600));
     let (found, lines) = fall_back(&cache, "core");
     assert_eq!(found.as_deref(), Some(core.as_str()));
     // What git says of the refusal is its own and differs between versions.

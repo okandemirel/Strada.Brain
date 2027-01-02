@@ -42,6 +42,7 @@ jobs:
           node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-windows" > "$RUNNER_TEMP/record1.log" 2>&1
           node rust/ci/record-windows.mjs "$RUNNER_TEMP/recorded-again" > "$RUNNER_TEMP/record2.log" 2>&1
           cat "$RUNNER_TEMP/recorded-windows/summary.txt"
+          awk '/^=== recording rust.fixtures.(sb-codeintel|sb-acceptance)/{f=1} f{print} /^=== end of recording/{f=0}' "$RUNNER_TEMP/record1.log"
           for unit in sb-codeintel/W3-CI1/fs sb-codeintel/W3-CI2/check_world sb-acceptance/W6-ACC4/check-a; do
             for file in "$RUNNER_TEMP"/recorded-windows/rust/fixtures/$unit.windows.json*; do
               again=${file/recorded-windows/recorded-again}
@@ -64,7 +65,7 @@ jobs:
         working-directory: rust
         run: |
           status=0
-          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E '^error|panicked|test result|Running|FAILED|^test .*\.\.\. (FAIL|ignored)|differ|expected|got ' "$RUNNER_TEMP/t.log" | cut -c1-600 | head -80; }
+          run() { cargo test --no-fail-fast "$@" > "$RUNNER_TEMP/t.log" 2>&1 || status=1; grep -E 'test result' "$RUNNER_TEMP/t.log"; grep -A12 -E 'panicked|^error' "$RUNNER_TEMP/t.log" | cut -c1-2500 | head -150; }
           run -p sb-launcher
           run -p sb-providers --test windows_live_checker
           run -p sb-extensions --test w7_ext2_replay

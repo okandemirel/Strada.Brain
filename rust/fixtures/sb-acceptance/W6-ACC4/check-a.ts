@@ -75,7 +75,8 @@ function build(world: World): string {
   }
   return root;
 }
-const masked = (root: string, value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(root).join("$T"));
+// The root as the JSON writes it: a `\` of Windows is escaped there.
+const masked = (root: string, value: unknown) => JSON.parse(JSON.stringify(value ?? null).split(JSON.stringify(root).slice(1, -1)).join("$T"));
 const HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 const PREFAB = "--- !u!1001 &1001\nPrefabInstance:\n  m_Modification:\n    m_Modifications: []\n  m_SourcePrefab: {fileID: 100100000, guid: 11111111111111111111111111111111, type: 3}\n";
 for (let i = 0; i < times(40); i++) {

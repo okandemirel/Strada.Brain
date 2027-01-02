@@ -31,20 +31,6 @@ if [ -f "$top/clone-fails" ]; then echo "network unreachable" >&2; exit 128; fi
 printf 'fresh clone' > "$dest/marker"
 "#;
 
-/// Gives a folder this modification time.
-fn set_folder_time(dir: &str, then: SystemTime) {
-    let mut options = std::fs::OpenOptions::new();
-    #[cfg(not(windows))]
-    options.read(true);
-    // A folder is opened for writing only with the flag that names it as one.
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt as _;
-        options.write(true).custom_flags(0x0200_0000);
-    }
-    options.open(dir).unwrap().set_modified(then).unwrap();
-}
-
 struct Silent;
 
 impl Console for Silent {
@@ -91,7 +77,8 @@ impl Cache {
     }
 
     fn existing_clone(&self, state: &str, age: Duration) -> String {
-        let dir = format!("{}/core", self.root());
+        // As `path.join` spells it, which the answer does.
+        let dir = sb_js::path::join(&[&self.root(), "core"]);
         write(&format!("{dir}/marker"), "older clone");
         if state != "not-a-repo" {
             std::fs::create_dir_all(format!("{dir}/.git")).unwrap();
@@ -99,7 +86,7 @@ impl Cache {
         if state == "no-head" {
             write(&format!("{dir}/.git/no-head"), "");
         }
-        set_folder_time(&dir, SystemTime::now() - age);
+        win_git::set_time(&dir, SystemTime::now() - age);
         dir
     }
 

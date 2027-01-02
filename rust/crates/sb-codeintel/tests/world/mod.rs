@@ -216,10 +216,7 @@ pub fn disk(root: &str, op: &str, a: &[Value]) -> bool {
         }
         "age" => {
             let then = SystemTime::now() - Duration::from_millis(to_number(&a[1]) as u64);
-            std::fs::File::open(format!("{root}/{}", text(&a[0])))
-                .unwrap()
-                .set_modified(then)
-                .unwrap();
+            win_git::set_time(&format!("{root}/{}", text(&a[0])), then);
         }
         _ => return false,
     }

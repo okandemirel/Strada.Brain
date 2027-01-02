@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, dead_code)]
 
 #[path = "../win_git/mod.rs"]
-mod win_git;
+pub mod win_git;
 
 use std::rc::Rc;
 

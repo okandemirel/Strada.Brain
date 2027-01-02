@@ -11,7 +11,7 @@ const sides = { original: [process.execPath, [join(repo, "scripts/ci/boot-smoke.
 let at = 22100;
 for (const [side, [program, args]] of Object.entries(sides)) {
   const seen = new Map();
-  for (let i = 0; i < 20; i += 1) {
+  for (let i = 0; i < 150; i += 1) {
     const root = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP, "w12-")));
     for (const dir of ["tmp", "home", "dist"]) mkdirSync(join(root, dir));
     writeFileSync(join(root, "package.json"), '{"name":"invented","version":"1.2.3","type":"module"}');
@@ -35,5 +35,5 @@ for (const [side, [program, args]] of Object.entries(sides)) {
     seen.set(key, (seen.get(key) ?? 0) + 1);
     if (i === 0) console.log(`--- ${side}, first run, stderr:\n${ran.stderr.slice(-2500)}`);
   }
-  for (const [key, count] of seen) console.log(`MEASURE ${side}: ${count} of 20 ${key}`);
+  for (const [key, count] of seen) console.log(`MEASURE ${side}: ${count} of 150 ${key}`);
 }

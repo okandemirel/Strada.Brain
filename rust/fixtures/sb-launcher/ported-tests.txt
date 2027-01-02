@@ -6,7 +6,7 @@ treats a missing served bundle as stale	launcher_test::treats_a_missing_served_b
 is never stale for a packaged install with no portal source dir	launcher_test::is_never_stale_for_a_packaged_install_with_no_portal_source_dir
 respects the STRADA_SKIP_STALE_REBUILD opt-out even when stale	launcher_test::respects_the_strada_skip_stale_rebuild_opt_out_even_when_stale
 installs user-local wrappers and updates the detected zsh profile idempotently	launcher_test::installs_user_local_wrappers_and_updates_the_detected_zsh_profile_idempotently
-left	runs the generated Windows wrappers with a Node path containing a space	waits for Windows (runIf win32): it runs cmd.exe and PowerShell on the written wrappers
+runs the generated Windows wrappers with a Node path containing a space	launcher_test::runs_the_generated_windows_wrappers_with_a_node_path_containing_a_space	windows
 refreshes existing POSIX user-local wrappers without reinstalling shell profile state	launcher_test::refreshes_existing_posix_user_local_wrappers_without_reinstalling_shell_profile_state
 skips wrapper refresh when the current launcher is repo-local	launcher_test::skips_wrapper_refresh_when_the_current_launcher_is_repo_local
 refreshes existing Windows user-local wrappers without rerunning PATH setup	launcher_test::refreshes_existing_windows_user_local_wrappers_without_rerunning_path_setup
@@ -39,8 +39,8 @@ do not enable delayed expansion (it strips every ! from arguments and paths)	win
 never put the launch directory on PATH for a bare `node` found on PATH	windows_scripts_test::never_put_the_launch_directory_on_path_for_a_bare_node_found_on_path
 the .cmd launchers hand PowerShell a %TEMP% with a quote through its environment	windows_scripts_test::the_cmd_launchers_hand_powershell_a_temp_with_a_quote_through_its_environment
 every launcher extracts the portable Node only after checking it against the release's SHASUMS256.txt	windows_scripts_test::every_launcher_extracts_the_portable_node_only_after_checking_it_against_the_releases_shasums256_txt
-left	the .cmd download verifies the zip and refuses a mismatch (Windows)	waits for Windows (runIf win32): it runs the PowerShell download
-left	strada.ps1 and the generated wrapper parse (Windows)	waits for Windows (runIf win32): PowerShell parses the files
+the .cmd download verifies the zip and refuses a mismatch (Windows)	windows_scripts_test::the_cmd_download_verifies_the_zip_and_refuses_a_mismatch_windows	windows
+strada.ps1 and the generated wrapper parse (Windows)	windows_scripts_test::strada_ps1_and_the_generated_wrapper_parse_windows	windows
 runs npm-cli.js with this Node binary and no shell when it sits next to node.exe	launcher_test::runs_npm_cli_js_with_this_node_binary_and_no_shell_when_it_sits_next_to_node_exe
 quotes the npm.cmd path for cmd.exe when only the .cmd stub is present	launcher_test::quotes_the_npm_cmd_path_for_cmd_exe_when_only_the_cmd_stub_is_present
 falls back to the bare npm.cmd name (PATH lookup, nothing to split)	launcher_test::falls_back_to_the_bare_npm_cmd_name_path_lookup_nothing_to_split
