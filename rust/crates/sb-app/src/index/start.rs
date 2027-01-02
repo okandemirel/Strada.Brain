@@ -302,6 +302,10 @@ async fn run(
             .map_err(Leave::thrown)?;
     } else {
         meta.insert("error", error.message.as_str());
+        meta.insert(
+            "stack",
+            stack(&error.name, &error.message, "startApp").as_str(),
+        );
         logger
             .error("Unexpected error during startup", Some(meta))
             .map_err(Leave::thrown)?;
@@ -320,6 +324,12 @@ async fn run(
         .await;
     }
     Err(Leave::Exit(1))
+}
+
+/// `error.stack` as it begins, and the place it was caught: the frames of the original are
+/// JavaScript's and cannot be had here.
+pub(super) fn stack(name: &str, message: &str, place: &str) -> String {
+    format!("{name}: {message}\n    at {place}")
 }
 
 fn log_paths(cli: &Cli, logger: &Logger, port: f64) -> Result<(), Leave> {

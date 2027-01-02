@@ -1,0 +1,3 @@
+{"unit":"sb-app/W12-APP1/log-stack","cases":[
+{"name":"the runtime lock has no folder","op":"start","in":{"channel":"cli"},"ok":{"keys":["error","level","message","service","stack","timestamp"],"error":"ENOTDIR: not a directory, mkdir '<home>/root/.strada/locks'","stackBegins":"Error: ENOTDIR: not a directory, mkdir '<home>/root/.strada/locks'"}}
+]}

@@ -347,6 +347,10 @@ async fn program(cli: Rc<Cli>, parsed: Parsed) -> u8 {
             cli.error(&message);
             let mut meta = Meta::new();
             meta.insert("error", message.as_str());
+            meta.insert(
+                "stack",
+                start::stack("Error", &message, "Command.parseAsync").as_str(),
+            );
             let _ = get_logger_safe().error("Command failed", Some(meta));
             1
         }
