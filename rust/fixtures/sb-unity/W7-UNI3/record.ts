@@ -517,4 +517,52 @@ for (const names of [["1.2f3", "1.10f1", "x", "2"], ["6000.0.1f1", "6000.0.1", "
   });
 }
 
+// ---- calls that overlap ----------------------------------------------------------------------------
+// Two and three calls started together: what each answered, the order in which they reached the
+// runner and ended, and the files they left. Only calls whose order the original repeats: between
+// calls that ask the disk for as much as each other, the disk picks.
+type Call = [string, Record<string, unknown>];
+const DRAWS: Lift = { available: true, installed: true, mesh: OBJ };
+async function overlapCase(label: string, world: Entry[], calls: Call[]) {
+  await record.caseAsync(next(label), "overlap", { world, lift: DRAWS, calls }, async () => {
+    const root = build(world);
+    process.env["HOME"] = root;
+    process.env["STRADA_UNITY_CLI"] = join(root, "unity");
+    const log: unknown[] = [];
+    const mask = masker(root, world);
+    const results = await Promise.all(calls.map(async ([tool, input], i) => {
+      const made = tool === "mesh" ? meshTool(DRAWS)(root, log)
+        : tool === "audio" ? audio()
+        : tool === "bind" ? new BindSpriteTool()
+        : tool === "place" ? new PlacePrefabTool()
+        : new PrerenderFramesTool();
+      const result = await outcome(mask, () => made.execute(input as never, context(root)));
+      log.push(["done", i]);
+      return result;
+    }));
+    return { results, log: JSON.parse(mask(JSON.stringify(log))), tree: tree(root, mask) };
+  });
+}
+const SHARED: Entry[] = [...BASE, ["Assets/ref.png", "png"], ["Assets/P.prefab", PREFABS[0]!], ["Assets/s.png", "png"], ["Assets/s.png.meta", METAS[0]!], ["Assets/S.unity", SCENES[0]!], ["Assets/P.prefab.meta", `guid: ${PG}\n`]];
+const ball: Call = ["mesh", { name: "Ball", shape: "sphere", detail: 4, provider: "procedural", acceptPlaceholder: true }];
+const drawnMesh: Call = ["mesh", { name: "Keg", image: "Assets/ref.png" }];
+const prompted: Call = ["mesh", { name: "Vat", prompt: "a vat" }];
+const deep: Call = ["mesh", { name: "Pot", shape: "cylinder", detail: 4, provider: "procedural", acceptPlaceholder: true, path: "Assets/Deep/er" }];
+const ding: Call = ["audio", { name: "Ding", preset: "blip", seed: 7 }];
+const bound: Call = ["bind", { target: "Assets/P.prefab", sprite: "Assets/s.png" }];
+const placed: Call = ["place", { scene: "Assets/S.unity", prefab: "Assets/P.prefab" }];
+const unseen: Call = ["prerender", { prefab: "Assets/no.prefab" }];
+const outside: Call = ["prerender", { prefab: "../C.prefab" }];
+const refused: Call = ["audio", { name: "A", path: "Assets/../x" }];
+const together: Call[][] = [
+  [drawnMesh, ding], [drawnMesh, ball], [prompted, deep], [unseen, ding], [ding, unseen], [unseen, ball], [refused, ding], [outside, ding], [refused, ball],
+  [unseen, placed], [outside, placed], [refused, placed], [unseen, bound], [outside, bound], [drawnMesh, unseen], [prompted, unseen], [prompted, ding],
+  [prompted, placed], [drawnMesh, placed], [drawnMesh, bound], [ball, placed], [ball, bound], [deep, placed],
+  [ball, unseen, placed], [unseen, ding, drawnMesh], [outside, ball, drawnMesh], [refused, drawnMesh, ding], [prompted, unseen, refused],
+  [drawnMesh, prompted, unseen], [refused, ding, outside], [drawnMesh, placed, unseen], [unseen, refused, prompted],
+];
+for (const calls of together) {
+  await overlapCase(calls.length === 2 ? "overlap of two" : "overlap of three", SHARED, calls);
+}
+
 record.write();

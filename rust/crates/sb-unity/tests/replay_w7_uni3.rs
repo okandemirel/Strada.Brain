@@ -362,6 +362,55 @@ fn tool_case(
     ])
 }
 
+/// Calls started together: what each answered, the order in which they reached the runner and
+/// ended, and the files they left.
+fn overlap_case(case: &Value) -> Value {
+    let world = Rc::new(build(get(case, "world").unwrap()));
+    world.home(&[(
+        "STRADA_UNITY_CLI".to_owned(),
+        format!("{}/unity", world.root),
+    )]);
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let lift = get(case, "lift").unwrap().clone();
+    let calls = items(get(case, "calls").unwrap()).to_vec();
+    let results = {
+        let (world, log) = (Rc::clone(&world), Rc::clone(&log));
+        block(async move {
+            let running: Vec<_> = calls
+                .iter()
+                .enumerate()
+                .map(|(i, call)| {
+                    let tool: Box<dyn IToolBase> = match str_of(&items(call)[0]).as_str() {
+                        "mesh" => Box::new(mesh_tool(lift.clone(), Rc::clone(&log))),
+                        "audio" => Box::new(AudioGenerateTool),
+                        "bind" => Box::new(BindSpriteTool),
+                        "place" => Box::new(PlacePrefabTool),
+                        _ => Box::new(PrerenderFramesTool::default()),
+                    };
+                    let input = record_of(&items(call)[1]);
+                    let (world, log) = (Rc::clone(&world), Rc::clone(&log));
+                    start(async move {
+                        let result = outcome(&world, tool.as_ref(), input, false).await;
+                        log.borrow_mut().push(a([s("done"), n(i as f64)]));
+                        result
+                    })
+                })
+                .collect();
+            let mut results = Vec::new();
+            for one in running {
+                results.push(one.await);
+            }
+            a(results)
+        })
+    };
+    let log = a(log.borrow().clone());
+    object([
+        ("results", results),
+        ("log", world.masked_value(&log)),
+        ("tree", world.files(&|t| world.masked(t))),
+    ])
+}
+
 // ---- the local runner stand-in ---------------------------------------------------------------------
 struct Lift {
     script: Value,
@@ -684,6 +733,7 @@ fn run(case: &Case) -> Outcome {
             }))
         }
         "audio" => answer(tool_case(&input, |_, _| Box::new(AudioGenerateTool))),
+        "overlap" => answer(overlap_case(&input)),
         "bind" => answer(tool_case(&input, |_, _| Box::new(BindSpriteTool))),
         "place" => answer(tool_case(&input, |_, _| Box::new(PlacePrefabTool))),
         "delivery" => answer(tool_case(&input, |_, _| Box::new(UnityDeliveryMeasureTool))),
