@@ -18,6 +18,12 @@ fn matches(text: &str, pattern: &str) -> bool {
     Regex::new(pattern, "").unwrap().test(text).unwrap()
 }
 
+/// The CLI prints the folder as `path.resolve` gives it.
+fn approved_line() -> String {
+    let project = sb_js::path::join(&["<home>", "work", "project"]);
+    format!("approved for {project}")
+}
+
 fn table(agg: &MetricsAggregation) -> String {
     format_metrics_table(agg, &MetricsWindow::all_time()).unwrap()
 }
@@ -343,7 +349,7 @@ fn trust(argv: &[&str], launched: &str, before: &[&[&str]]) -> (Ran, bool) {
 fn trust_approves_the_launch_directorys_skill() {
     let (ran, trusted) = trust(&["trust", "demo"], "work/project", &[]);
     assert_eq!(ran.code, 0.0);
-    contains(&ran.stdout, &["approved for <home>/work/project"]);
+    contains(&ran.stdout, &[&approved_line()]);
     assert!(trusted);
 }
 
@@ -362,7 +368,7 @@ fn untrust_revokes_the_launch_directorys_approval() {
 fn a_relative_project_is_resolved_against_the_launch_directory() {
     let (ran, trusted) = trust(&["trust", "demo", "--project", "project"], "work", &[]);
     assert_eq!(ran.code, 0.0);
-    contains(&ran.stdout, &["approved for <home>/work/project"]);
+    contains(&ran.stdout, &[&approved_line()]);
     assert!(trusted);
     let (ran, trusted) = trust(
         &["untrust", "demo", "--project", "project"],

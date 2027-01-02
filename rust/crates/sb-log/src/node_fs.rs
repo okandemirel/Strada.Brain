@@ -280,7 +280,11 @@ pub fn make_dirs(dir: &Path) -> io::Result<()> {
 /// A directory that still says `ENOENT` after its parent was seen to is reported so: under
 /// `/proc` the parent is there and the child cannot be made.
 pub fn make_dirs_with_mode(dir: &Path, mode: u32) -> io::Result<()> {
-    walk(dir, mode, false).map_err(|(error, _)| error)
+    walk(dir, mode, false).map_err(|(error, _)| match code(&error) {
+        // Node on Windows says this of a loop of links above the folder (logger, `broken`).
+        "ELOOP" if cfg!(windows) => node_error("ENOENT"),
+        _ => error,
+    })
 }
 
 /// `mkdir(dir, { recursive: true, mode })` of `fs/promises`, Node's `MKDirpAsync`. Its error

@@ -113,7 +113,7 @@ pub(super) fn fakes(options: &mut CampaignManagerOptions, world: &Rc<World>, ask
             let (world, project) = (world.clone(), project.clone());
             Box::pin(async move {
                 let artifact = artifact.to_string_lossy();
-                let name = artifact.rsplit('/').next().unwrap_or_default().to_owned();
+                let name = sb_js::path::basename(&artifact).to_owned();
                 world.log([
                     "play".into(),
                     artifact.as_str().into(),

@@ -1647,7 +1647,7 @@ async fn step(g: &Ground, world: &World, op: &str, args: &[Value]) -> Result<Val
         }
         "written" => {
             let mut files = Vec::new();
-            let dir = format!("{}/Assets/StradaAcceptance", g.project);
+            let dir = sb_js::path::join(&[&g.project, "Assets/StradaAcceptance"]);
             listed(g, std::path::Path::new(&dir), &mut files);
             let log = git(&g.project, &["log", "--name-status", "--format=%s"]).unwrap();
             object([("files", Value::Array(files)), ("log", log.into())])

@@ -188,6 +188,7 @@ export async function run(setup: Setup): Promise<unknown> {
       "--import", "tsx",
       "--import", preload("rust/fixtures/sb-app/W10-CLI1/net.mjs"),
       "--import", preload("rust/fixtures/sb-app/tty.mjs"),
+      ...(windows && setup.interrupt ? ["--import", preload("rust/fixtures/sb-app/W10-CLI1/interrupt.mjs")] : []),
       "src/index.ts",
       ...setup.argv.map(fill),
     ],
@@ -199,7 +200,7 @@ export async function run(setup: Setup): Promise<unknown> {
   child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
   child.stderr.on("data", (chunk: Buffer) => {
     err.push(chunk);
-    if (setup.interrupt && !interrupted && Buffer.concat(err).includes("Waiting for job")) {
+    if (!windows && setup.interrupt && !interrupted && Buffer.concat(err).includes("Waiting for job")) {
       interrupted = true;
       child.kill("SIGINT");
     }

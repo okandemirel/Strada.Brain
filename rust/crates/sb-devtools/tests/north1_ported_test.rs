@@ -209,8 +209,8 @@ fn finds_the_log_and_the_databases_where_the_runtime_keeps_them_in_a_source_chec
     let checkout = install_root(&work, "checkout", true);
     let paths = default_paths(&env(&[]), HOME_DIR, &checkout, "darwin");
     assert_eq!(paths.home, checkout);
-    assert_eq!(paths.memory_dir, format!("{checkout}/.strada-memory"));
-    assert_eq!(paths.log, format!("{checkout}/strada-brain.log"));
+    assert_eq!(paths.memory_dir, sb_js::path::join(&[&checkout, ".strada-memory"]));
+    assert_eq!(paths.log, sb_js::path::join(&[&checkout, "strada-brain.log"]));
     assert!(paths.source_checkout);
 }
 
@@ -219,8 +219,8 @@ fn agrees_with_resolve_runtime_paths_on_the_config_root() {
     let work = north1::Folder::new();
     let checkout = install_root(&work, "checkout", true);
     let installed = install_root(&work, "installed", false);
-    let elsewhere = format!("{}/elsewhere", work.path());
-    let appdata = format!("{}/appdata", work.path());
+    let elsewhere = sb_js::path::join(&[work.path(), "elsewhere"]);
+    let appdata = sb_js::path::join(&[work.path(), "appdata"]);
     let cases: [Root; 8] = [
         (vec![], &checkout, "darwin"),
         (vec![("STRADA_HOME", &elsewhere)], &checkout, "linux"),
@@ -282,8 +282,8 @@ fn resolves_memory_db_path_and_log_file_against_that_root_as_the_runtime_does_af
         &checkout,
         "linux",
     );
-    assert_eq!(paths.memory_dir, format!("{checkout}/state/memory"));
-    assert_eq!(paths.log, format!("{checkout}/logs/brain.log"));
+    assert_eq!(paths.memory_dir, sb_js::path::join(&[&checkout, "state/memory"]));
+    assert_eq!(paths.log, sb_js::path::join(&[&checkout, "logs/brain.log"]));
 }
 
 #[test]
