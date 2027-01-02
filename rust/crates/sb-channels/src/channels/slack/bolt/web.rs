@@ -698,6 +698,7 @@ impl WebClient {
     /// `files.uploadV2` of one Buffer: an upload URL, the bytes, the completion.
     async fn upload_v2(self, upload: Upload) -> Result<(), SlackError> {
         let filename = upload.filename.clone();
+        warn_of_filename(&filename.to_string_lossy());
         let title = upload.title.clone().unwrap_or_else(|| filename.clone());
         let mut args = Object::new();
         args.insert("filename", filename.clone());
@@ -765,6 +766,25 @@ impl WebClient {
 /// What `makeRequest` says of an attempt that failed.
 fn request_failed(message: &str) {
     console::line(Level::Warn, APP, &format!("http request failed {message}"));
+}
+
+/// `warnIfMissingOrInvalidFileNameAndDefault`.
+fn warn_of_filename(filename: &str) {
+    let text = if filename.is_empty() {
+        "filename is a required field for files.uploadV2. \n For backwards compatibility and ease \
+         of migration, defaulting the filename. For best experience and consistent unfurl \
+         behavior, you should set the filename property with correct file extension, e.g. \
+         image.png, text.txt"
+            .to_owned()
+    } else if !filename.contains('.') {
+        format!(
+            "filename supplied '{filename}' may be missing a proper extension. Missing extenions \
+             may result in unexpected unfurl behavior when shared"
+        )
+    } else {
+        return;
+    };
+    console::line(Level::Warn, APP, &text);
 }
 
 /// `warnIfFallbackIsMissing` and `warnIfThreadTsIsNotString`.

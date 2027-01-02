@@ -319,8 +319,8 @@ impl SocketModeClient {
                 Err(error) => error,
             };
             self.complain(&format!(
-                "Failed to retrieve a new WSS URL (error: Error: {})",
-                error.message
+                "Failed to retrieve a new WSS URL (error: {})",
+                error.shown()
             ));
             let unrecoverable = match error.code.as_deref() {
                 Some("slack_webapi_platform_error") => UNRECOVERABLE

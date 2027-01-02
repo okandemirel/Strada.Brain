@@ -48,6 +48,19 @@ impl SlackError {
             ..Self::default()
         }
     }
+
+    /// `${error}`.
+    fn shown(&self) -> String {
+        let of_the_language = self.message.starts_with("Cannot ")
+            || self.message.ends_with(" is not a function")
+            || self.message.contains(" is not iterable");
+        let name = if of_the_language {
+            "TypeError"
+        } else {
+            "Error"
+        };
+        format!("{name}: {}", self.message)
+    }
 }
 
 impl From<SlackError> for AppError {

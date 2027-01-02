@@ -331,26 +331,17 @@ impl App {
     }
 
     fn take_envelope(&self, envelope: Envelope) {
-        // What it throws, the receiver writes to the console. A body without members it cannot
-        // name throws there again.
-        let kind = (!matches!(envelope.body, Value::Null | Value::Undefined))
-            .then(|| to_text(member(&envelope.body, "type")));
+        // What it throws, the receiver writes to the console.
+        let kind = to_text(member(&envelope.body, "type"));
         let processed = start(self.clone().process(envelope.body, envelope.ack));
         processed.react(move |done| {
-            if let (Err(error), Some(kind)) = (done, kind) {
-                let thrown = match error.message.starts_with("Cannot ")
-                    || error.message.ends_with(" is not a function")
-                    || error.message.contains(" is not iterable")
-                {
-                    true => "TypeError",
-                    false => "Error",
-                };
+            if let Err(error) = done {
                 console::line(
                     Level::Error,
                     RECEIVER,
                     &format!(
-                        "An unhandled error occurred while Bolt processed (type: {kind}, error: {thrown}: {})",
-                        error.message
+                        "An unhandled error occurred while Bolt processed (type: {kind}, error: {})",
+                        error.shown()
                     ),
                 );
             }

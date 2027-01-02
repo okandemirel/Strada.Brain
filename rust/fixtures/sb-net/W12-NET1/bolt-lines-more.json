@@ -1,0 +1,326 @@
+[
+ {
+  "name": "files without an extension",
+  "socket": "hello",
+  "replies": {
+   "files.getUploadURLExternal": [
+    {
+     "body": {
+      "ok": false,
+      "error": "no"
+     }
+    }
+   ]
+  },
+  "uploads": [
+   "notes.txt",
+   "Makefile",
+   ""
+  ],
+  "watch": 300,
+  "lines": [
+   [
+    "err",
+    "(node:10327) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app filename supplied 'Makefile' may be missing a proper extension. Missing extenions may result in unexpected unfurl behavior when shared"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app filename is a required field for files.uploadV2. \n For backwards compatibility and ease of migration, defaulting the filename. For best experience and consistent unfurl behavior, you should set the filename property with correct file extension, e.g. image.png, text.txt"
+   ]
+  ]
+ },
+ {
+  "name": "payloads without members",
+  "socket": "hello",
+  "envelopes": [
+   {
+    "envelope_id": "e1",
+    "type": "interactive",
+    "payload": null
+   },
+   {
+    "envelope_id": "e2",
+    "type": "interactive"
+   },
+   {
+    "envelope_id": "e3",
+    "type": "interactive",
+    "payload": "text"
+   },
+   {
+    "envelope_id": "e4",
+    "type": "slash_commands",
+    "payload": 7
+   },
+   {
+    "envelope_id": "e5",
+    "type": "interactive",
+    "payload": {}
+   }
+  ],
+  "watch": 500,
+  "lines": [
+   [
+    "err",
+    "(node:10340) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app Could not determine the type of an incoming event. No listeners will be called."
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app Could not determine the type of an incoming event. No listeners will be called."
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app Could not determine the type of an incoming event. No listeners will be called."
+   ],
+   [
+    "err",
+    "[ERROR]   An unhandled error occurred while Bolt processed (type: undefined, error: TypeError: Cannot read properties of null (reading 'event'))"
+   ],
+   [
+    "err",
+    "[ERROR]   An unhandled error occurred while Bolt processed (type: undefined, error: TypeError: Cannot read properties of undefined (reading 'event'))"
+   ]
+  ]
+ },
+ {
+  "name": "an answer of null",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": "null"
+    },
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth"
+     }
+    }
+   ]
+  },
+  "watch": 6000,
+  "lines": [
+   [
+    "err",
+    "(node:10353) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: TypeError: Cannot read properties of null (reading 'response_metadata'))"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "unhandled",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ },
+ {
+  "name": "an answer that is a number",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": "5"
+    },
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth"
+     }
+    }
+   ]
+  },
+  "watch": 6000,
+  "lines": [
+   [
+    "err",
+    "(node:10366) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: TypeError: Cannot create property 'response_metadata' on number '5')"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "unhandled",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ },
+ {
+  "name": "an answer that is a page",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": "<html>no</html>"
+    },
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth"
+     }
+    }
+   ]
+  },
+  "watch": 6000,
+  "lines": [
+   [
+    "err",
+    "(node:10379) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: <html>no</html>)"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "unhandled",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ },
+ {
+  "name": "three warnings too wide for a line",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth",
+      "response_metadata": {
+       "warnings": [
+        "xxxxxxxxxxxxxxxxxxxx",
+        "yyyyyyyyyyyyyyyyyyyy",
+        "zzzzzzzzzzzzzzzzzzzz"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "lines": [
+   [
+    "err",
+    "(node:10392) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app xxxxxxxxxxxxxxxxxxxx 0 [\n  'xxxxxxxxxxxxxxxxxxxx',\n  'yyyyyyyyyyyyyyyyyyyy',\n  'zzzzzzzzzzzzzzzzzzzz'\n]"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app yyyyyyyyyyyyyyyyyyyy 1 [\n  'xxxxxxxxxxxxxxxxxxxx',\n  'yyyyyyyyyyyyyyyyyyyy',\n  'zzzzzzzzzzzzzzzzzzzz'\n]"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app zzzzzzzzzzzzzzzzzzzz 2 [\n  'xxxxxxxxxxxxxxxxxxxx',\n  'yyyyyyyyyyyyyyyyyyyy',\n  'zzzzzzzzzzzzzzzzzzzz'\n]"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "start",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ },
+ {
+  "name": "three warnings that fill a line",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth",
+      "response_metadata": {
+       "warnings": [
+        "xxxxxxxxxxxxxxxxxxx",
+        "yyyyyyyyyyyyyyyyyyy",
+        "zzzzzzzzzzzzzzzzzzz"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "lines": [
+   [
+    "err",
+    "(node:10405) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app xxxxxxxxxxxxxxxxxxx 0 [ 'xxxxxxxxxxxxxxxxxxx', 'yyyyyyyyyyyyyyyyyyy', 'zzzzzzzzzzzzzzzzzzz' ]"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app yyyyyyyyyyyyyyyyyyy 1 [ 'xxxxxxxxxxxxxxxxxxx', 'yyyyyyyyyyyyyyyyyyy', 'zzzzzzzzzzzzzzzzzzz' ]"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app zzzzzzzzzzzzzzzzzzz 2 [ 'xxxxxxxxxxxxxxxxxxx', 'yyyyyyyyyyyyyyyyyyy', 'zzzzzzzzzzzzzzzzzzz' ]"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "start",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ },
+ {
+  "name": "one wide warning",
+  "replies": {
+   "apps.connections.open": [
+    {
+     "body": {
+      "ok": false,
+      "error": "invalid_auth",
+      "response_metadata": {
+       "warnings": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "lines": [
+   [
+    "err",
+    "(node:10418) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.\n(Use `node --trace-deprecation ...` to show where the warning was created)"
+   ],
+   [
+    "err",
+    "[WARN]  bolt-app xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 0 [\n  'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'\n]"
+   ],
+   [
+    "err",
+    "[ERROR]  socket-mode:SocketModeClient:0 Failed to retrieve a new WSS URL (error: Error: An API error occurred: invalid_auth)"
+   ],
+   [
+    "start",
+    "An API error occurred: invalid_auth"
+   ]
+  ]
+ }
+]

@@ -45,11 +45,11 @@ pub(crate) fn line(level: Level, name: &str, text: &str) {
 /// `util.inspect` of an array of short strings.
 pub(crate) fn inspect_strings(items: &[String]) -> String {
     let shown: Vec<String> = items.iter().map(|i| inspect_str(i)).collect();
-    // One line where the entries, a comma and a space each, stay within 72 units.
+    // One line where the entries, a comma and a space each, stay within 69 units.
     let width: usize = shown.iter().map(|s| sb_js::len16(s) + 2).sum();
     if shown.is_empty() {
         "[]".to_owned()
-    } else if width <= 72 {
+    } else if width <= 69 {
         format!("[ {} ]", shown.join(", "))
     } else {
         format!("[\n  {}\n]", shown.join(",\n  "))

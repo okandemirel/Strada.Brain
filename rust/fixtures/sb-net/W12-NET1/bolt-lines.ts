@@ -7,9 +7,12 @@
 //
 //   env -i PATH="$PATH" HOME="$(mktemp -d)" LANG=en_US.UTF-8 TZ=UTC \
 //     node --import tsx rust/fixtures/sb-net/W12-NET1/bolt-lines.ts rust/fixtures/sb-net/W12-NET1/bolt-lines.json
+//
+// With a third argument, a file of cases, it records those instead: `bolt-lines-more.json` is
+// recorded from itself.
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import net from "node:net";
@@ -40,6 +43,8 @@ type Case = {
   listener?: "ack twice" | "ack late" | "throw";
   /** `app.client.chat.<method>(args)` calls made after `start`. */
   calls?: Array<[string, Record<string, unknown>]>;
+  /** The names of files uploaded after `start`; their failures are not looked at. */
+  uploads?: string[];
   /** Run in HTTP receiver mode; each request's method, path, body and what signs it. */
   requests?: Array<{ method?: string; path?: string; body?: string; type?: string; signature?: "good" | "bad" | "none" | "stale" | "no time" | "odd time" | "another version" }>;
   /** How long after the last step the case is watched, in milliseconds. */
@@ -55,7 +60,7 @@ const event = (id: string, payload: unknown, type = "events_api") => ({ envelope
 const message = (id: string) => event(id, { type: "event_callback", team_id: "T1", event: { type: "message", channel: "C1", user: "U1", text: "hi", ts: "1.0" } });
 const command = (id: string) => event(id, { command: "/brain", text: "", user_id: "U1", channel_id: "C1", team_id: "T1" }, "slash_commands");
 
-const cases: Case[] = [
+const cases: Case[] = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], "utf8")) : [
   { name: "a token that is refused", replies: { "apps.connections.open": [{ body: { ok: false, error: "invalid_auth" } }] } },
   { name: "an error worth another try", replies: { "apps.connections.open": [{ body: { ok: false, error: "fatal_error" } }, { body: { ok: false, error: "invalid_auth" } }] }, watch: 6_000 },
   { name: "no address for a socket", replies: { "apps.connections.open": [{ body: ok }, { body: { ok: false, error: "invalid_auth" } }] }, watch: 6_000 },
@@ -240,6 +245,7 @@ async function child(spec: Case): Promise<void> {
   }
   await Promise.race([started.catch((e: Error) => lines.push(["start", String(e?.message ?? e)])), sleep(4_000)]);
   for (const [method, args] of spec.calls ?? []) await app.client.chat[method](args);
+  for (const filename of spec.uploads ?? []) await app.client.files.uploadV2({ channel_id: "C1", file: Buffer.from("x"), filename }).catch(() => {});
   for (const request of spec.requests ?? []) {
     const body = request.body ?? "";
     const signature = request.signature;
@@ -272,7 +278,7 @@ async function main(): Promise<void> {
   const out: unknown[] = [];
   for (const [index, spec] of cases.entries()) {
     const text = await new Promise<string>((done, fail) => {
-      const run = spawn(process.execPath, [...process.execArgv, process.argv[1]!], { env: { ...process.env, SB_CASE: String(index) }, stdio: ["ignore", "pipe", "inherit"] });
+      const run = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { env: { ...process.env, SB_CASE: String(index) }, stdio: ["ignore", "pipe", "inherit"] });
       let said = "";
       run.stdout.on("data", (part) => (said += part));
       run.on("exit", (code) => (code === 0 ? done(said) : fail(new Error(`${spec.name}: ${code}`))));
