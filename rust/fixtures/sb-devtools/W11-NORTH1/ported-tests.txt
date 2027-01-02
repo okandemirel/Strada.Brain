@@ -2,7 +2,7 @@ Every case of the unit's three test files and its Rust counterpart (`it` title, 
 Files are under rust/crates/sb-devtools/tests/. north1_recorded_test replays the original's whole output
 (JSON and text, exit code, stderr) for a world seeded as the case seeds it; record.ts takes its seeding
 from the original tests. The original's 59 tests (both `it.each` rows counted) passed on Linux under Node 26.15.0.
-No case is left. Both binaries' cases are for Unix: the recorded worlds put a shell script named git on PATH.
+No case is left. north1_recorded_test is for Unix: the recorded worlds put a shell script named git on PATH.
 
 # tests/eval/cache-hit-report.test.ts
 rates each label and provider on its own, counts a missing cache field as 0 cached, and reads the rotated archive	north1_recorded_test::rates_each_label_and_provider_on_its_own_counts_a_missing_cache_field_as_0_cached_and_reads_the_rotated_archive

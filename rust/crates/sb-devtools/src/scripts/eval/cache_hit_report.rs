@@ -10,12 +10,12 @@ use sb_js::number::{to_fixed, to_locale_string_en_us};
 use sb_js::{JsString, locale_compare};
 use sb_log::runtime_paths::Env;
 
-use super::north_star_scorecard::cli::default_paths;
-use super::north_star_scorecard::daemon_log::{
+use super::shared::daemon_log::{
     PROVIDER_CALL, ReadFile, log_files, parse_log_time, read_log_file,
 };
-use super::north_star_scorecard::js::{ScoreError, as_string, is_str, js, prop};
-use super::north_star_scorecard::sqlite_ro::exists;
+use super::shared::js::{ScoreError, as_string, is_str, js, prop};
+use super::shared::paths::default_paths;
+use super::shared::sqlite_ro::exists;
 
 pub const EXIT_PRINTED: u8 = 0;
 pub const EXIT_USAGE: u8 = 2;

@@ -93,7 +93,7 @@ where
 macro_rules! js {
     ($($piece:expr),* $(,)?) => {{
         let mut out: Vec<u16> = Vec::new();
-        $( $crate::scripts::eval::north_star_scorecard::js::Piece::push(&$piece, &mut out); )*
+        $( $crate::scripts::eval::shared::js::Piece::push(&$piece, &mut out); )*
         sb_js::JsString::from_units(out)
     }};
 }
