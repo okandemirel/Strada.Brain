@@ -234,9 +234,19 @@ pub fn all() {
     let mut sides = Vec::new();
     for author in [Engine::Node, Engine::Rust] {
         let (web, bench, steps) = steps(author);
+        // While the author writes, the two engines' files differ where the port leaves a table
+        // out. Once the original has started on them, nothing may.
         let stores: Vec<_> = steps
             .iter()
-            .map(|(effects, _)| compare::stores(effects, &bench, web))
+            .enumerate()
+            .map(|(step, (effects, _))| {
+                compare::related(effects, &bench, web, |name, line| {
+                    let difference = format!("[{name}] only first: {line}");
+                    step < 2
+                        && (compare::of_a_left_out_table(&difference)
+                            || compare::of_the_vector_index(&difference))
+                })
+            })
             .collect();
         // The rows the author left, as its second start ends.
         if let Some(written) = stores.get(1) {
@@ -282,8 +292,7 @@ pub fn all() {
     }
     for (step, (node, rust)) in sides[0].1.iter().zip(&sides[1].1).enumerate() {
         let mut stores = compare::differences(node, rust);
-        // While the author writes, the two engines' files differ where the port leaves a table
-        // out. Once the original has started on them, nothing may.
+        // A section only a left-out table makes is gone from one side altogether.
         if step < 2 {
             stores.retain(|d| !compare::of_a_left_out_table(d) && !compare::of_the_vector_index(d));
         }
