@@ -70,10 +70,10 @@ for (let i = 0; i < Number(process.env.SB_CASES ?? 80); i++) {
   const seen: unknown[] = [];
   let failure: unknown;
   try {
-    for (const [name, ...args] of planned) {
+    for (const [at, [name, ...args]] of planned.entries()) {
       const step: Step = [name === "edit?" ? "edit" : name, ...args];
       try {
-        const got = await w.step(step);
+        const got = await w.step(step, planned.slice(at + 1));
         if (got !== undefined) seen.push(got);
       } catch (error) {
         // A damaged manifest, or a file where the step wants a directory: the step is left out.

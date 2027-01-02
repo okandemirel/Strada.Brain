@@ -29,8 +29,11 @@ pub fn stand_in(dir: &Path, name: &str, body: &str) -> io::Result<()> {
 #[cfg(windows)]
 fn launcher() -> io::Result<&'static Path> {
     use std::path::PathBuf;
-    use std::sync::OnceLock;
+    use std::sync::{Mutex, OnceLock};
     static LAUNCHER: OnceLock<PathBuf> = OnceLock::new();
+    // Tests of one program run beside each other: one compiles, the others wait for it.
+    static BUILDING: Mutex<()> = Mutex::new(());
+    let _one = BUILDING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(built) = LAUNCHER.get() {
         return Ok(built);
     }

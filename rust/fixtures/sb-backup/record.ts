@@ -12,8 +12,8 @@ for (const [name, steps] of scenarios) {
     const w = world();
     const seen: unknown[] = [];
     try {
-      for (const step of steps as Step[]) {
-        const got = await w.step(step);
+      for (const [at, step] of (steps as Step[]).entries()) {
+        const got = await w.step(step, (steps as Step[]).slice(at + 1));
         if (got !== undefined) seen.push(got);
       }
       return seen;

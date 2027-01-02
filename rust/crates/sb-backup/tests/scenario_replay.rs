@@ -67,22 +67,6 @@ fn without_tar_words(value: &Value) -> Value {
     }
 }
 
-/// On Windows a failed copy through a link that led nowhere leaves the file it made: libuv's
-/// `access` says the link exists, so the copy is not taken for a new file, and SQLite there names
-/// it by the link, not by what it leads to.
-fn as_windows_keeps_the_copy(case: &mut Case) {
-    if case.name != "a copy that fails through a link" {
-        return;
-    }
-    let Outcome::Ok(lines) = &case.expect else {
-        return;
-    };
-    let mut lines = lines.as_array().unwrap().to_vec();
-    let left = r#"[["aside/x.db","666",{"text":""}]]"#;
-    *lines.last_mut().unwrap() = json::parse(left).unwrap();
-    case.expect = Outcome::Ok(Value::from(lines));
-}
-
 /// Windows settles at the making of a link whether it is one to a folder, so a folder that a
 /// later step writes into is made before the link to it.
 fn folder_before_its_link(world: &World, step: &[Value], later: &[Value]) {
@@ -116,79 +100,6 @@ fn as_this_macos_refuses(case: &mut Case) {
     case.expect = Outcome::Ok(json::parse(&text).unwrap());
 }
 
-/// Windows reports every writable file and folder as 666, whatever it was made with: the
-/// recorded trees are read that way there.
-fn as_windows_modes(case: &mut Case) {
-    let Outcome::Ok(lines) = &case.expect else {
-        return;
-    };
-    let mut text = json::stringify(lines).unwrap();
-    for mode in [
-        "600", "640", "644", "660", "664", "700", "750", "755", "775",
-    ] {
-        text = text.replace(&format!(",\"{mode}\""), ",\"666\"");
-    }
-    case.expect = Outcome::Ok(json::parse(&text).unwrap());
-}
-
-/// Windows says ENOENT, not ENOTDIR, for a path below a file, and `rmSync`'s `force` and
-/// `throwIfNoEntry` pass that over: the restore goes on to what comes next. And SQLite does not
-/// follow a link there, so a WAL database read through one keeps its `-wal` beside the link.
-/// (JSON text of the recording, and of what stands there on Windows.)
-fn as_windows_goes_on(case: &mut Case) {
-    let (recorded, there): (&[&str], &[&str]) = match case.name.as_str() {
-        "random 18" => (
-            &[
-                r"ENOTDIR: not a directory, lstat '$T/new/memory/web-attachment-blobs/z/.strada-case-probe-$HEX'",
-            ],
-            &[
-                r#"Restore from $T/out refused: 1 unusable source(s) — databases.manifest.json names no directory for root \"  \". Nothing was replaced; every live database still holds what it held before."#,
-            ],
-        ),
-        "random 21" => (
-            &[r#"["home/trusted-skills.db","link","$T/project/.strada/memory.db"]"#],
-            &[
-                r#"["home/trusted-skills.db","link","$T/project/.strada/memory.db"],["home/trusted-skills.db-wal","666",{"text":""}]"#,
-            ],
-        ),
-        "random 60" => (
-            &[
-                r"ENOTDIR: not a directory, lstat '$T/new/memory/q.db'",
-                r#"[["new/memory","666","#,
-            ],
-            &[
-                r"Restore from $T/out failed while staging the replacements: EEXIST: file already exists, mkdir '$T/new/memory'. Nothing was replaced; every live database still holds what it held before.",
-                r#"[["new/home","dir","666"],["new/memory","666","#,
-            ],
-        ),
-        _ => return,
-    };
-    let Outcome::Ok(lines) = &case.expect else {
-        return;
-    };
-    let mut text = json::stringify(lines).unwrap();
-    for (recorded, there) in recorded.iter().zip(there) {
-        assert_eq!(
-            text.matches(recorded).count(),
-            1,
-            "{}: {recorded}",
-            case.name
-        );
-        text = text.replace(recorded, there);
-    }
-    case.expect = Outcome::Ok(json::parse(&text).unwrap());
-}
-
-/// Left out of the Windows list, for what the recording holds is Unix's: `\` as a letter of a
-/// file name, a rename over an open file, `/dev/full`, and ENOTDIR for a path below a file (Windows
-/// says ENOENT, which `rmSync`'s `force` passes over).
-const UNIX_ONLY: [&str; 4] = [
-    "manifest relative climbs by backslash",
-    "a database still open",
-    "a full disk under the manifest",
-    "random 3",
-];
-
 #[test]
 fn every_recorded_scenario_plays_the_same() {
     // Another fixture, for inputs made after the port was written.
@@ -209,10 +120,6 @@ fn every_recorded_scenario_plays_the_same() {
             cases.iter_mut().for_each(as_this_macos_refuses);
         }
         if cfg!(windows) {
-            cases.retain(|case| !UNIX_ONLY.contains(&case.name.as_str()));
-            cases.iter_mut().for_each(as_windows_modes);
-            cases.iter_mut().for_each(as_windows_keeps_the_copy);
-            cases.iter_mut().for_each(as_windows_goes_on);
             for case in &mut cases {
                 if let Outcome::Ok(lines) = &case.expect {
                     case.expect = Outcome::Ok(without_tar_words(lines));

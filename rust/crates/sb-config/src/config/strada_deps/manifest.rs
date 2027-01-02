@@ -171,8 +171,13 @@ pub(super) fn update_unity_manifest_dependency(
     name: &str,
     reference: &str,
 ) -> Result<(), String> {
-    let parsed = std::fs::File::open(sb_log::node_fs::named(&host.fs(file)))
+    let path = sb_log::node_fs::named(&host.fs(file));
+    let parsed = std::fs::File::open(&path)
         .map_err(|e| {
+            // Windows refuses to open a folder; Node opens it and fails on the read.
+            if cfg!(windows) && path.is_dir() {
+                return "EISDIR: illegal operation on a directory, read".to_owned();
+            }
             let at = format!("open '{file}'");
             format!("{}, {}", node_fs::reason(&e), node_fs::call(&at))
         })

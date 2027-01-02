@@ -27,7 +27,8 @@ export function world() {
   mkdirSync(join(root, "tmp"));
   const held = new Map<string, Database.Database>();
   const at = (rel: string) => resolve(root, rel);
-  const real = (text: string) => text.replaceAll("$T", root).replaceAll("$PID", String(process.pid));
+  // `/` separates on Windows too, and a `\\` put into a JSON text would not read back.
+  const real = (text: string) => text.replaceAll("$T", process.platform === "win32" ? root.replaceAll("\\", "/") : root).replaceAll("$PID", String(process.pid));
   // Windows writes `\\`, doubled inside JSON: one spelling is kept, as `tests/common/mod.rs` reads.
   const slashes = (text: string) =>
     process.platform === "win32"
@@ -193,7 +194,12 @@ export function world() {
   };
   return {
     root,
-    async step([name, ...args]: Step) {
+    async step([name, ...args]: Step, later: readonly unknown[][] = []) {
+      // Windows settles at the making of a link whether it is one to a folder, so a folder that a
+      // later step writes into is made before the link to it, as `tests/scenario_replay.rs` does.
+      if (process.platform === "win32" && name === "link" && later.some((next) => typeof next[1] === "string" && next[1].startsWith(`${args[1]}/`))) {
+        mkdirSync(at(args[1] as string), { recursive: true });
+      }
       return await steps[name]!(...args);
     },
     end() {
