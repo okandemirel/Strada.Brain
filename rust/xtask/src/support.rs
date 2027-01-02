@@ -231,7 +231,7 @@ fn checks(ctx: &mut Ctx<'_>) -> Result<i32> {
 }
 
 /// The test programs of `cargo xtask checks` in this package.
-pub const CHECK_TESTS: [&str; 21] = [
+pub const CHECK_TESTS: [&str; 22] = [
     "contracts_test",
     "file_size_ratchet_test",
     "fix_guarded_test",
@@ -251,6 +251,7 @@ pub const CHECK_TESTS: [&str; 21] = [
     "rust_contract_rules_test",
     "rust_workflows_test",
     "rust_package_test",
+    "rust_rules_replay_test",
     "rust_test_reading_test",
     "rust_hooks_test",
 ];
