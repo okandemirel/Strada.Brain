@@ -67,3 +67,22 @@ new recordings lie beside the tests that read them.
 only on Unix); the constant moved up one module.
 
 ## Gates
+
+Linux, on `feat/rust-next` ba4385169 merged in, Node 26.15.0:
+
+- `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `npx vitest run src/tests/provider-key-literals.test.ts`: 4 passed.
+- `python3 ci/shard.py 0 4` .. `3 4`: shards 1, 2, 3 pass (4980, 4758, 4476 tests, no failure).
+  Shard 0 had four programs fail:
+  - `xtask` `wall_clock_assertions_test`: a time bound this unit had put into
+    `windows_live_checker.rs`. Removed; the case is judged by what the child left behind
+    (`timed_out`, no exit code, no marker file after 20 s). The test passes again.
+  - `xtask` `fix_guarded_rewrite_test` (3 tests): known, this machine's git is older than 2.44.
+  - `sb-app` `w10_back1` and `w10_cmp2_shadow`: fail with the same differences on ba4385169
+    without this unit (a host name and a random id's length in the comparison on this machine).
+- The recorders this unit changed or recorded from (`check-a.ts`, `world.ts`, `check_world.ts`,
+  `pipeline.ts`, `check_pipeline.ts`, `record-fs.ts`) reproduce their fixtures at load 44.
+
+Windows, full workspace run 53316537311 on 6bb5c633: one program fails,
+`sb-devtools` `north1_ported_test` (W11-NORTH1, came with the merge): three expectations join
+paths with `/` where Windows gives `\`. Not changed here.
