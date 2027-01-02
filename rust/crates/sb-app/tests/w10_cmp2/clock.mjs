@@ -96,7 +96,12 @@ function install() {
     }
     start(wait) {
       real.clearTimeout(this.handle);
-      this.handle = real.setTimeout(() => this.fire(), Math.ceil(wait / rate));
+      // A slowed clock can make the real wait longer than a timer of Node holds.
+      const needed = Math.ceil(wait / rate);
+      this.handle =
+        needed <= 2147483647
+          ? real.setTimeout(() => this.fire(), needed)
+          : real.setTimeout(() => this.start(Math.max(1, this.due - mono())), 2147483647);
       if (!this.refed) this.handle.unref();
     }
     fire() {
