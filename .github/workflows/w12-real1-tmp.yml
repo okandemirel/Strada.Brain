@@ -1,4 +1,4 @@
-# Temporary (W12-REAL1), removed before the unit ends. Run 2.
+# Temporary (W12-REAL1), removed before the unit ends. Run 3.
 name: W12-REAL1 temporary
 on:
   push:
@@ -71,3 +71,8 @@ jobs:
       - name: The real neighbours beside the original
         working-directory: rust
         run: STRADA_NEIGHBOURS="$RUNNER_TEMP/n" cargo test -p sb-app --test w12_real1_neighbours -- --ignored --nocapture --test-threads=1
+      - name: The empty log level, and the logger
+        working-directory: rust
+        run: |
+          cargo test -p sb-app --test w12_real1_sync_level
+          cargo test -p sb-log --test logger_empty_level
