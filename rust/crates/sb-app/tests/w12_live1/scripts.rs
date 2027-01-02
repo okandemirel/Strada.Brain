@@ -97,6 +97,13 @@ fn input(bench: &Bench, web: u16, more: &[(&'static str, &str)]) -> Input {
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let mut input = world::input(bench, web, &env);
     input.files.extend(project());
+    // Where the product's install holds the script of the port's helper process. A link, so
+    // that the index of the install leaves it out.
+    const HELPER: &str = "rust/crates/sb-nodehost/nodehost";
+    input.files.push((
+        format!("install/{HELPER}"),
+        Seed::Link(format!("{}/{HELPER}", world::repository())),
+    ));
     input
 }
 

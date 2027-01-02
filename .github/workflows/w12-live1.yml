@@ -82,6 +82,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/report"
           set -o pipefail
           cargo test -p sb-app --test w12_live1_shadow 2>&1 | tee "$RUNNER_TEMP/report/test.log"
+      - name: The two logs beside each other, where they differ
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP/report"
+          part() { awk '/^== log$/{p=1;next}/^== /{p=0}p' "$1" | sed 's/\x1b\[[0-9;]*m//g; s/^<log-time> //' | cut -c1-140; }
+          for o in run.*.original; do
+            echo "=== ${o%.original}"
+            part "$o" > o.txt; part "${o%.original}.port" > p.txt
+            diff -U6 o.txt p.txt | head -150 || true
+          done
       - uses: actions/cache/save@v4
         if: always()
         continue-on-error: true
