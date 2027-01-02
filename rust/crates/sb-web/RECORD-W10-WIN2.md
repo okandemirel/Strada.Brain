@@ -96,10 +96,9 @@ folder; a `ComSpec` that is gone or no `cmd`; the project's name for `audit-gate
 junction of fix-guarded's worktree; the paths in errors; names that end in a dot or a space.
 
 `gates` on Windows hands the shell Node's full path (the `node` on `PATH`) without quotes, as the
-original does with its own. Where that path holds a space (`C:\Program Files\nodejs`, the
-installer's own) `cmd` cuts the line there, so repo map, test integrity and fix guarded fail in the
-port as they do in the original. That is the original's weakness, ported as it is. Without a space
-the two checks of commits are this program's, as before. Cases: `gates-node-in-a-folder-with-a-space`,
+original does with its own, so a path with a space is cut there in the port as in the original:
+repo map, test integrity and fix guarded then run what `cmd` reads. Without a space the two checks
+of commits are this program's, as before. Cases: `gates-node-in-a-folder-with-a-space`,
 `gates-node-cut-at-the-space`, `gates-shell-not-cmd`.
 
 Its limits:
@@ -152,8 +151,8 @@ again); the port and the fixture do not.
     fails the same way, 20 differences of the stores at step 1.
   - `sb-app w10_cmp1_shadow` (another unit's) failed once beside other programs and passed alone.
 - `src/tests/provider-key-literals.test.ts`: 4 of 4.
-- Every recording was made again under heavy load (50 busy loops on 4 cores; the check's own
-  recording with 16): all equal.
+- Recordings made again under 50 busy loops on 4 cores, all equal: this unit's before the merge
+  of c910b38a1, and the three of xtask after it.
 
 ## Windows runs (rust-windows.yml)
 
@@ -182,7 +181,8 @@ again); the port and the fixture do not.
   2fc9cd79d: success, 207 passed, none failed.
 - [53317680344](https://github.com/okandemirel/strada.brain/actions/runs/53317680344), commit
   daab9e73e, the whole list, the last code of this branch: success. 14189 passed, none failed,
-  14 ignored.
+  14 ignored. After it one change to code: the xtask recorders, listed twice in
+  `ci/record-windows.mjs`, are listed once.
 
 ## One Windows case the original does not always answer alike
 

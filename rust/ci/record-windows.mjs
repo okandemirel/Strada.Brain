@@ -57,10 +57,6 @@ const RECORDERS = [
   ["xtask/W11-GATE1", "heldout.ts", "heldout"],
   ["xtask/W11-GATE3", "record.ts", "cases"],
   ["xtask/W11-GATE3", "heldout.ts", "heldout"],
-  ["xtask/W11-GATE1", "record.ts", "cases"],
-  ["xtask/W11-GATE1", "heldout.ts", "heldout"],
-  ["xtask/W11-GATE3", "record.ts", "cases"],
-  ["xtask/W11-GATE3", "heldout.ts", "heldout"],
   ["xtask/W10-WIN2", "record.ts", "cases"],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
