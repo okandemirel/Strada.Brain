@@ -52,3 +52,8 @@ Read through `sb_replay::load_here` or, for the two whole-file web fixtures, bes
 
 - `xtask --test fix_guarded_rewrite_test` (3) and `src/tests/fix-guarded.test.ts` (3 of 20) fail
   on this machine because git is older than 2.44.
+
+## The base branch
+
+`origin/feat/rust-next` at c7d198c45 (W10-TMS1) is merged. `ci/windows-crates.txt` is its list with
+sb-agent, sb-browser, sb-tools, sb-toolset and sb-web added.
