@@ -1,6 +1,8 @@
 //! What the wizard uses of the real process: the terminal and the programs it starts.
 
+#[cfg(windows)]
 use std::cell::Cell;
+#[cfg(windows)]
 use std::io::IsTerminal;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
@@ -8,6 +10,7 @@ use std::rc::Rc;
 use sb_channels::channels::cli::repl::{Readline, ReadlineEvents, Terminal};
 use sb_channels::channels::cli::stdio::StdTerminal;
 use sb_log::runtime_paths::Env;
+#[cfg(windows)]
 use sb_rt::start;
 
 /// The programs the wizard starts.
@@ -144,8 +147,8 @@ fn detach(command: &mut Command) {
 }
 
 /// The process's terminal. `readline` closes on Ctrl+C when it both reads from and writes to a
-/// terminal, so while the interface is open Ctrl+C closes it; otherwise it ends the process as
-/// usual.
+/// terminal: on Unix it reads the key itself, on Windows the signal is taken while the
+/// interface is open; otherwise it ends the process as usual.
 pub struct SystemTerminal;
 
 impl Terminal for SystemTerminal {
@@ -161,6 +164,12 @@ impl Terminal for SystemTerminal {
         StdTerminal.write(text);
     }
 
+    #[cfg(not(windows))]
+    fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
+        StdTerminal.create_interface(events)
+    }
+
+    #[cfg(windows)]
     fn create_interface(&self, events: ReadlineEvents) -> Rc<dyn Readline> {
         let open = Rc::new(Cell::new(true));
         let ReadlineEvents { line, close } = events;
@@ -177,29 +186,6 @@ impl Terminal for SystemTerminal {
         }
         interface
     }
-}
-
-#[cfg(unix)]
-fn close_on_interrupt(interface: Rc<dyn Readline>, open: Rc<Cell<bool>>) {
-    use tokio::signal::unix::{SignalKind, signal};
-    let Ok(mut interrupts) = signal(SignalKind::interrupt()) else {
-        return;
-    };
-    drop(start(async move {
-        while interrupts.recv().await.is_some() {
-            if open.get() {
-                interface.close();
-            } else {
-                // The handler stays installed: put the default back and raise again.
-                // SAFETY: sets one signal to its default action and sends it to this process.
-                #[allow(unsafe_code)]
-                unsafe {
-                    libc::signal(libc::SIGINT, libc::SIG_DFL);
-                    libc::raise(libc::SIGINT);
-                }
-            }
-        }
-    }));
 }
 
 #[cfg(windows)]

@@ -1,5 +1,6 @@
 //! The process's own terminal: `console`, `process.stdout` and a `readline.Interface` over
-//! standard input. The terminal keeps its line discipline, so editing is what it offers.
+//! standard input. When the output is a terminal the interface edits the line itself, as
+//! `readline` does (`line_editor`, `tty`); otherwise it takes the lines as they come.
 
 use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
@@ -9,7 +10,11 @@ use sb_log::patient::Patient;
 use sb_rt::{date_now, set_immediate, start};
 use tokio::sync::mpsc;
 
+#[cfg(unix)]
+use super::line_editor::{Action, Editor};
 use super::repl::{Readline, ReadlineEvents, Terminal};
+#[cfg(unix)]
+use super::tty;
 
 fn print(out: &mut impl Write, text: &str) {
     // A closed pipe takes nothing; `console` ignores that too.
@@ -23,12 +28,48 @@ struct Interface {
     prompt: RefCell<String>,
     closed: Cell<bool>,
     events: ReadlineEvents,
+    /// `terminal: true`, which is what output to a terminal makes the interface.
+    #[cfg(unix)]
+    editor: Option<RefCell<Editor>>,
 }
 
 impl Interface {
     fn shut(&self) {
         if !self.closed.replace(true) {
+            #[cfg(unix)]
+            if self.editor.is_some() {
+                tty::cooked();
+            }
             (self.events.close)();
+        }
+    }
+
+    /// Runs `edit` on the line editor and writes what it drew.
+    #[cfg(unix)]
+    fn edit<T>(&self, edit: impl FnOnce(&mut Editor) -> T) -> Option<T> {
+        let mut editor = self.editor.as_ref()?.borrow_mut();
+        editor.columns = tty::columns();
+        let answer = edit(&mut editor);
+        let drawn = std::mem::take(&mut editor.out);
+        drop(editor);
+        print(&mut Patient(std::io::stdout()), &drawn);
+        Some(answer)
+    }
+
+    #[cfg(unix)]
+    fn key(&self, c: char, more: bool, now: f64) {
+        let key = |editor: &mut Editor| {
+            editor.more = more;
+            editor.feed(c, now)
+        };
+        match self.edit(key).flatten() {
+            Some(Action::Line(line)) => (self.events.line)(line),
+            Some(Action::Close) => self.shut(),
+            Some(Action::Suspend) => {
+                tty::suspend();
+                self.edit(Editor::refresh);
+            }
+            None => {}
         }
     }
 }
@@ -42,12 +83,28 @@ impl Readline for Handle {
 
     fn prompt(&self) {
         if !self.0.closed.get() {
+            #[cfg(unix)]
+            if self.0.edit(Editor::show_prompt).is_some() {
+                return;
+            }
             print(&mut Patient(std::io::stdout()), &self.0.prompt.borrow());
         }
     }
 
     fn set_prompt(&self, prompt: &str) {
         prompt.clone_into(&mut self.0.prompt.borrow_mut());
+        #[cfg(unix)]
+        self.0.edit(|editor| editor.set_prompt(prompt));
+    }
+
+    fn question(&self, query: &str) -> bool {
+        #[cfg(unix)]
+        return self.0.edit(|editor| editor.question(query)).is_some();
+        #[cfg(not(unix))]
+        {
+            let _ = query;
+            false
+        }
     }
 }
 
@@ -69,8 +126,8 @@ struct Lines {
 }
 
 impl Lines {
-    /// The lines that `chunk`, read at `now`, ends.
-    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+    /// The characters of `chunk` and of what was cut before it.
+    fn decode(&mut self, chunk: &[u8]) -> String {
         self.cut.extend_from_slice(chunk);
         let mut text = String::new();
         let mut rest = Vec::new();
@@ -84,7 +141,12 @@ impl Lines {
             }
         }
         self.cut = rest;
+        text
+    }
 
+    /// The lines that `chunk`, read at `now`, ends.
+    fn take(&mut self, chunk: &[u8], now: f64) -> Vec<String> {
+        let text = self.decode(chunk);
         let mut text = text.as_str();
         if self.returned_at.is_some_and(|at| now - at <= CRLF_DELAY) {
             text = text.strip_prefix('\n').unwrap_or(text);
@@ -146,11 +208,26 @@ fn deliver(
                 return;
             }
             if chunk.is_empty() {
+                #[cfg(unix)]
+                if let Some(line) = reading.edit(|editor| editor.end()).flatten() {
+                    (reading.events.line)(line);
+                }
                 if !lines.line.is_empty() {
                     (reading.events.line)(std::mem::take(&mut lines.line));
                 }
                 reading.shut();
                 return;
+            }
+            #[cfg(unix)]
+            if reading.editor.is_some() {
+                let now = date_now();
+                let text = lines.decode(&chunk);
+                let mut typed = text.chars().peekable();
+                while let Some(c) = typed.next() {
+                    reading.key(c, typed.peek().is_some(), now);
+                }
+                set_immediate().await;
+                continue;
             }
             // A line that closes the interface does not hold back the rest of its chunk.
             for line in lines.take(&chunk, date_now()) {
@@ -180,6 +257,12 @@ impl Terminal for StdTerminal {
             prompt: RefCell::new("> ".to_owned()),
             closed: Cell::new(false),
             events,
+            #[cfg(unix)]
+            editor: tty::raw().then(|| {
+                let mut editor = Editor::new("> ");
+                editor.dumb = std::env::var_os("TERM").is_some_and(|term| term == "dumb");
+                RefCell::new(editor)
+            }),
         });
         deliver(interface.clone(), read_stdin);
         Rc::new(Handle(interface))
@@ -208,6 +291,8 @@ mod tests {
             let interface = Rc::new(Interface {
                 prompt: RefCell::new(String::new()),
                 closed: Cell::new(false),
+                #[cfg(unix)]
+                editor: None,
                 events: ReadlineEvents {
                     line: Box::new(move |line| lines.borrow_mut().push(line)),
                     close: Box::new(move || closes.borrow_mut().push("close".to_owned())),

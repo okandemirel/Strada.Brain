@@ -103,6 +103,11 @@ harness = false
 name = "w10_set2_replay"
 harness = false
 
+# W12-MAC1: a test binary that is also the wizard process it drives over a terminal.
+[[test]]
+name = "w12_mac1_tty"
+harness = false
+
 # W10-BOOT1: the ports of the boot modules' tests.
 [dev-dependencies.sb-memory]
 path = "../sb-memory"
