@@ -11,7 +11,7 @@ use sb_contracts::vault::vault_interface::{VaultFile, VaultSyncResult, VaultWiki
 use sb_js::JsString;
 use sb_rt::{date_now, start};
 
-use sb_codeintel::vault::symbol_extractor::index::get_extractor_for;
+use crate::vault::extractors::get_extractor_for;
 
 use crate::vault::discovery::answered;
 

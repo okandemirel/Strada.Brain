@@ -1,0 +1,4 @@
+{"unit":"sb-goals W12-DATA1 failing extractor","cases":[
+{"name":"unity","op":"reindex","in":{"kind":"unity"},"ok":{"result":{"ok":true},"warnings":["[vault unity:test] symbol extraction failed for note.md"],"files":["note.md"]}},
+{"name":"obsidian","op":"reindex","in":{"kind":"obsidian"},"ok":{"result":{"threw":"the parser gave up"},"warnings":["[obsidian-vault] symbol extraction failed; rolling back reindex"],"files":[]}}
+]}

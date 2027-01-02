@@ -9,7 +9,7 @@ use sb_js::JsString;
 use sb_js::json::Value;
 use sb_rt::{date_now, set_immediate, start};
 
-use sb_codeintel::vault::symbol_extractor::index::get_extractor_for;
+use crate::vault::extractors::get_extractor_for;
 
 use crate::vault::discovery::answered;
 

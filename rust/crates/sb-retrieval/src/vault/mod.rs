@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod embedding_adapter;
 pub mod env_helpers;
 pub mod error;
+pub mod extractors;
 pub mod framework_vault_targets;
 pub mod fts_query;
 pub mod glob_match;
