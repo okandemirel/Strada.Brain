@@ -21,7 +21,8 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { existsFixture, readFixtureText, writeFixture } from "../crates/sb-replay/node/pack.mjs";
 
-/** Fixture folder, recording script, fixture name, seed of the held-out inputs. */
+/** Fixture folder, recording script, fixture name, seed of the held-out inputs, and the names of
+ *  the cases that are kept when only some of the differing ones are wanted. */
 const RECORDERS = [
   ["sb-workspace/W4-WS1", "record.ts", "cases"],
   ["sb-workspace/W4-WS1", "record.ts", "heldout", "90210"],
@@ -31,6 +32,11 @@ const RECORDERS = [
   ["sb-verify/W4-VER3", "record.ts", "cases"],
   ["sb-verify/W4-VER3", "record.ts", "heldout", "90211"],
   ["sb-verify/W4-VER3", "check.ts", "check"],
+  // What NTFS lists in another order than the recording's system; their other cases differ for
+  // reasons the tests read over.
+  ["sb-codeintel/W3-CI1", "record-fs.ts", "fs", undefined, /^(random-)?analyze(-\d+)?$/],
+  ["sb-codeintel/W3-CI2", "check_world.ts", "check_world", undefined, /^odd TypeScript$/],
+  ["sb-acceptance/W6-ACC4", "check-a.ts", "check-a", undefined, /^controls (3|5|6|11|12|14|15|16|18|19|20|22|25|26|27|28|29|30|32|36|38|39)$/],
 ];
 /** Each program's own limit, so that one that hangs is named and the others still run. */
 const LIMIT = 240_000;
@@ -148,13 +154,14 @@ function lines(text) {
 }
 
 /** Writes the cases of `full` that differ from `base` to `to`, and says what was left out. */
-function differing(full, base, to) {
+function differing(full, base, to, only) {
   const text = readFixtureText(full);
   const before = lines(readFixtureText(base));
   const kept = [];
   const leaked = [];
   const unknown = [];
   for (const [name, line] of lines(text)) {
+    if (only !== undefined && !only.test(name)) continue;
     const old = before.get(name);
     if (old === undefined) unknown.push(name);
     else if (!isDeepStrictEqual(JSON.parse(line), JSON.parse(old))) {
@@ -176,7 +183,7 @@ function differing(full, base, to) {
 }
 
 if (!windows || linksWork()) {
-  for (const [unit, script, name, seed] of RECORDERS) {
+  for (const [unit, script, name, seed, only] of RECORDERS) {
     try {
       const fixtures = join(repository, "rust/fixtures", unit);
       const to = join(out, "rust/fixtures", unit);
@@ -190,7 +197,7 @@ if (!windows || linksWork()) {
       say(`${unit}/${name}: exit ${code}, ${Math.round((Date.now() - started) / 1000)} s`);
       const full = join(to, `${name}.full.json`);
       if (code === 0) cpSync(aside, to, { recursive: true });
-      if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`));
+      if (code === 0 && existsFixture(full)) differing(full, join(fixtures, `${name}.json`), join(to, `${name}.windows.json`), only);
       else console.log(readFixtureText(log).split("\n").slice(-30).join("\n"));
     } catch (error) {
       say(`${unit}/${name}: ${error.message}`);
