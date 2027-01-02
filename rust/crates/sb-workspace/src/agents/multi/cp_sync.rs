@@ -104,6 +104,15 @@ fn copy_entry(src: &str, dest: &str, filter: Filter<'_>) -> Result<()> {
     if from.file_type().is_symlink() {
         return copy_link(to.is_some(), src, dest);
     }
+    // Below the folder asked for, the runtime's walk has no branch for either.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileTypeExt as _;
+        if from.file_type().is_socket() || from.file_type().is_fifo() {
+            let message = "Unreachable code\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n";
+            return Err(refused("ERR_INTERNAL_ASSERTION", message.to_owned()).into());
+        }
+    }
     if to.is_some() {
         node_fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
     }
@@ -184,3 +193,7 @@ fn copy_link(dest_exists: bool, src: &str, dest: &str) -> Result<()> {
     node_fs::remove_file(dest).map_err(|e| fsx::error(&e, "unlink", dest))?;
     link(&target, dest)
 }
+
+#[cfg(all(test, unix))]
+#[path = "cp_sync_tests.rs"]
+mod tests;

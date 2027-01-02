@@ -1,0 +1,6 @@
+{"unit":"sb-goals W12-DATA1 special files","cases":[
+{"name":"a fifo","op":"cp","in":{"kind":"fifo","whole":false},"ok":{"code":"ERR_FS_CP_FIFO_PIPE","message":"Cannot copy a FIFO pipe: $DIR/dest"}},
+{"name":"a socket","op":"cp","in":{"kind":"socket","whole":false},"ok":{"code":"ERR_FS_CP_SOCKET","message":"Cannot copy a socket file: $DIR/dest"}},
+{"name":"a folder holding a fifo","op":"cp","in":{"kind":"fifo","whole":true},"ok":{"code":"ERR_INTERNAL_ASSERTION","message":"Unreachable code\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n"}},
+{"name":"a folder holding a socket","op":"cp","in":{"kind":"socket","whole":true},"ok":{"code":"ERR_INTERNAL_ASSERTION","message":"Unreachable code\nThis is caused by either a bug in Node.js or incorrect usage of Node.js internals.\nPlease open an issue with this stack trace at https://github.com/nodejs/node/issues\n"}}
+]}

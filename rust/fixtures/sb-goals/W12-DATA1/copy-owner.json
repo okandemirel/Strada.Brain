@@ -1,0 +1,3 @@
+{"unit":"sb-goals W12-DATA1 copy owner","cases":[
+{"name":"another user's file","op":"copy","in":{"uid":1234,"gid":2345,"mode":2537},"ok":{"uid":1234,"gid":2345,"mode":2537}}
+]}

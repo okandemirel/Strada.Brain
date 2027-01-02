@@ -1,0 +1,3 @@
+{"unit":"sb-goals W12-DATA1 index wait","cases":[
+{"name":"an update that outlasts the wait","op":"wait","in":{"waitMs":40},"ok":{"atReturn":["index A.cs"],"logged":[{"level":"warn","message":"Code index update still running after the salvage of a crashed run's lease — the salvage returns now, the update finishes on its own","meta":{"checkout":"$DIR","waitedMs":40,"files":1}}],"after":["index A.cs","indexed"]}}
+]}
